@@ -4,7 +4,7 @@
 // other app on the same origin. When storage is blocked or full, values are
 // kept in memory, so the page still works until it is closed.
 const Settings = (() => {
-  const PREFIX = 'pixelformat.';
+  const PREFIX = 'pixelstudio.';
   const unsaved = new Map();
 
   function get(key, fallback = null) {

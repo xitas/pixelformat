@@ -6,11 +6,11 @@ const { loadScripts, fakeStorage } = require('./helpers.js');
 
 const load = (window) => loadScripts(['Settings'], { window }).Settings;
 
-test('saves values under the pixelformat. prefix and reads them back', () => {
+test('saves values under the pixelstudio. prefix and reads them back', () => {
   const localStorage = fakeStorage();
   const settings = load({ localStorage });
   assert.equal(settings.set('options', { quality: 80 }), true);
-  assert.deepEqual([...localStorage.items.keys()], ['pixelformat.options']);
+  assert.deepEqual([...localStorage.items.keys()], ['pixelstudio.options']);
   assert.deepEqual(load({ localStorage }).get('options'), { quality: 80 });
 });
 
@@ -20,14 +20,14 @@ test('ignores keys that belong to other apps on the origin', () => {
 });
 
 test('returns the fallback for missing and unreadable values', () => {
-  const settings = load({ localStorage: fakeStorage({ 'pixelformat.bad': '{oops' }) });
+  const settings = load({ localStorage: fakeStorage({ 'pixelstudio.bad': '{oops' }) });
   assert.equal(settings.get('missing'), null);
   assert.equal(settings.get('missing', 7), 7);
   assert.equal(settings.get('bad', 7), 7);
 });
 
 test('removes values, saved or not', () => {
-  const localStorage = fakeStorage({ 'pixelformat.a': '1', other: '2' });
+  const localStorage = fakeStorage({ 'pixelstudio.a': '1', other: '2' });
   const settings = load({ localStorage });
   settings.remove('a');
   assert.equal(settings.get('a'), null);
@@ -51,7 +51,7 @@ test('keeps values in memory when storage access throws', () => {
 });
 
 test('a value that could not be saved wins over the older saved one', () => {
-  const localStorage = fakeStorage({ 'pixelformat.theme': '"light"' });
+  const localStorage = fakeStorage({ 'pixelstudio.theme': '"light"' });
   const save = localStorage.setItem;
   localStorage.setItem = () => {
     throw new Error('quota exceeded');
