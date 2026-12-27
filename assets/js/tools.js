@@ -7,7 +7,8 @@
 //   settingsPanel(host)   builds the tool's part of the panel on the right. Returns,
 //                      or promises, { node, settings, show }: the element, the
 //                      settings to begin with, and optionally a function called
-//                      with (image, result, error) of the chosen image. host has
+//                      with (image, result, error, isPaused) of the chosen image;
+//                      paused ones wait until the user continues. host has
 //                      change(settings, { isMoving }) for new settings, and get(key,
 //                      fallback) and set(key, value) for what stays on the device.
 //                      Settings are plain data. Parts with the class "sheet-more"

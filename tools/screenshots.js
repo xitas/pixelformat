@@ -45,9 +45,11 @@ function drawPictures() {
   return Promise.all([save(landscape(200, false), 'mountains.png'), save(landscape(20, true), 'badge.png'), save(landscape(280, false), 'evening.png')]);
 }
 
-// Converts only the first images; the rest go on for as long as the page is open.
+// Converts only the first images; the rest go on until release() or for as long as
+// the page is open.
 function holdAfter(count) {
   const convert = Engine.convert;
+  window.release = () => (Engine.convert = convert);
   Engine.convert = (file, format, options) => (count-- > 0 ? convert(file, format, options) : new Promise((resolve, reject) => {
     options.signal.addEventListener('abort', () => reject(new Error('stopped')));
   }));
@@ -107,6 +109,11 @@ async function main() {
         await shoot('running');
         await page.getByRole('button', { name: 'Cancel', exact: true }).click();
         await shoot('cancelled');
+        await page.evaluate(() => release());
+        await page.getByRole('radio', { name: 'JPEG' }).check();
+        await page.locator('.thumb[data-state="outdated"]').first().waitFor();
+        await page.locator('.compare-after').waitFor();
+        await shoot('outdated');
         await shoot('shortcuts', () => page.keyboard.press('?'));
         await page.close();
       }),

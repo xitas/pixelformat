@@ -68,7 +68,7 @@ const Strip = (() => {
       if (tile.state !== state) {
         tile.state = state;
         button.dataset.state = state;
-        mark.replaceChildren(...(state === 'done' || state === 'failed' ? [Dom.icon(state)] : []));
+        mark.replaceChildren(...(['done', 'failed', 'outdated'].includes(state) ? [Dom.icon(state)] : []));
       }
       showPicture(tile);
       node.style.left = `${at * step}px`;
@@ -76,7 +76,7 @@ const Strip = (() => {
       node.setAttribute('aria-posinset', at + 1);
       node.setAttribute('aria-setsize', images.length);
       if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
-      button.dataset.tip = state === 'failed' ? label : image.name;
+      button.dataset.tip = ['failed', 'outdated'].includes(state) ? label : image.name;
       button.tabIndex = isChosen ? 0 : -1;
       if (isChosen) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');

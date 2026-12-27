@@ -74,10 +74,10 @@ const Downloads = (() => {
     });
 
     const all = (queue) => guard(async () => {
-      const wasOpen = queue.open().length > 0;
+      const wasStopped = queue.progress().isStopped;
       await finish(queue);
       // Whoever cancels the work doesn't wait for the file any more.
-      if (!images.all().length || (wasOpen && queue.progress().isStopped)) {
+      if (!images.all().length || (!wasStopped && queue.progress().isStopped)) {
         onStatus('');
         return;
       }

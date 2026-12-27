@@ -105,7 +105,6 @@ const Shell = (() => {
       renderRow();
       await opened.ready;
       if (session !== opened) return; // Another one was opened meanwhile.
-      Dom.setText(document.querySelector('.compare-busy'), opened.tool.busyText ?? 'Working…');
       $('tool-settings').replaceChildren(opened.panel.node);
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
       opened.queue.setActive(true);
@@ -136,7 +135,7 @@ const Shell = (() => {
     let isBusyShown = false;
 
     function renderProgress() {
-      const { total, done, failed, isStopped, isBusy } = session.queue.progress();
+      const { total, done, failed, outdated, isStopped, isBusy } = session.queue.progress();
       if (isBusy && busyTimer === null) {
         busyTimer = setTimeout(() => {
           isBusyShown = true;
@@ -153,8 +152,8 @@ const Shell = (() => {
       const hadFocus = box.contains(document.activeElement);
       box.hidden = !(isRunning || isStopped || failed);
       const finished = done + failed;
-      const text = isRunning || isStopped ? `${finished} of ${total} done` : `${Labels.count(failed, 'image')} failed`;
-      Dom.setText($('progress-text'), isStopped && !isRunning ? `Stopped. ${text}` : text);
+      const text = isRunning || isStopped ? `${finished} of ${total} done${outdated ? `, ${outdated} out of date` : ''}` : `${Labels.count(failed, 'image')} failed`;
+      Dom.setText($('progress-text'), isStopped ? `Stopped. ${text}` : text);
       $('progress-stop').hidden = !(isRunning || isStopped);
       Dom.setText($('progress-stop'), isStopped ? 'Continue' : 'Cancel');
       $('retry-all').hidden = !failed || isRunning || isStopped;
@@ -239,10 +238,14 @@ const Shell = (() => {
       else if (document.activeElement === document.body) strip.focus(images.chosen().id);
     }
 
+    // Whether it waits until the user continues.
+    const isPaused = ({ id }) => session.queue.entry(id)?.state === 'waiting' && !session.queue.open([id]).length;
+
     function describe(image) {
-      const { state = 'waiting', result, error } = session.queue.entry(image.id) ?? {};
+      const { state = 'waiting', result, error, isOutdated } = session.queue.entry(image.id) ?? {};
       if (state === 'done') return { state, label: session.tool.describeResult(image, result).spoken };
       if (state === 'failed') return { state, label: `${image.name}: ${error.message}` };
+      if (isOutdated && isPaused(image)) return { state: 'outdated', label: `${image.name}, out of date until you continue` };
       return { state, label: `${image.name}, ${state === 'working' ? 'in progress' : 'waiting'}` };
     }
 
@@ -285,9 +288,11 @@ const Shell = (() => {
       $('image-notes').hidden = !$('image-notes').textContent;
       $('remove').setAttribute('aria-label', `Remove ${image.name}`);
       $('remove').dataset.tip = 'Remove this image';
+      const pausedText = isPaused(image) && (entry.isOutdated ? 'Out of date' : 'Stopped');
+      Dom.setText(document.querySelector('.compare-busy'), pausedText || (session.tool.busyText ?? 'Working…'));
       compare.show(image, entry, result && session.tool.describeResult(image, result).label);
       strip.show(all, image.id, describe);
-      session.panel?.show?.(image, result, entry?.error ?? null);
+      session.panel?.show?.(image, result, entry?.error ?? null, isPaused(image));
 
       const entries = all.map(({ id, size }) => {
         const { state, result: made } = session.queue.entry(id) ?? {};

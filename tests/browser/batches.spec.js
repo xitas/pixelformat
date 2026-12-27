@@ -120,6 +120,32 @@ test('cancels, continues and tries again, with one broken file', async ({ page }
   await expect(page.locator('#progress')).toBeHidden();
 });
 
+test('after Cancel, new settings are for the selected image, and never mix with older results', async ({ page }) => {
+  await hold(page, 4);
+  await add(page, photos(8));
+  await expect(progress(page)).toHaveText('4 of 8 done');
+  await button(page, 'Cancel').click();
+  await page.getByRole('radio', { name: 'JPEG' }).check();
+  await expect(progress(page)).toHaveText('Stopped. 0 of 8 done, 3 out of date');
+  await expect(page.locator('.thumb[data-state="outdated"]')).toHaveCount(3);
+  await expect(page.locator('.thumb[data-state="working"]')).toHaveCount(1);
+  // Asked for while the selected image is still worked on.
+  const [some] = await Promise.all([download(page, 'Download all (.zip)'), page.evaluate(() => release(1))]);
+  expect(some.files.map(({ name }) => name)).toEqual(['1.jpg']);
+  await expect(page.locator('#download-status')).toHaveText('1 image saved in a ZIP file. Not done yet: 7.');
+
+  await tile(page, '2.jpg, out of date until you continue').click();
+  await expect(page.locator('.compare-busy')).toHaveText('Out of date');
+  await tile(page, '8.jpg, waiting').click();
+  await expect(page.locator('.compare-busy')).toHaveText('Stopped');
+  await expect(progress(page)).toHaveText('Stopped. 1 of 8 done, 3 out of date');
+  await button(page, 'Continue').click();
+  await page.evaluate(() => release());
+  await expect(page.locator('.thumb[data-state="done"]')).toHaveCount(8);
+  const all = await download(page, 'Download all (.zip)');
+  expect(all.files.map(({ name }) => name)).toEqual(photos(8).map(({ name }) => name));
+});
+
 test('replaces a worker that crashes, and tries its image once more', async ({ page }) => {
   await page.evaluate(() => {
     // The worker ends without an answer, as when its memory runs out.

@@ -146,7 +146,7 @@ test('stops at once, keeps what is finished, and goes on', async () => {
   queue.stop();
   assert.deepEqual(states(), ['done', 'waiting', 'waiting', 'waiting']);
   assert.deepEqual(jobs.map(({ signal }) => signal.aborted), [false, true, true]);
-  assert.deepEqual(queue.progress(), { total: 4, waiting: 3, working: 0, done: 1, failed: 0, isStopped: true, isBusy: false });
+  assert.deepEqual(queue.progress(), { total: 4, waiting: 3, working: 0, done: 1, failed: 0, outdated: 0, isStopped: true, isBusy: false });
   await end('resolve', '2/1');
   assert.deepEqual([told, states()[1]], [['stopped'], 'waiting']);
 
@@ -161,9 +161,42 @@ test('stops at once, keeps what is finished, and goes on', async () => {
   assert.equal(queue.entry(1).result, '1/1');
   assert.deepEqual(started(), ['1/1', '2/1', '3/1', '4/1', '2/1', '3/1']);
   assert.equal(queue.progress().isStopped, false);
-  queue.stop();
+  queue.stop(); // There is nothing to stop.
   queue.setSettings({ q: 2 });
-  assert.deepEqual(states(), ['working', 'working', 'waiting', 'waiting'], 'new settings start again');
+  assert.deepEqual(states(), ['working', 'working', 'waiting', 'waiting']);
+});
+
+test('after a stop, new settings are for the chosen image until the work goes on', async () => {
+  const { queue, end, states, started, jobs } = start({ ids: [1, 2, 3, 4], slots: 2 });
+  const outdated = () => [1, 2, 3, 4].filter((id) => queue.entry(id).isOutdated);
+  await end('resolve', '1/1');
+  await end('resolve', '2/1');
+  queue.stop();
+  const saved = queue.save();
+  queue.setSettings({ q: 2 });
+  assert.deepEqual([states(), outdated()], [['working', 'waiting', 'waiting', 'waiting'], [1, 2]]);
+  assert.ok([1, 2, 3, 4].every((id) => queue.entry(id).result === null), 'no old result is left');
+  assert.deepEqual([queue.open(), queue.progress().outdated, queue.progress().isStopped], [[1], 1, true]);
+  const told = [];
+  queue.whenDone([1]).then(() => told.push(queue.entry(1).result));
+  queue.setSettings({ q: 3 }); // While it is worked on.
+  assert.equal(jobs.findLast(({ name }) => name === '1/2').signal.aborted, true);
+  await end('resolve', '1/2');
+  assert.deepEqual([states()[0], told], ['working', []]);
+  await end('resolve', '1/3');
+  assert.deepEqual([states(), outdated(), told], [['done', 'waiting', 'waiting', 'waiting'], [2], ['1/3']]);
+  queue.setImages([1, 2, 3, 4].map(image), 3);
+  assert.equal(states()[2], 'waiting', 'choosing another begins nothing');
+
+  // Images that come back are still stopped, and never with older results.
+  queue.setImages([], null);
+  queue.restore(saved);
+  queue.setImages([1, 2, 3, 4].map(image), 3);
+  assert.deepEqual([states(), outdated(), queue.entry(2).result], [Array(4).fill('waiting'), [1, 2], null]);
+  queue.resume();
+  for (const name of ['3/3', '1/3', '2/3', '4/3']) await end('resolve', name);
+  assert.deepEqual([1, 2, 3, 4].map((id) => queue.entry(id).result), ['1/3', '2/3', '3/3', '4/3']);
+  assert.deepEqual([outdated(), queue.progress().isStopped, started().length], [[], false, 10]);
 });
 
 test('tries an image again on its own after a crash, once', async () => {

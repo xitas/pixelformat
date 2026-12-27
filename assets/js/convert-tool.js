@@ -161,9 +161,9 @@ const ConvertTool = (() => {
       if (sizes.length) save('iconSizes', sizes);
     });
 
-    function show(image, result, error) {
+    function show(image, result, error, isPaused) {
       if (result) Dom.setText(summary, removedText(result));
-      else Dom.setText(summary, error || !image ? '' : 'Looking at this image…');
+      else Dom.setText(summary, error || isPaused || !image ? '' : 'Looking at this image…');
       summary.hidden = !summary.textContent;
     }
 
