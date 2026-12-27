@@ -34,7 +34,12 @@ test('the page only points to its own files', () => {
   assert.doesNotMatch(read('assets/css/style.css') + read('assets/css/tokens.css'), /url\(|@import/);
 });
 
-test('the page loads every script once', () => {
-  const loaded = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(([, address]) => address);
-  assert.deepEqual(loaded.sort(), scripts.sort());
+// Otherwise browsers get the scripts one after another, which on a slow
+// connection takes several times as long.
+test('the page loads every script once, those at its end ahead and in the same order', () => {
+  const [head, body] = html.split('<body>');
+  const find = (part, pattern) => [...part.matchAll(pattern)].map(([, address]) => address);
+  const ahead = find(head, /<link rel="preload" as="script" href="([^"]+)">/g);
+  assert.deepEqual(ahead, find(body, /<script src="([^"]+)"><\/script>/g));
+  assert.deepEqual([...find(head, /<script src="([^"]+)"><\/script>/g), ...ahead].sort(), scripts.sort());
 });

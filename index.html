@@ -14,6 +14,11 @@
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="assets/css/style.css">
+  <!-- Fetches all scripts at once. They still run in order, at the end of the page. -->
+  <link rel="preload" as="script" href="assets/js/svg-file.js">
+  <link rel="preload" as="script" href="assets/js/formats.js">
+  <link rel="preload" as="script" href="assets/js/support.js">
+  <link rel="preload" as="script" href="assets/js/app.js">
   <!-- Loaded before the body so the saved theme applies before first paint. -->
   <script src="assets/js/settings.js"></script>
   <script src="assets/js/theme.js"></script>
@@ -40,6 +45,9 @@
     </main>
   </div>
 
+  <script src="assets/js/svg-file.js"></script>
+  <script src="assets/js/formats.js"></script>
+  <script src="assets/js/support.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>
