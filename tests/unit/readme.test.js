@@ -26,5 +26,5 @@ test('every command exists, and every command is described', () => {
   const { scripts } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   for (const [, name] of readme.matchAll(/`npm run ([\w:-]+)`/g)) assert.ok(scripts[name], name);
   for (const name of Object.keys(scripts)) assert.ok(readme.includes(name === 'test' ? '`npm test`' : `\`npm run ${name}\``), name);
-  assert.ok(readme.includes(`http://127.0.0.1:${DEFAULT_PORT}/pixelformat/`));
+  assert.ok(readme.includes(`http://127.0.0.1:${DEFAULT_PORT}/pixelstudio/`));
 });

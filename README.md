@@ -39,7 +39,7 @@ npx playwright install chromium firefox
 
 | Command | What it does |
 | --- | --- |
-| `npm run serve` | Serves the page at http://127.0.0.1:8617/pixelformat/ |
+| `npm run serve` | Serves the page at http://127.0.0.1:8617/pixelstudio/ |
 | `npm test` | Unit tests |
 | `npm run test:slow` | Slower checks, with the real server |
 | `npm run test:browser` | Browser tests in Chromium and Firefox |

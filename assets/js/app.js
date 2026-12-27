@@ -2,7 +2,7 @@
 
 // Connects the page's controls to the modules behind them.
 (() => {
-  const PUBLIC_URL = 'https://xitas.github.io/pixelformat/';
+  const PUBLIC_URL = 'https://xitas.github.io/pixelstudio/';
 
   // Another site could lay its own page over this one to catch clicks. GitHub
   // Pages can't send the header that forbids that, and a policy in the page
