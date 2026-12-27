@@ -19,9 +19,9 @@ The tools are released one at a time, in this order.
   together as a ZIP file.
 - **Before and after:** compare the original with the result, with both file
   sizes.
-- **Quality and size:** choose the quality and resize images.
-- **Hidden photo information:** see what a photo says about where and with which
-  camera it was taken, and remove it.
+- **Quality:** choose the quality of the result.
+- **Hidden photo information:** removed from the result, with a short summary such
+  as "Location removed".
 - **Upright photos:** photos taken with a turned camera stay upright.
 - **Offline and on phones:** works without a connection, and receives images from
   a phone's Share menu.
@@ -36,8 +36,8 @@ The tools are released one at a time, in this order.
 
 ### Inspect (version 1.3)
 
-- See what a photo reveals, such as where, when and with which camera it was
-  taken, and remove it. This takes over from
+- See in detail what a photo reveals, such as where, when and with which camera
+  it was taken, and remove it. This takes over from
   [PixelPeek](https://github.com/xitas/pixel-peek), a separate app today.
 
 ## Privacy
