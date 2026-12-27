@@ -14,9 +14,9 @@
 
   function refuseFrame() {
     const message = document.createElement('p');
-    message.textContent = 'pixelformat can’t run inside another page.';
+    message.textContent = 'PixelStudio can’t run inside another page.';
     const link = document.createElement('a');
-    link.textContent = 'Open pixelformat in its own tab';
+    link.textContent = 'Open PixelStudio in its own tab';
     const { protocol, href } = window.location;
     link.href = protocol === 'file:' ? PUBLIC_URL : href.replace(/#[^]*$/, '');
     link.target = '_blank';

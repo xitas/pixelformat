@@ -224,7 +224,7 @@ test('SVG files run nothing and load nothing', async ({ page }) => {
     <path fill="#f00" d="M0 0h32v16H0z"/><text>x</text></svg>`;
   const result = await page.evaluate((text) => convert(btoa(text), 'png'), svg);
   expectColors(result.quarters.slice(1), [RED, RED, RED], 0, 'SVG');
-  expect(await page.title()).toBe('pixelformat');
+  expect(await page.title()).toBe('PixelStudio');
   const web = await page.evaluate((text) => convert(btoa(text), 'png'), '<svg width="8" height="8"><foreignObject width="8" height="8"><p xmlns="http://www.w3.org/1999/xhtml">x</p></foreignObject></svg>');
   if (web.code) expect(web.message).toContain('parts of a web page');
 });

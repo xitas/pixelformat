@@ -1,4 +1,4 @@
-# pixelformat
+# PixelStudio
 
 An image format converter that runs in your browser, built with HTML, CSS and
 JavaScript. It is at an early stage: the page is set up, and the features below

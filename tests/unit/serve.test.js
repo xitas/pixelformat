@@ -28,7 +28,7 @@ function request(rawPath, method = 'GET') {
 }
 
 test.before(async () => {
-  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelformat-serve-'));
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelstudio-serve-'));
   root = path.join(parent, 'site');
   fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
   fs.mkdirSync(path.join(root, '.git'));
