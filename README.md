@@ -6,11 +6,19 @@ are planned.
 
 ## Planned features
 
-- Convert images between common formats, such as PNG, JPEG and WebP.
-- Convert several images at once, in the background, while the page stays usable.
-- Preview an image before saving it.
-- Turn SVG files into pixels, from a safe copy without scripts or outside
-  references.
+- **Formats:** PNG, JPEG, WebP, BMP, ICO, TIFF, GIF and AVIF. HEIC and JPEG XL
+  come later. SVG files are turned into pixels, from a safe copy without scripts
+  or outside references.
+- **Batches:** convert many images at once, in the background, and download them
+  together as a ZIP file.
+- **Before and after:** compare the original with the result, with both file
+  sizes.
+- **Quality and size:** choose the quality and resize images.
+- **Hidden photo information:** see what a photo says about where and with which
+  camera it was taken, and remove it.
+- **Upright photos:** photos taken with a turned camera stay upright.
+- **Offline and on phones:** works without a connection, and receives images from
+  a phone's Share menu.
 
 ## Privacy
 
@@ -40,5 +48,6 @@ npx playwright install chromium firefox
 
 ## License
 
-Free for personal and noncommercial use. Commercial use is not permitted. The
-full terms are in [LICENSE](LICENSE) (PolyForm Noncommercial License 1.0.0).
+Free for personal and other non-commercial use. Commercial use needs permission:
+open a GitHub issue to ask. The full terms are in [LICENSE](LICENSE) (PolyForm
+Noncommercial License 1.0.0).
