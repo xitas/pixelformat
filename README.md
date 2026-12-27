@@ -6,11 +6,21 @@ are planned.
 
 ## Planned features
 
-- Convert images between common formats, such as PNG, JPEG and WebP.
-- Convert several images at once, in the background, while the page stays usable.
-- Preview an image before saving it.
-- Turn SVG files into pixels, from a safe copy without scripts or outside
-  references.
+- **Formats:** PNG, JPEG, WebP, BMP and ICO. AVIF can be opened, and saved where
+  the browser supports it. GIF is only opened, with the first picture of an
+  animation. TIFF is only saved for now; opening common TIFF files is planned.
+  HEIC and JPEG XL come later. SVG files are turned into pixels; browsers run no
+  scripts and load nothing from outside for them.
+- **Batches:** convert many images at once, in the background, and download them
+  together as a ZIP file.
+- **Before and after:** compare the original with the result, with both file
+  sizes.
+- **Quality and size:** choose the quality and resize images.
+- **Hidden photo information:** see what a photo says about where and with which
+  camera it was taken, and remove it.
+- **Upright photos:** photos taken with a turned camera stay upright.
+- **Offline and on phones:** works without a connection, and receives images from
+  a phone's Share menu.
 
 ## Privacy
 
@@ -36,9 +46,11 @@ npx playwright install chromium firefox
 | `npm run test:browser:chromium` | Browser tests in Chromium only |
 | `npm run test:browser:firefox` | Browser tests in Firefox only |
 | `npm run screenshots` | Saves screenshots of both themes to `screenshots/` |
+| `node tools/make-fixtures.js` | Makes the test images in `tests/fixtures/` |
 | `node tools/csp-hash.js` | Updates the Content-Security-Policy after changing an inline script |
 
 ## License
 
-Free for personal and noncommercial use. Commercial use is not permitted. The
-full terms are in [LICENSE](LICENSE) (PolyForm Noncommercial License 1.0.0).
+Free for personal and other non-commercial use. Commercial use needs permission:
+open a GitHub issue to ask. The full terms are in [LICENSE](LICENSE) (PolyForm
+Noncommercial License 1.0.0).

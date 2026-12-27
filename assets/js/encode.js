@@ -1,0 +1,82 @@
+'use strict';
+
+// Saves an opened image in a format. Only pixels get here, so nothing else of the
+// original file can be in the result.
+const Encode = (function build() {
+  const FORMATS = ['png', 'jpeg', 'webp', 'avif', 'bmp', 'ico', 'tiff'];
+  const ICON_SIZES = [16, 32, 48, 64, 128, 256];
+
+  const isOpaque = (format, options) => format === 'jpeg' || (format === 'bmp' && !options.hasAlpha);
+
+  async function paint(source, width, height, background = null) {
+    Support.checkCanvas(width, height);
+    const canvas = Support.makeCanvas(width, height);
+    const context = canvas.getContext('2d');
+    if (background) {
+      context.fillStyle = '#fff'; // Stays when the color is not a valid one.
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+    }
+    await Resize.draw(context, source, width, height);
+    return canvas;
+  }
+
+  async function bytesOf(canvas, format, quality) {
+    const { name, mime } = Formats.TYPES[format];
+    const blob = await Support.toBlob(canvas, mime, quality);
+    if (blob.type !== mime) throw new Formats.ImageError('unsupported', `This browser can’t save ${name} images.`);
+    return blob;
+  }
+
+  // Browsers save WebP without loss at the quality 1, and only then.
+  function webpQuality({ quality, lossless }) {
+    return lossless ? 1 : Math.min(quality, 0.99);
+  }
+
+  async function icon(source, sizes) {
+    const chosen = [...new Set(sizes)];
+    if (!chosen.length || chosen.some((size) => !ICON_SIZES.includes(size))) throw new Formats.ImageError('bad-size', `An icon can have the sizes ${ICON_SIZES.join(', ')}.`);
+    const images = [];
+    for (const size of chosen) {
+      // The whole image in the middle of a square.
+      const { width, height } = Resize.size(source.width, source.height, { width: size, height: size, upscale: true });
+      const canvas = Support.makeCanvas(size, size);
+      await Resize.draw(canvas.getContext('2d'), source, width, height, Math.floor((size - width) / 2), Math.floor((size - height) / 2));
+      images.push({ size, png: new Uint8Array(await (await bytesOf(canvas, 'png')).arrayBuffer()) });
+    }
+    return { bytes: Writers.ico(images), size: Math.max(...chosen) };
+  }
+
+  async function deflate(data) {
+    const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  // Returns { blob, width, height }. options: quality from 0 to 1 (JPEG, WebP, AVIF),
+  // lossless (WebP), background (a CSS color, for formats without transparency),
+  // hasAlpha (BMP), sizes (ICO), compress (TIFF).
+  async function encode(source, format, size, given = {}) {
+    const options = { quality: 0.85, lossless: false, background: '#fff', hasAlpha: false, sizes: [16, 32, 48, 256], compress: true, ...given };
+    if (!FORMATS.includes(format)) throw new Formats.ImageError('unsupported', 'Images can’t be saved in this format.');
+    if (!(options.quality >= 0 && options.quality <= 1)) throw new RangeError('The quality goes from 0 to 1');
+    const { mime } = Formats.TYPES[format];
+    if (format === 'ico') {
+      const { bytes, size: side } = await icon(source, options.sizes);
+      return { blob: new Blob([bytes], { type: mime }), width: side, height: side };
+    }
+    if (format === 'webp' && options.lossless && !(await Support.writable()).webpLossless) throw new Formats.ImageError('unsupported', 'This browser can’t save WebP images without loss.');
+
+    const { width, height } = size;
+    const canvas = await paint(source, width, height, isOpaque(format, options) ? options.background : null);
+    if (format === 'bmp' || format === 'tiff') {
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height);
+      let bytes;
+      if (format === 'bmp') bytes = Writers.bmp(pixels, options);
+      else bytes = Writers.tiff(pixels, options.compress && typeof CompressionStream !== 'undefined' ? await deflate(pixels.data) : null);
+      return { blob: new Blob([bytes], { type: mime }), width, height };
+    }
+    return { blob: await bytesOf(canvas, format, format === 'webp' ? webpQuality(options) : options.quality), width, height };
+  }
+
+  return { encode, FORMATS, ICON_SIZES, source: `const Encode = (${build})();` };
+})();
