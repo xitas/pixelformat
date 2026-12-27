@@ -20,6 +20,7 @@ const FILES = {
   Labels: 'labels.js',
   Metadata: 'metadata.js',
   Names: 'names.js',
+  Pool: 'pool.js',
   Queue: 'queue.js',
   Resize: 'resize.js',
   Settings: 'settings.js',
@@ -36,7 +37,7 @@ const FILES = {
 };
 
 // Those that know nothing of the page or the app, in the order they load.
-const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Writers', 'Support', 'Decode', 'Resize', 'Encode', 'Engine'];
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Writers', 'Support', 'Decode', 'Resize', 'Encode', 'Pool', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.

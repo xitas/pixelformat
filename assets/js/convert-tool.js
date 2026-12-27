@@ -54,8 +54,8 @@ const ConvertTool = (() => {
     return text[0].toUpperCase() + text.slice(1);
   }
 
-  async function process(image, { format, options }) {
-    const result = await Engine.convert(image.file, format, { ...options, thumbnail: image.thumbnail ? 0 : THUMBNAIL });
+  async function process(image, { format, options }, { signal } = {}) {
+    const result = await Engine.convert(image.file, format, { ...options, thumbnail: image.thumbnail ? 0 : THUMBNAIL, signal });
     return { ...result, format, view: viewOf(image, result, format) };
   }
 

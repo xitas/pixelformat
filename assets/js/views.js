@@ -8,7 +8,7 @@ const Views = (() => {
 
   // The pixels of a file, upright, as a PNG file.
   function pixels(file) {
-    if (last.file !== file) last = { file, blob: Engine.convert(file, 'png').then(({ blob }) => blob) };
+    if (last.file !== file) last = { file, blob: Engine.convert(file, 'png', { isUrgent: true }).then(({ blob }) => blob) };
     return last.blob;
   }
 
