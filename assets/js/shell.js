@@ -1,0 +1,274 @@
+'use strict';
+
+// What all tools share: the images, the row of tools, the comparison, the row of
+// small pictures and the downloads. Knows the tools only as tools.js describes
+// them.
+const Shell = (() => {
+  const MOVING_MS = 250; // How long a slider has to rest before images are redone.
+
+  function start() {
+    const { $ } = Dom;
+    const sessions = new Map(); // By the id of the tool: { tool, queue, panel }.
+    let session = null;
+    let status = '';
+
+    const images = Images.create(() => {
+      for (const { queue } of sessions.values()) queue.setImages(images.all(), images.chosen()?.id ?? null);
+      Views.forget(images.all().map(({ file }) => file));
+      renderSoon();
+    });
+    const compare = Compare.create($('compare'));
+    const strip = Strip.create($('strip'), { onChoose: images.choose, onRemove: remove });
+    const downloads = Downloads.create({
+      images,
+      onStatus(text) {
+        status = text;
+        if (text) Dom.announce(text);
+        renderSoon();
+      },
+    });
+
+    // ===== The tools =====
+
+    async function run(tool, image, settings) {
+      try {
+        const result = await tool.process(image, settings);
+        images.learn(image, result);
+        return result;
+      } catch (error) {
+        if (error instanceof Formats.ImageError) throw error;
+        console.warn(error);
+        throw new Formats.ImageError('failed', 'This image could not be worked on. It may be too large for this device.');
+      }
+    }
+
+    function makeSession(tool) {
+      const queue = Queue.create({
+        process: (image, settings) => run(tool, image, settings),
+        onChange(image, entry) {
+          if (entry?.state === 'done') Dom.announce(tool.describeResult(image, entry.result).spoken);
+          if (entry?.state === 'failed') Dom.announce(`${image.name}: ${entry.error.message}`);
+          renderSoon();
+        },
+      });
+      queue.setImages(images.all(), images.chosen()?.id ?? null);
+      let timer = 0;
+      let newest = null;
+      const settle = () => {
+        clearTimeout(timer);
+        if (newest) queue.setSettings(newest);
+        newest = null;
+      };
+      const host = {
+        get: (key, fallback = null) => Settings.get(`${tool.id}.${key}`, fallback),
+        set: (key, value) => Settings.set(`${tool.id}.${key}`, value),
+        change(settings, { isMoving = false } = {}) {
+          newest = settings;
+          status = '';
+          clearTimeout(timer);
+          if (isMoving) timer = setTimeout(settle, MOVING_MS);
+          else settle();
+          renderSoon();
+        },
+      };
+      const made = { tool, queue, settle, panel: null, ready: null };
+      made.ready = Promise.resolve(tool.settingsPanel(host)).then((panel) => {
+        made.panel = panel;
+        queue.setSettings(panel.settings);
+      });
+      return made;
+    }
+
+    async function openTool(id) {
+      if (session?.tool.id === id) return;
+      session?.queue.setActive(false);
+      if (!sessions.has(id)) sessions.set(id, makeSession(Tools.get(id)));
+      const opened = (session = sessions.get(id));
+      status = '';
+      renderRow();
+      await opened.ready;
+      if (session !== opened) return; // Another one was opened meanwhile.
+      Dom.setText(document.querySelector('.compare-busy'), opened.tool.busyText ?? 'Working…');
+      $('tool-settings').replaceChildren(opened.panel.node);
+      $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
+      opened.queue.setActive(true);
+      renderSoon();
+    }
+
+    function followAddress() {
+      const { id, missing } = Tools.resolve(window.location.hash);
+      if (missing) Dom.toast(missing.reason);
+      // Without a new step for the Back button.
+      if (window.location.hash !== `#${id}`) window.location.replace(`#${id}`);
+      openTool(id);
+    }
+
+    function renderRow() {
+      $('tools').replaceChildren(...Tools.row().map(({ id, name, isReady, reason }) => {
+        if (isReady) return Dom.make('li', {}, Dom.make('a', { href: `#${id}`, class: 'tool', 'aria-current': session?.tool.id === id && 'page' }, name));
+        // Can be focused, to hear why it can't be used.
+        const button = Dom.make('button', { type: 'button', class: 'tool', 'aria-disabled': 'true', 'aria-label': `${name}, soon. ${reason}`, 'data-tip': reason }, name, Dom.make('span', { class: 'soon' }, 'soon'));
+        button.addEventListener('click', () => Dom.toast(reason));
+        return Dom.make('li', { class: 'not-phone' }, button);
+      }));
+    }
+
+    // ===== The page =====
+
+    function remove(id) {
+      const { name } = images.all().find((image) => image.id === id);
+      images.remove(id);
+      Dom.announce(`${name} removed`);
+      afterRemoving();
+    }
+
+    function clear() {
+      images.clear();
+      Dom.announce('All images removed');
+      afterRemoving();
+    }
+
+    function afterRemoving() {
+      status = '';
+      render();
+      if (!images.all().length) $('choose').focus();
+      else if (document.activeElement === document.body) strip.focus(images.chosen().id);
+    }
+
+    function describe(image) {
+      const { state = 'waiting', result, error } = session.queue.entry(image.id) ?? {};
+      if (state === 'done') return { state, label: session.tool.describeResult(image, result).spoken };
+      if (state === 'failed') return { state, label: `${image.name}: ${error.message}` };
+      return { state, label: `${image.name}, ${state === 'working' ? 'in progress' : 'waiting'}` };
+    }
+
+    // One time for many changes in a row.
+    let isPlanned = false;
+    function renderSoon() {
+      if (isPlanned) return;
+      isPlanned = true;
+      queueMicrotask(() => isPlanned && render());
+    }
+
+    function render() {
+      isPlanned = false;
+      const all = images.all();
+      const image = images.chosen();
+      $('app').dataset.view = image ? 'images' : 'empty';
+      $('empty').hidden = Boolean(image);
+      $('workspace').hidden = !image;
+      $('menu-clear').hidden = !image;
+      if (!session) return;
+      if (!image) {
+        compare.clear();
+        strip.show([], null, describe);
+        return;
+      }
+      const entry = session.queue.entry(image.id);
+      const result = entry?.result ?? null;
+      Dom.setText($('image-name'), image.name);
+      $('image-name').title = image.name;
+      const { facts } = image;
+      const about = facts && [
+        `${facts.width} × ${facts.height} pixels`,
+        facts.hasTransparency && 'transparent background',
+        facts.metadata?.hasLocation && 'has location',
+      ];
+      Dom.setText($('image-about'), about ? about.filter(Boolean).join(' · ') : '');
+      Dom.setText($('image-notes'), (result?.notes ?? []).map(({ text }) => text).join(' '));
+      $('image-notes').hidden = !$('image-notes').textContent;
+      $('remove').setAttribute('aria-label', `Remove ${image.name}`);
+      $('remove').dataset.tip = 'Remove this image';
+      compare.show(image, entry, result && session.tool.describeResult(image, result).label);
+      strip.show(all, image.id, describe);
+      session.panel?.show?.(image, result, entry?.error ?? null);
+
+      const entries = all.map(({ id, size }) => {
+        const { state, result: made } = session.queue.entry(id) ?? {};
+        return { state, before: size, after: made?.blob.size };
+      });
+      for (const node of document.querySelectorAll('.totals')) Dom.setText(node, Labels.totals(entries));
+      $('download-one').disabled = entry?.state === 'failed';
+      $('download-all').disabled = entries.every(({ state }) => state === 'failed');
+      Dom.setText($('download-status'), status);
+    }
+
+    // ===== What can be done =====
+
+    Intake.start({
+      input: $('files'),
+      buttons: [$('choose'), $('add'), $('add-tile')],
+      onFiles(files) {
+        status = '';
+        images.add(files);
+        Dom.announce(`${Labels.count(files.length, 'image')} added`);
+      },
+    });
+    $('remove').addEventListener('click', () => remove(images.chosen().id));
+    for (const id of ['clear', 'menu-clear']) $(id).addEventListener('click', () => {
+      openMenu(false);
+      clear();
+    });
+    $('zoom').addEventListener('change', ({ target }) => compare.setZoom(target.value === 'fit' ? 'fit' : Number(target.value)));
+    $('download-one').addEventListener('click', () => {
+      session.settle();
+      downloads.one(session.queue, images.chosen());
+    });
+    $('download-all').addEventListener('click', () => {
+      session.settle();
+      downloads.all(session.queue);
+    });
+
+    // On phones the panel is a sheet, which shows the rest when it is opened.
+    $('sheet-toggle').addEventListener('click', () => {
+      const isOpen = $('panel').classList.toggle('is-open');
+      $('sheet-toggle').setAttribute('aria-expanded', String(isOpen));
+      Dom.setText($('sheet-toggle-text'), isOpen ? 'Fewer settings' : 'More settings');
+    });
+
+    // The ⋯ menu.
+    function openMenu(isOpen) {
+      $('more-menu').hidden = !isOpen;
+      $('more').setAttribute('aria-expanded', String(isOpen));
+    }
+    $('more').addEventListener('click', () => {
+      openMenu($('more-menu').hidden);
+      $('more').focus(); // Safari doesn't focus a clicked button, and Escape needs it.
+    });
+    document.addEventListener('pointerdown', ({ target }) => {
+      if (!$('more-holder').contains(target)) openMenu(false);
+    });
+    $('more-holder').addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || $('more-menu').hidden) return;
+      openMenu(false);
+      $('more').focus();
+    });
+    $('more-holder').addEventListener('focusout', ({ relatedTarget }) => {
+      if (relatedTarget && !$('more-holder').contains(relatedTarget)) openMenu(false);
+    });
+
+    // The address belongs to the tools, so the skip link leaves it alone.
+    document.querySelector('.skip-link').addEventListener('click', (event) => {
+      event.preventDefault();
+      $('main').focus();
+    });
+
+    Dom.startTips();
+    showFormats();
+    Tools.onRegister(renderRow);
+    window.addEventListener('hashchange', followAddress);
+    followAddress();
+    render();
+  }
+
+  // What this browser can open and save, on the empty page.
+  async function showFormats() {
+    const names = (support, value) => Object.keys(Formats.TYPES).filter((type) => support[type] === value).map((type) => Formats.TYPES[type].name);
+    const [readable, writable] = await Promise.all([Support.readable(), Support.writable()]);
+    const maybe = names(readable, null);
+    Dom.setText(Dom.$('can-open'), Labels.list(names(readable, true)) + (maybe.length ? `. ${Labels.list(maybe)} in some browsers` : ''));
+    Dom.setText(Dom.$('can-save'), Labels.list(names(writable, true)));
+  }
+
+  return { start };
+})();

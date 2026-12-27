@@ -21,7 +21,13 @@ async function checkPage(context, url, networkUrl) {
 
   const page = await context.newPage();
   const body = page.locator('body');
-  const button = (name) => page.getByRole('group', { name: 'Theme' }).getByRole('button', { name });
+  const button = (name) => page.locator(`[data-theme-choice="${name.toLowerCase()}"]`);
+  const choose = async (name) => {
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name }).click();
+    await page.keyboard.press('Escape');
+    await expect(button(name)).toBeHidden();
+  };
   const expectActive = async (active) => {
     for (const name of ['System', 'Light', 'Dark']) {
       await expect(button(name)).toHaveAttribute('aria-pressed', String(name === active));
@@ -32,7 +38,7 @@ async function checkPage(context, url, networkUrl) {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'PixelStudio' })).toBeVisible();
-    await expect(page.getByText('Coming soon')).toBeVisible();
+    await expect(page.getByText('Images are converted on this device and never uploaded.')).toBeVisible();
     await expect(page.getByText('Stays on this device', { exact: true })).toBeVisible();
     await expectActive('System');
     await expect(body).toHaveCSS('background-color', DARK);
@@ -41,21 +47,22 @@ async function checkPage(context, url, networkUrl) {
   });
 
   await test.step('switches theme and remembers it', async () => {
-    await button('Dark').click();
+    await choose('Dark');
     await expectActive('Dark');
     await expect(body).toHaveCSS('background-color', DARK);
+    await page.getByRole('button', { name: 'More actions' }).click();
     await expect(button('Dark')).toHaveCSS('background-color', DARK_SELECTED);
     await page.reload();
     await expectActive('Dark');
     await expect(body).toHaveCSS('background-color', DARK);
 
     await page.emulateMedia({ colorScheme: 'dark' });
-    await button('Light').click();
+    await choose('Light');
     await page.reload();
     await expectActive('Light');
     await expect(body).toHaveCSS('background-color', LIGHT);
 
-    await button('System').click();
+    await choose('System');
     await page.reload();
     await expectActive('System');
     await expect(body).toHaveCSS('background-color', DARK);
@@ -98,8 +105,9 @@ test('works served and from disk, and keeps everything on the device', async ({ 
 test('fits a small phone, with targets large enough to touch', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('');
-  await expect(page.getByText('Stays on this device')).toBeVisible();
-  await expect(page.getByRole('button')).toHaveCount(3);
+  await checkSizes(page);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByText('Your images stay on this device.')).toBeVisible();
   await checkSizes(page);
 });
 

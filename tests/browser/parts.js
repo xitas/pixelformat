@@ -12,7 +12,7 @@ async function checkSizes(page) {
     narrow.replaceSync('* { letter-spacing: -0.45em !important; }');
     for (const sheets of [[], [narrow]]) {
       document.adoptedStyleSheets = sheets;
-      for (const node of document.querySelectorAll('button, select, summary, textarea, input:not([type="file"], [type="radio"], [type="checkbox"])')) {
+      for (const node of document.querySelectorAll('button, select, summary, textarea, a.tool, .segmented label, .check, input:not([type="file"], [type="radio"], [type="checkbox"])')) {
         if (!node.checkVisibility()) continue;
         const { width, height } = node.getBoundingClientRect();
         const isField = node.matches('input, select, textarea');
