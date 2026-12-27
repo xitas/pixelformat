@@ -2,6 +2,15 @@
 
 // Image formats: tells them apart by their bytes, never by the file name, and
 // reads what has to be known before a browser may decode one. Pure.
+//
+//   TYPES                     { png: { name, mime, extension }, … }
+//   ImageError                an error with a `code` and a message for people
+//   detect(bytes)             { type } or { type: null, name } of what it is instead
+//   identify(bytes)           the type, or fails with an ImageError
+//   parts(bytes, type)        the segments or chunks as [{ id, start, end }]
+//   isCutOff(bytes, type), isAnimated(bytes, type)
+//   largestIcon(bytes)        { start, end, isPng, entry } in an icon file, or null
+//   dimensions(bytes, type)   { width, height } as the file states them, or null
 const Formats = (function build() {
   const TYPES = {
     png: { name: 'PNG', mime: 'image/png', extension: 'png' },

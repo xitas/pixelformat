@@ -3,6 +3,11 @@
 // What a photo says besides its pixels: where, when and with what it was taken.
 // Files can be damaged or made to do harm, so every offset is checked, and
 // reading never fails: what can't be read is left out. Pure.
+//
+//   read(bytes, type)            { isChecked, orientation, make, model, date,
+//                                software, hasLocation, position, hasExif, … }
+//   kinds(metadata)              the kinds there are: ['location', 'camera', …]
+//   hasSrgbProfile(bytes, type)  a promise of whether its color profile is sRGB
 const Metadata = (function build() {
   const READABLE = ['jpeg', 'png', 'webp', 'tiff'];
   const MAX_ENTRIES = 1000; // In one directory.

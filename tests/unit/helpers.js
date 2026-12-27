@@ -22,6 +22,9 @@ const FILES = {
   Zip: 'zip.js',
 };
 
+// Those that know nothing of the page or the app, in the order they load.
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Writers', 'Support', 'Decode', 'Resize', 'Encode', 'Engine'];
+
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.
 function loadScripts(names, { window = {}, document = {} } = {}) {
@@ -43,4 +46,4 @@ function fakeStorage(initial = {}) {
   };
 }
 
-module.exports = { ROOT, loadScripts, readFixture, fakeStorage };
+module.exports = { ROOT, FILES, ENGINE, loadScripts, readFixture, fakeStorage };

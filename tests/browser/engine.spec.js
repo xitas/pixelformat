@@ -133,6 +133,7 @@ test('saves every format, without hidden information', async ({ page }) => {
     expectColors(result.quarters, colors, tolerance, name);
 
     const photo = await convert(page, 'photo.jpg', format, options);
+    expect([result.original.hasTransparency, photo.original.hasTransparency], name).toEqual([true, false]);
     expect(photo.removed, name).toEqual(['location', 'camera', 'date', 'software', 'exif']);
     const bytes = decode(photo);
     expect(Formats.detect(bytes).type).toBe(format);
@@ -198,6 +199,12 @@ test('turns, shrinks and limits images', async ({ page }) => {
       expect(high).toBeLessThan(156);
     }
     const small = await convert(page, 'unsized.svg', 'png', { resize: { width: 100, height: 100 } });
+    const thumbnail = await page.evaluate(async (base64) => {
+      const { thumbnail: blob } = await Engine.convert(fileOf(base64), 'jpeg', { thumbnail: 8 });
+      const { width, height } = await createImageBitmap(blob);
+      return [blob.type, width, height];
+    }, fixture('photo.jpg'));
+    expect(thumbnail).toEqual(['image/png', 4, 8]);
     expect([small.width, small.height]).toEqual([100, 50]);
     expectColors(small.quarters, QUARTERS, 2, 'small');
   });
