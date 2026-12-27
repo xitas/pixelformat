@@ -1,10 +1,14 @@
 # PixelStudio
 
-An image format converter that runs in your browser, built with HTML, CSS and
-JavaScript. It is at an early stage: the page is set up, and the features below
-are planned.
+Image tools that run entirely in your browser: convert first, with compress,
+resize & crop and inspect planned. Built with HTML, CSS and JavaScript. It is at
+an early stage: the page is set up, and the features below are planned.
 
 ## Planned features
+
+The tools are released one at a time, in this order.
+
+### Convert (version 1.0)
 
 - **Formats:** PNG, JPEG, WebP, BMP and ICO. AVIF can be opened, and saved where
   the browser supports it. GIF is only opened, with the first picture of an
@@ -21,6 +25,20 @@ are planned.
 - **Upright photos:** photos taken with a turned camera stay upright.
 - **Offline and on phones:** works without a connection, and receives images from
   a phone's Share menu.
+
+### Compress (version 1.1)
+
+- Make image files smaller.
+
+### Resize & Crop (version 1.2)
+
+- Change the size of images, and cut out the part you need.
+
+### Inspect (version 1.3)
+
+- See what a photo reveals, such as where, when and with which camera it was
+  taken, and remove it. This takes over from
+  [PixelPeek](https://github.com/xitas/pixel-peek), a separate app today.
 
 ## Privacy
 
