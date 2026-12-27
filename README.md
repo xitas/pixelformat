@@ -6,9 +6,11 @@ are planned.
 
 ## Planned features
 
-- **Formats:** PNG, JPEG, WebP, BMP, ICO, TIFF, GIF and AVIF. HEIC and JPEG XL
-  come later. SVG files are turned into pixels; browsers run no scripts and load
-  nothing from outside for them.
+- **Formats:** PNG, JPEG, WebP, BMP and ICO. AVIF can be opened, and saved where
+  the browser supports it. GIF is only opened, with the first picture of an
+  animation. TIFF is only saved for now; opening common TIFF files is planned.
+  HEIC and JPEG XL come later. SVG files are turned into pixels; browsers run no
+  scripts and load nothing from outside for them.
 - **Batches:** convert many images at once, in the background, and download them
   together as a ZIP file.
 - **Before and after:** compare the original with the result, with both file
