@@ -27,6 +27,11 @@ test('the engine refers to no page and no part of the app', () => {
   assert.deepEqual(problems("document.body.append('x')"), ['document.body']);
 });
 
+test('every script of the app is known here', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'assets', 'js')).filter((name) => name !== 'app.js');
+  assert.deepEqual(files.sort(), Object.values(FILES).sort());
+});
+
 test('each engine file starts with a comment that names all it offers', () => {
   const engine = loadScripts(ENGINE);
   for (const name of ENGINE) {

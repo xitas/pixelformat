@@ -1,0 +1,58 @@
+'use strict';
+
+// The tools of the app and their addresses, such as #convert. Pure.
+//
+// A tool is one object, given to Tools.register:
+//   id, name           "convert", "Convert"
+//   settingsPanel(host)   builds the tool's part of the panel on the right. Returns,
+//                      or promises, { node, settings, show }: the element, the
+//                      settings to begin with, and optionally a function called
+//                      with (image, result, error) of the chosen image. host has
+//                      change(settings, { isMoving }) for new settings, and get(key,
+//                      fallback) and set(key, value) for what stays on the device.
+//                      Settings are plain data. Parts with the class "sheet-more"
+//                      are folded away on phones.
+//   process(image, settings)   promises a result: { blob, name } and, where it has
+//                      them, `original`, `metadata`, `thumbnail` and `notes` as
+//                      Engine.convert gives them, and view(), which promises a
+//                      picture of a blob that browsers can't show.
+//   describeResult(image, result)   { label, spoken }: "WebP · 486 KB · −91%" and
+//                      "photo.png converted, 486 KB, 91% smaller".
+//   busyText           optional: "Converting…", shown until there is a result
+const Tools = (() => {
+  const FIRST = 'convert';
+  // Those that are not there yet, in the order of the row.
+  const PLANNED = [['convert', 'Convert'], ['compress', 'Compress'], ['resize', 'Resize & Crop'], ['inspect', 'Inspect']];
+  const NEEDED = { id: 'string', name: 'string', settingsPanel: 'function', process: 'function', describeResult: 'function' };
+
+  const tools = new Map();
+  const listeners = [];
+
+  function register(tool) {
+    for (const [key, type] of Object.entries(NEEDED)) if (typeof tool[key] !== type) throw new TypeError(`A tool needs ${key}`);
+    if (!/^[a-z][a-z-]*$/.test(tool.id)) throw new RangeError('The id of a tool has small letters only');
+    if (tools.has(tool.id)) throw new RangeError(`There is already a tool ${tool.id}`);
+    tools.set(tool.id, tool);
+    for (const listener of listeners) listener();
+  }
+
+  // What the row shows: [{ id, name, isReady, reason }].
+  function row() {
+    const known = PLANNED.map(([id, name]) => {
+      const isReady = tools.has(id);
+      return { id, name, isReady, reason: isReady ? null : `${name} is not available yet. It comes in a later version.` };
+    });
+    const others = [...tools.values()].filter(({ id }) => !PLANNED.some(([planned]) => planned === id));
+    return [...known, ...others.map(({ id, name }) => ({ id, name, isReady: true, reason: null }))];
+  }
+
+  // The tool of an address: { id, missing }. For any other address it is the first
+  // tool, with the entry of the row in `missing` if one is planned there.
+  function resolve(hash) {
+    const id = hash.replace(/^#/, '');
+    if (tools.has(id)) return { id, missing: null };
+    return { id: FIRST, missing: row().find((entry) => entry.id === id && !entry.isReady) ?? null };
+  }
+
+  return { register, row, resolve, get: (id) => tools.get(id) ?? null, onRegister: (listener) => void listeners.push(listener) };
+})();
