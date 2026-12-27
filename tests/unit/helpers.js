@@ -14,6 +14,7 @@ const FILES = {
   Downloads: 'downloads.js',
   Encode: 'encode.js',
   Engine: 'engine.js',
+  Folders: 'folders.js',
   Formats: 'formats.js',
   Images: 'images.js',
   Intake: 'intake.js',
