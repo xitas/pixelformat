@@ -7,6 +7,7 @@ const ROOT = path.join(__dirname, '..', '..');
 
 // The file in assets/js that defines each global.
 const FILES = {
+  ConvertTool: 'convert-tool.js',
   Decode: 'decode.js',
   Downloads: 'downloads.js',
   Encode: 'encode.js',
@@ -23,6 +24,7 @@ const FILES = {
   SvgFile: 'svg-file.js',
   Theme: 'theme.js',
   Tools: 'tools.js',
+  Views: 'views.js',
   Writers: 'writers.js',
   Zip: 'zip.js',
 };
