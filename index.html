@@ -68,6 +68,7 @@
                 <button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Dark theme" title="Dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
               </div>
             </div>
+            <button type="button" id="menu-folder" class="menu-item" hidden>Add a folder</button>
             <button type="button" id="menu-clear" class="menu-item" hidden>Clear all images</button>
             <p class="menu-note note">Your images stay on this device.</p>
           </div>
@@ -86,6 +87,7 @@
       <section class="empty" id="empty" aria-label="Add images">
         <div class="drop-area">
           <p class="drop-text"><span class="not-phone">Drop images here,</span> <button type="button" class="button primary" id="choose"><span class="not-phone">choose files</span><span class="phone-only">Choose images</span></button> <span class="not-phone">or paste (Ctrl/⌘+V)</span></p>
+          <button type="button" class="link" id="choose-folder" hidden>Add a folder</button>
           <dl class="formats">
             <div><dt>Opens</dt><dd id="can-open"></dd></div>
             <div><dt>Saves</dt><dd id="can-save"></dd></div>
@@ -119,7 +121,10 @@
             <span class="compare-label label-before"></span>
             <span class="compare-label label-after"></span>
             <span class="compare-label compare-busy" hidden></span>
-            <p class="compare-message" hidden></p>
+            <div class="compare-message" hidden>
+              <p></p>
+              <button type="button" class="button" id="retry">Retry</button>
+            </div>
             <div class="compare-divider"></div>
             <div class="compare-handle" role="slider" tabindex="0" aria-label="Divider between original and result" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div>
           </div>
@@ -140,6 +145,13 @@
           <button type="button" class="sheet-toggle phone-only" id="sheet-toggle" aria-expanded="false" aria-controls="panel"><span id="sheet-toggle-text">More settings</span></button>
           <div class="panel-body" id="tool-settings"></div>
           <div class="panel-foot">
+            <div class="progress" id="progress" role="group" aria-label="Progress" hidden>
+              <p id="progress-text"></p>
+              <button type="button" class="button small" id="progress-stop">Cancel</button>
+              <button type="button" class="button small" id="retry-all">Retry failed</button>
+              <div class="progress-bar" id="progress-bar" role="progressbar" aria-label="Images done" aria-valuemin="0"><div></div></div>
+            </div>
+            <div class="parts-offer" id="parts" role="group" aria-label="ZIP file in parts" hidden></div>
             <p class="totals phone-only sheet-more"></p>
             <p class="note small" id="download-status"></p>
             <button type="button" class="button sheet-more" id="download-one"><span class="not-phone">Download this image</span><span class="phone-only">Save this image</span></button>
@@ -148,6 +160,7 @@
         </section>
       </div>
     </main>
+    <input type="file" id="folder" webkitdirectory multiple aria-label="Folder to add" tabindex="-1" hidden>
     <input type="file" id="files" accept="image/*,.heic,.heif,.avif,.jxl,.tif,.tiff,.ico,.cur,.svg" multiple aria-label="Images to add" tabindex="-1" hidden>
   </div>
   <p class="toast" id="toast" aria-hidden="true" hidden></p>

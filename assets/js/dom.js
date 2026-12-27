@@ -44,13 +44,13 @@ const Dom = (() => {
   }
 
   // Says something for a moment, also to be seen.
-  function toast(text) {
+  function toast(text, ms = TOAST_MS) {
     announce(text);
     const node = $('toast');
     node.textContent = text;
     node.hidden = false;
     clearTimeout(Number(node.dataset.timer));
-    node.dataset.timer = setTimeout(() => (node.hidden = true), TOAST_MS);
+    node.dataset.timer = setTimeout(() => (node.hidden = true), ms);
   }
 
   function download(name, blob) {

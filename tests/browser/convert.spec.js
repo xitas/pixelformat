@@ -358,7 +358,7 @@ test('saves one image or all, and leaves out what fails', async ({ page }) => {
   await failed.hover();
   await expect(page.locator('#tip')).toHaveText('notes.txt: This file is not an image of a known format.');
   await failed.click();
-  await expect(page.locator('.compare-message')).toHaveText('This file is not an image of a known format.');
+  await expect(page.locator('.compare-message p')).toHaveText('This file is not an image of a known format.');
   await expect(slider(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Download this image' })).toBeDisabled();
 });

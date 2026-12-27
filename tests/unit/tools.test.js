@@ -49,14 +49,14 @@ test('a new tool works with the shared parts as they are', async () => {
   const tool = Tools.get(Tools.resolve('#echo').id);
 
   const images = Images.create();
-  images.add([new File(['ab'], 'a.txt'), new File(['abc'], 'b.txt')]);
+  images.add([{ file: new File(['ab'], 'a.txt'), folder: 'notes' }, { file: new File(['abc'], 'b.txt') }]);
   const queue = Queue.create({ process: tool.process });
   queue.setImages(images.all(), images.chosen().id);
   queue.setSettings(tool.settingsPanel().settings);
   queue.setActive(true);
   await queue.whenDone();
   const { files, leftOut } = Downloads.plan(images.all(), queue.entry);
-  assert.deepEqual([files.map(({ name, blob }) => [name, blob.size]), leftOut], [[['2-a.txt', 4], ['2-b.txt', 6]], []]);
+  assert.deepEqual([files.map(({ name, blob }) => [name, blob.size]), leftOut], [[['notes/2-a.txt', 4], ['2-b.txt', 6]], []]);
   assert.equal(Labels.totals(images.all().map(({ id, size }) => ({ state: 'done', before: size, after: queue.entry(id).result.blob.size }))), '2 images · 5 bytes → 10 bytes');
   assert.equal(tool.describeResult(images.chosen(), queue.entry(images.chosen().id).result).label, '4 bytes');
 });
@@ -64,8 +64,10 @@ test('a new tool works with the shared parts as they are', async () => {
 test('says which images are not in the ZIP file', () => {
   const { Downloads } = load('Downloads');
   const states = { 1: { state: 'done', result: { name: 'a.webp', blob: 'A' } }, 2: { state: 'failed' }, 3: { state: 'failed' } };
-  const plan = Downloads.plan([{ id: 1, name: 'a.png' }, { id: 2, name: 'b.txt' }, { id: 3, name: 'c.txt' }], (id) => states[id]);
-  assert.deepEqual(plan, { files: [{ name: 'a.webp', blob: 'A' }], leftOut: ['b.txt', 'c.txt'] });
-  assert.equal(Downloads.report(plan), '1 image saved in a ZIP file. Left out: b.txt and c.txt.');
+  const plan = Downloads.plan([{ id: 1, name: 'a.png' }, { id: 2, name: 'b.txt' }, { id: 3, name: 'c.txt' }, { id: 4, name: 'd.png' }], (id) => states[id]);
+  assert.deepEqual(plan, { files: [{ name: 'a.webp', blob: 'A' }], leftOut: ['b.txt', 'c.txt'], undone: 1 });
+  assert.equal(Downloads.report(plan), '1 image saved in a ZIP file. Left out: b.txt and c.txt. Not done yet: 1.');
+  const many = Array.from({ length: 7 }, (_, i) => `${i}`);
+  assert.equal(Downloads.report({ files: [1, 2], leftOut: many }), '2 images saved in a ZIP file. Left out: 0, 1, 2, 3, 4 and 2 more.');
   assert.equal(Downloads.report({ files: [], leftOut: ['b'] }), 'None of the images could be saved.');
 });

@@ -4,9 +4,29 @@
 // app: every tool works on the same ones. Only the files and small facts are held
 // here, never pixels. Nothing is stored. Pure.
 const Images = (() => {
-  // Calls `onChange` after each change. An image is { id, file, name, size, type,
-  // facts, thumbnail }: `type` is one of Formats.TYPES or null, known soon after
-  // adding; `facts` and `thumbnail` come with the first result of any tool.
+  const MAX = 1000;
+  const HEAD = 65536;
+  const AT_ONCE = 16;
+
+  // What the first bytes tell, promised as { type, pixels }: one of Formats.TYPES or
+  // null, and how many pixels the file has, or may have where only its size can
+  // tell.
+  async function look(file) {
+    try {
+      const bytes = new Uint8Array(await file.slice(0, HEAD).arrayBuffer());
+      const { type } = Formats.detect(bytes);
+      if (!type) return { type, pixels: 0 };
+      const size = Formats.dimensions(bytes, type);
+      return { type, pixels: size ? size.width * size.height : file.size * 4 };
+    } catch {
+      return { type: null, pixels: 0 }; // Working on it will tell what is wrong.
+    }
+  }
+
+  // Calls `onChange` after each change. An image is { id, file, name, folder, size,
+  // type, pixels, facts, thumbnail }: `folder` is the path it came with, or "";
+  // `type` and `pixels` are those of look(), and `pixels` is null until then;
+  // `facts` and `thumbnail` come with the first result of any tool.
   function create(onChange = () => {}) {
     let images = [];
     let chosen = null;
@@ -14,22 +34,24 @@ const Images = (() => {
 
     const find = (id) => images.find((image) => image.id === id) ?? null;
 
-    async function readType(image) {
-      try {
-        image.type = Formats.detect(new Uint8Array(await image.file.slice(0, 65536).arrayBuffer())).type;
-      } catch {
-        // Converting it will tell what is wrong with the file.
+    async function lookAt(added) {
+      for (let at = 0; at < added.length; at += AT_ONCE) {
+        const some = added.slice(at, at + AT_ONCE);
+        await Promise.all(some.map(async (image) => Object.assign(image, await look(image.file))));
+        onChange();
       }
-      if (find(image.id)) onChange();
     }
 
-    function add(files) {
-      const added = [...files].map((file) => ({ id: ++lastId, file, name: file.name || 'image', size: file.size, type: null, facts: null, thumbnail: null }));
+    // items: [{ file, folder, type, pixels }], the last three where they are known.
+    function add(items) {
+      const added = items.map(({ file, folder = '', type = null, pixels = null }) => ({
+        id: ++lastId, file, name: file.name || 'image', folder, size: file.size, type, pixels, facts: null, thumbnail: null,
+      }));
       if (!added.length) return added;
       images = [...images, ...added];
       chosen ??= added[0].id;
       onChange();
-      for (const image of added) readType(image);
+      lookAt(added.filter(({ pixels }) => pixels === null));
       return added;
     }
 
@@ -72,5 +94,5 @@ const Images = (() => {
     return { add, remove, clear, save, restore, choose, learn, all: () => images, chosen: () => find(chosen) };
   }
 
-  return { create };
+  return { create, look, MAX };
 })();

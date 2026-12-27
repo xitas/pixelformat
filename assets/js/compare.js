@@ -132,7 +132,7 @@ const Compare = (() => {
       const type = image.type && Formats.TYPES[image.type].name;
       Dom.setText(beforeLabel, ['Original', type, Labels.size(image.size)].filter(Boolean).join(' · '));
       Dom.setText(afterLabel, label ?? '');
-      Dom.setText(message, isBroken ? entry.error.message : '');
+      Dom.setText(message.querySelector('p'), isBroken ? entry.error.message : '');
       message.hidden = !isBroken;
 
       if (isBroken || !image.type) put(sides.before, null);

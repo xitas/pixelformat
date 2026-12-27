@@ -5,12 +5,16 @@
 // them.
 const Shell = (() => {
   const MOVING_MS = 250; // How long a slider has to rest before images are redone.
+  const CALM_MS = 400; // Work that takes less shows no progress bar.
+  const TOAST_MS = 8000;
 
   function start() {
     const { $ } = Dom;
     const sessions = new Map(); // By the id of the tool: { tool, queue, panel }.
     let session = null;
     let status = '';
+    const savedBlobs = new WeakSet(); // The results that were downloaded.
+    const capacity = Pool.capacity();
 
     const images = Images.create(() => {
       for (const { queue } of sessions.values()) queue.setImages(images.all(), images.chosen()?.id ?? null);
@@ -26,17 +30,22 @@ const Shell = (() => {
         if (text) Dom.announce(text);
         renderSoon();
       },
+      onSaved(blobs) {
+        for (const blob of blobs) savedBlobs.add(blob);
+        renderSoon();
+      },
+      onParts: offerParts,
     });
 
     // ===== The tools =====
 
-    async function run(tool, image, settings) {
+    async function run(tool, image, settings, options) {
       try {
-        const result = await tool.process(image, settings);
+        const result = await tool.process(image, settings, options);
         images.learn(image, result);
         return result;
       } catch (error) {
-        if (error instanceof Formats.ImageError) throw error;
+        if (error instanceof Formats.ImageError || options.signal.aborted) throw error;
         console.warn(error);
         throw new Formats.ImageError('failed', 'This image could not be worked on. It may be too large for this device.');
       }
@@ -44,10 +53,18 @@ const Shell = (() => {
 
     function makeSession(tool) {
       const queue = Queue.create({
-        process: (image, settings) => run(tool, image, settings),
+        process: (image, settings, options) => run(tool, image, settings, options),
+        slots: capacity.workers,
+        budget: capacity.megapixels * 1e6,
+        costOf: ({ pixels }) => pixels,
+        canRetry: ({ code }) => ['crashed', 'failed'].includes(code),
         onChange(image, entry) {
-          if (entry?.state === 'done') Dom.announce(tool.describeResult(image, entry.result).spoken);
-          if (entry?.state === 'failed') Dom.announce(`${image.name}: ${entry.error.message}`);
+          // Of many images, only the chosen one is worth listening to.
+          if (image && image === images.chosen()) {
+            if (entry.state === 'done') Dom.announce(tool.describeResult(image, entry.result).spoken);
+            if (entry.state === 'failed') Dom.announce(`${image.name}: ${entry.error.message}`);
+          }
+          hideParts();
           renderSoon();
         },
       });
@@ -113,6 +130,79 @@ const Shell = (() => {
       }));
     }
 
+    // ===== Progress =====
+
+    let busyTimer = null;
+    let isBusyShown = false;
+
+    function renderProgress() {
+      const { total, done, failed, isStopped, isBusy } = session.queue.progress();
+      if (isBusy && busyTimer === null) {
+        busyTimer = setTimeout(() => {
+          isBusyShown = true;
+          renderSoon();
+        }, CALM_MS);
+      } else if (!isBusy) {
+        clearTimeout(busyTimer);
+        busyTimer = null;
+        if (isBusyShown && total > 1 && !isStopped) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}`);
+        isBusyShown = false;
+      }
+      const isRunning = isBusy && isBusyShown;
+      const box = $('progress');
+      const hadFocus = box.contains(document.activeElement);
+      box.hidden = !(isRunning || isStopped || failed);
+      const finished = done + failed;
+      const text = isRunning || isStopped ? `${finished} of ${total} done` : `${Labels.count(failed, 'image')} failed`;
+      Dom.setText($('progress-text'), isStopped && !isRunning ? `Stopped. ${text}` : text);
+      $('progress-stop').hidden = !(isRunning || isStopped);
+      Dom.setText($('progress-stop'), isStopped ? 'Continue' : 'Cancel');
+      $('retry-all').hidden = !failed || isRunning || isStopped;
+      const bar = $('progress-bar');
+      bar.hidden = !(isRunning || isStopped);
+      bar.setAttribute('aria-valuemax', total);
+      bar.setAttribute('aria-valuenow', finished);
+      bar.setAttribute('aria-valuetext', text);
+      bar.firstElementChild.style.width = `${(finished / total) * 100}%`;
+      // The button that was pressed may be gone.
+      if (hadFocus && !document.activeElement?.checkVisibility()) $('download-all').focus();
+    }
+
+    // ===== A ZIP file in parts =====
+
+    function hideParts() {
+      $('parts').hidden = true;
+      $('parts').replaceChildren(); // These hold on to the results.
+    }
+
+    function offerParts(parts, bytes) {
+      const text = `The images have ${Labels.size(bytes)}, which is more than one ZIP file can hold. Save them in ${parts.length} parts:`;
+      $('parts').replaceChildren(Dom.make('p', {}, text), ...parts.map(({ label, save }) => {
+        const button = Dom.make('button', { type: 'button', class: 'button small' }, label);
+        button.addEventListener('click', save);
+        return button;
+      }));
+      $('parts').hidden = false;
+      Dom.announce(text);
+      $('parts').querySelector('button').focus();
+    }
+
+    // ===== Leaving the page =====
+
+    const askBeforeLeaving = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    // Only asks where something would be lost, as browsers keep pages that never do
+    // ready for the Back button.
+    function watchLeaving() {
+      const isLosing = [...sessions.values()].some(({ queue }) => queue.progress().isBusy
+        || images.all().some(({ id }) => queue.entry(id)?.state === 'done' && !savedBlobs.has(queue.entry(id).result.blob)));
+      if (isLosing) window.addEventListener('beforeunload', askBeforeLeaving);
+      else window.removeEventListener('beforeunload', askBeforeLeaving);
+    }
+
     // ===== Removing images, and bringing them back =====
 
     const undo = Undo.create((text) => {
@@ -173,7 +263,9 @@ const Shell = (() => {
       $('workspace').hidden = !image;
       $('menu-clear').hidden = !image;
       if (!session) return;
+      watchLeaving();
       if (!image) {
+        hideParts();
         compare.clear();
         strip.show([], null, describe);
         return;
@@ -181,14 +273,14 @@ const Shell = (() => {
       const entry = session.queue.entry(image.id);
       const result = entry?.result ?? null;
       Dom.setText($('image-name'), image.name);
-      $('image-name').title = image.name;
+      $('image-name').title = image.folder ? `${image.folder}/${image.name}` : image.name;
       const { facts } = image;
       const about = facts && [
         `${facts.width} × ${facts.height} pixels`,
         facts.hasTransparency && 'transparent background',
         facts.metadata?.hasLocation && 'has location',
       ];
-      Dom.setText($('image-about'), about ? about.filter(Boolean).join(' · ') : '');
+      Dom.setText($('image-about'), [...(about || []), image.folder && `in ${image.folder}`].filter(Boolean).join(' · '));
       Dom.setText($('image-notes'), (result?.notes ?? []).map(({ text }) => text).join(' '));
       $('image-notes').hidden = !$('image-notes').textContent;
       $('remove').setAttribute('aria-label', `Remove ${image.name}`);
@@ -203,7 +295,9 @@ const Shell = (() => {
       });
       for (const node of document.querySelectorAll('.totals')) Dom.setText(node, Labels.totals(entries));
       $('download-one').disabled = entry?.state === 'failed';
-      $('download-all').disabled = entries.every(({ state }) => state === 'failed');
+      const { done, isBusy } = session.queue.progress();
+      $('download-all').disabled = !done && !isBusy;
+      renderProgress();
       Dom.setText($('download-status'), status);
     }
 
@@ -211,13 +305,47 @@ const Shell = (() => {
 
     Intake.start({
       input: $('files'),
+      folderInput: $('folder'),
       buttons: [$('choose'), $('add'), $('add-tile')],
-      onFiles(files) {
-        status = '';
-        undo.drop();
-        images.add(files);
-        Dom.announce(`${Labels.count(files.length, 'image')} added`);
+      folderButtons: [$('choose-folder'), $('menu-folder')],
+      look: Images.look,
+      room: () => Images.MAX - images.all().length,
+      onReading: () => Dom.toast('Looking for images in the folder…', 600_000),
+      onItems({ items, skipped, isOver, isFolder }) {
+        // Meanwhile others may have been added.
+        const added = items.slice(0, Images.MAX - images.all().length);
+        if (added.length) {
+          status = '';
+          undo.drop();
+          images.add(added);
+        }
+        const words = [added.length || !isFolder ? `${Labels.count(added.length, 'image')} added.` : 'No images were found.'];
+        if (skipped) words.push(`${Labels.count(skipped, 'file')} skipped, as ${skipped === 1 ? 'it is no image' : 'they are no images'}.`);
+        if (isOver || added.length < items.length) words.push(`There can be ${Images.MAX.toLocaleString('en')} images at a time. The others were left out.`);
+        if (isFolder || words.length > 1) Dom.toast(words.join(' '), TOAST_MS);
+        else Dom.announce(words[0]);
       },
+    });
+    $('menu-folder').addEventListener('click', () => openMenu(false));
+    $('progress-stop').addEventListener('click', () => {
+      const { queue } = session;
+      if (queue.progress().isStopped) {
+        isBusyShown = true; // At once, so that the button keeps the focus.
+        queue.resume();
+      }
+      else {
+        queue.stop();
+        const { done, failed, total } = queue.progress();
+        Dom.announce(`Stopped. ${done + failed} of ${total} done.`);
+      }
+    });
+    $('retry').addEventListener('click', () => {
+      session.queue.want([images.chosen().id]);
+      strip.focus(images.chosen().id);
+    });
+    $('retry-all').addEventListener('click', () => {
+      isBusyShown = true;
+      session.queue.want(images.all().map(({ id }) => id).filter((id) => session.queue.entry(id).state === 'failed'));
     });
     $('remove').addEventListener('click', () => remove(images.chosen().id));
     for (const id of ['clear', 'menu-clear']) $(id).addEventListener('click', () => {

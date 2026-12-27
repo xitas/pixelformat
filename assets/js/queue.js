@@ -1,29 +1,41 @@
 'use strict';
 
-// Works on one image after another: the chosen one first, then the others in
-// order. When the settings change, every result is made again. Each tool has a
-// queue of its own, which only runs while the tool is shown. Pure.
+// Works on several images at once: the chosen one first, then the others in order.
+// When the settings change, every result is made again. Each tool has a queue of
+// its own, which only begins work while the tool is shown. Pure.
 const Queue = (() => {
-  // process(image, settings) returns a promise of a result. onChange(image, entry)
-  // is called when the state of an image changes, and onChange() when that of many
-  // does. An entry is { state, result, error }, with the state "waiting",
-  // "working", "done" or "failed".
-  function create({ process, onChange = () => {} }) {
+  // process(image, settings, { signal }) returns a promise of a result. `signal`
+  // tells when the result is of no more use. onChange(image, entry) is called when
+  // the state of an image changes, and onChange() when that of many does. An entry
+  // is { state, result, error }, with the state "waiting", "working", "done" or
+  // "failed".
+  //
+  // At most `slots` images are worked on at once, and only as many as `budget`
+  // allows by costOf(image), but always one. An image whose cost is null can't be
+  // begun yet. Where canRetry(error) is true, an image gets a second try while
+  // nothing else is worked on.
+  function create({ process, onChange = () => {}, slots = 1, budget = Infinity, costOf = () => 0, canRetry = () => false }) {
     const entries = new Map(); // By the id of the image.
+    const running = new Map(); // The same, of { entry, controller, cost }.
     let images = [];
     let chosenId = null;
     let settings = null;
     let version = 0; // Of the settings.
     let isActive = false;
-    let isRunning = false;
+    let isStopped = false;
     let waiters = [];
 
-    const fresh = () => ({ state: 'waiting', result: null, error: null });
-    const isOpen = (id) => ['waiting', 'working'].includes(entries.get(id)?.state);
+    const fresh = () => ({ state: 'waiting', result: null, error: null, isAlone: false, isWanted: false });
+    // Whether it will be worked on without anyone doing anything.
+    const isOpen = (id) => {
+      const entry = entries.get(id);
+      return entry?.state === 'working' || (entry?.state === 'waiting' && (!isStopped || entry.isWanted));
+    };
 
     function next() {
-      const waiting = images.filter(({ id }) => entries.get(id).state === 'waiting');
-      return waiting.find(({ id }) => id === chosenId) ?? waiting[0];
+      const canBegin = (image) => entries.get(image.id).state === 'waiting' && isOpen(image.id) && costOf(image) !== null;
+      const chosen = images.find(({ id }) => id === chosenId);
+      return chosen && canBegin(chosen) ? chosen : images.find(canBegin);
     }
 
     // Images that are gone don't have to be waited for.
@@ -33,51 +45,107 @@ const Queue = (() => {
       for (const { resolve } of ready) resolve();
     }
 
-    async function run() {
-      if (isRunning) return;
-      isRunning = true;
-      for (let image; isActive && settings && (image = next()); ) {
-        const entry = entries.get(image.id);
-        const started = version;
-        entry.state = 'working';
-        onChange(image, entry);
-        let outcome;
-        try {
-          outcome = { state: 'done', result: await process(image, settings) };
-        } catch (error) {
-          outcome = { state: 'failed', error };
-        }
-        // Meanwhile the image may be gone, or its result be of no more use.
-        if (entries.get(image.id) !== entry || started !== version) continue;
-        Object.assign(entry, outcome);
-        onChange(image, entry);
-        tellWaiters();
+    // The next image waits for its turn even if a smaller one would fit, or a large
+    // one could wait for ever.
+    function fill() {
+      while (isActive && settings) {
+        const image = next();
+        if (!image) return;
+        const all = [...running.values()];
+        const used = all.reduce((sum, { cost }) => sum + cost, 0);
+        const isAlone = entries.get(image.id).isAlone || all.some(({ entry }) => entry.isAlone);
+        if (all.length && (all.length >= slots || isAlone || used + costOf(image) > budget)) return;
+        begin(image);
       }
-      isRunning = false;
+    }
+
+    async function begin(image) {
+      const entry = entries.get(image.id);
+      const work = { entry, controller: new AbortController(), cost: costOf(image) };
+      running.set(image.id, work);
+      entry.state = 'working';
+      onChange(image, entry);
+      let outcome;
+      try {
+        outcome = { state: 'done', result: await process(image, settings, { signal: work.controller.signal }) };
+      } catch (error) {
+        outcome = { state: 'failed', error };
+      }
+      if (running.get(image.id) !== work) return; // It was dropped.
+      running.delete(image.id);
+      if (outcome.error && !entry.isAlone && canRetry(outcome.error)) Object.assign(entry, { state: 'waiting', isAlone: true });
+      else Object.assign(entry, outcome, { isAlone: false, isWanted: false });
+      onChange(image, entry);
+      tellWaiters();
+      fill();
+    }
+
+    // Lets go of work that has begun.
+    function drop(id) {
+      const work = running.get(id);
+      running.delete(id);
+      work?.controller.abort();
     }
 
     function setImages(list, chosen) {
       images = list;
       chosenId = chosen;
       const ids = new Set(images.map(({ id }) => id));
-      for (const id of entries.keys()) if (!ids.has(id)) entries.delete(id);
+      for (const id of entries.keys()) if (!ids.has(id)) {
+        entries.delete(id);
+        drop(id);
+      }
       for (const id of ids) if (!entries.has(id)) entries.set(id, fresh());
+      if (!images.length) isStopped = false;
       tellWaiters();
-      run();
+      fill();
     }
 
-    // Lets go of the results made with other settings at once.
+    // Lets go of the results made with other settings at once, and starts again
+    // after a stop.
     function setSettings(changed) {
       if (settings && JSON.stringify(changed) === JSON.stringify(settings)) return;
       settings = changed;
       version++;
+      isStopped = false;
+      for (const id of [...running.keys()]) drop(id);
       for (const entry of entries.values()) Object.assign(entry, fresh());
       onChange();
-      run();
+      fill();
+    }
+
+    // Ends all work at once. What is finished stays.
+    function stop() {
+      isStopped = true;
+      for (const id of [...running.keys()]) drop(id);
+      for (const entry of entries.values()) {
+        if (entry.state === 'working') entry.state = 'waiting';
+        entry.isWanted = false;
+      }
+      onChange();
+      tellWaiters();
+    }
+
+    function resume() {
+      isStopped = false;
+      onChange();
+      fill();
+    }
+
+    // Works on these even after a stop: again on those that failed, and on those
+    // that are still waiting.
+    function want(ids) {
+      for (const id of ids) {
+        const entry = entries.get(id);
+        if (entry?.state === 'failed') Object.assign(entry, fresh());
+        if (entry?.state === 'waiting') entry.isWanted = true;
+      }
+      onChange();
+      fill();
     }
 
     // The finished work, for restore() after images were removed.
-    const save = () => ({ version, entries: [...entries].filter(([id]) => !isOpen(id)) });
+    const save = () => ({ version, entries: [...entries].filter(([, { state }]) => state === 'done' || state === 'failed') });
 
     // Goes before setImages with the images that come back. Work done with other
     // settings is of no more use, and is done again.
@@ -88,12 +156,20 @@ const Queue = (() => {
 
     function setActive(value) {
       isActive = value;
-      run();
+      fill();
     }
 
     const open = (ids = images.map(({ id }) => id)) => ids.filter(isOpen);
 
-    // Until none of these images is waiting or being worked on.
+    // How many images there are in each state. `isStopped` only while there is
+    // something to go on with.
+    function progress() {
+      const count = { total: entries.size, waiting: 0, working: 0, done: 0, failed: 0 };
+      for (const { state } of entries.values()) count[state]++;
+      return { ...count, isStopped: isStopped && count.waiting > 0, isBusy: [...entries.keys()].some(isOpen) };
+    }
+
+    // Until none of these images is being worked on or about to be.
     function whenDone(ids = images.map(({ id }) => id)) {
       return new Promise((resolve) => {
         waiters.push({ ids, resolve });
@@ -101,7 +177,7 @@ const Queue = (() => {
       });
     }
 
-    return { setImages, setSettings, setActive, save, restore, open, whenDone, entry: (id) => entries.get(id) ?? null };
+    return { setImages, setSettings, setActive, save, restore, stop, resume, want, open, progress, whenDone, entry: (id) => entries.get(id) ?? null };
   }
 
   return { create };
