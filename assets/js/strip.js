@@ -4,6 +4,12 @@
 const Strip = (() => {
   const KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
+  // Never empty: until the bytes have told the format, and for files that are no
+  // images, it is the ending of the name.
+  function formatOf({ type, name }) {
+    return type ? Formats.TYPES[type].name : name.match(/\.(\w{1,5})$/)?.[1].toUpperCase() ?? 'File';
+  }
+
   // onChoose(id) and onRemove(id) are called for what is done here. Returns
   // { show, focus }.
   function create(list, { onChoose, onRemove }) {
@@ -19,8 +25,8 @@ const Strip = (() => {
     }
 
     function showPicture(tile) {
-      const { image, picture, type, state } = tile;
-      Dom.setText(type, image.type ? Formats.TYPES[image.type].name : state === 'failed' ? '?' : '…');
+      const { image, picture, type } = tile;
+      Dom.setText(type, formatOf(image));
       if (tile.url || !image.thumbnail) return;
       tile.url = URL.createObjectURL(image.thumbnail);
       picture.src = tile.url;
@@ -38,12 +44,11 @@ const Strip = (() => {
         node.remove();
         tiles.delete(id);
       }
-      for (const image of images) {
-        if (!tiles.has(image.id)) {
-          tiles.set(image.id, makeTile(image));
-          list.append(tiles.get(image.id).node);
-        }
+      for (const [i, image] of images.entries()) {
+        if (!tiles.has(image.id)) tiles.set(image.id, makeTile(image));
         const tile = tiles.get(image.id);
+        // One that is brought back goes to where it was.
+        if (list.children[i] !== tile.node) list.insertBefore(tile.node, list.children[i] ?? null);
         const isChosen = image.id === chosenId;
         const { state, label } = describe(image);
         if (tile.state !== state) {
@@ -67,7 +72,7 @@ const Strip = (() => {
     const focus = (id) => tiles.get(id)?.button.focus();
 
     list.addEventListener('keydown', (event) => {
-      const all = [...tiles.values()];
+      const all = [...list.children].map((node) => [...tiles.values()].find((tile) => tile.node === node));
       const at = all.findIndex(({ button }) => button === event.target);
       if (at < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === 'Delete') onRemove(all[at].image.id);
@@ -85,5 +90,5 @@ const Strip = (() => {
     return { show, focus };
   }
 
-  return { create };
+  return { create, formatOf };
 })();
