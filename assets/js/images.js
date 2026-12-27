@@ -48,6 +48,14 @@ const Images = (() => {
       onChange();
     }
 
+    // What restore() needs to bring the images, their order and the choice back.
+    const save = () => ({ images, chosen });
+
+    function restore(saved) {
+      ({ images, chosen } = saved);
+      onChange();
+    }
+
     function choose(id) {
       if (chosen === id || !find(id)) return;
       chosen = id;
@@ -61,7 +69,7 @@ const Images = (() => {
       if (find(image.id)) onChange();
     }
 
-    return { add, remove, clear, choose, learn, all: () => images, chosen: () => find(chosen) };
+    return { add, remove, clear, save, restore, choose, learn, all: () => images, chosen: () => find(chosen) };
   }
 
   return { create };

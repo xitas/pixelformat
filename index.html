@@ -30,6 +30,7 @@
   <link rel="preload" as="script" href="assets/js/labels.js">
   <link rel="preload" as="script" href="assets/js/images.js">
   <link rel="preload" as="script" href="assets/js/queue.js">
+  <link rel="preload" as="script" href="assets/js/undo.js">
   <link rel="preload" as="script" href="assets/js/tools.js">
   <link rel="preload" as="script" href="assets/js/views.js">
   <link rel="preload" as="script" href="assets/js/convert-tool.js">
@@ -77,6 +78,9 @@
     </nav>
 
     <main id="main" tabindex="-1">
+      <div class="undo-bar" id="undo-bar" role="group" aria-label="Undo" hidden>
+        <span id="undo-text"></span><span aria-hidden="true">·</span><button type="button" class="link" id="undo">Undo</button>
+      </div>
       <section class="empty" id="empty" aria-label="Add images">
         <div class="drop-area">
           <p class="drop-text"><span class="not-phone">Drop images here,</span> <button type="button" class="button primary" id="choose"><span class="not-phone">choose files</span><span class="phone-only">Choose images</span></button> <span class="not-phone">or paste (Ctrl/⌘+V)</span></p>
@@ -162,6 +166,7 @@
   <script src="assets/js/labels.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/queue.js"></script>
+  <script src="assets/js/undo.js"></script>
   <script src="assets/js/tools.js"></script>
   <script src="assets/js/views.js"></script>
   <script src="assets/js/convert-tool.js"></script>

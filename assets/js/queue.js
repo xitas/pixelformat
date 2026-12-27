@@ -76,6 +76,16 @@ const Queue = (() => {
       run();
     }
 
+    // The finished work, for restore() after images were removed.
+    const save = () => ({ version, entries: [...entries].filter(([id]) => !isOpen(id)) });
+
+    // Goes before setImages with the images that come back. Work done with other
+    // settings is of no more use, and is done again.
+    function restore(saved) {
+      if (saved.version !== version) return;
+      for (const [id, entry] of saved.entries) if (!entries.has(id)) entries.set(id, entry);
+    }
+
     function setActive(value) {
       isActive = value;
       run();
@@ -91,7 +101,7 @@ const Queue = (() => {
       });
     }
 
-    return { setImages, setSettings, setActive, open, whenDone, entry: (id) => entries.get(id) ?? null };
+    return { setImages, setSettings, setActive, save, restore, open, whenDone, entry: (id) => entries.get(id) ?? null };
   }
 
   return { create };

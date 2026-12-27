@@ -164,6 +164,83 @@ test('adds images by picker, drop and paste, and compares them', async ({ page }
     await page.getByRole('button', { name: 'Clear all' }).click();
     await expect(page.getByRole('button', { name: 'choose files' })).toBeFocused();
     await expect(page.locator('#workspace')).toBeHidden();
+    await expect(page.locator('#undo-text')).toHaveText('1 image cleared');
+  });
+});
+
+test('brings removed images back for a while, and then lets go of them', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    window.addresses = new Set();
+    const [create, revoke] = [URL.createObjectURL, URL.revokeObjectURL];
+    URL.createObjectURL = (blob) => {
+      const url = create.call(URL, blob);
+      addresses.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      addresses.delete(url);
+      revoke.call(URL, url);
+    };
+  });
+  await page.goto('');
+  await page.evaluate(() => {
+    const convert = Engine.convert;
+    window.conversions = 0;
+    Engine.convert = (...all) => {
+      conversions++;
+      return convert(...all);
+    };
+  });
+  await add(page, fixture('photo.jpg'), fixture('alpha.png'), fixture('lossy.webp'));
+  await allDone(page, 3);
+  const undo = page.getByRole('button', { name: 'Undo' });
+  const text = page.locator('#undo-text');
+
+  await test.step('one image, with its place, choice and result', async () => {
+    await tiles(page).nth(1).click();
+    await page.getByRole('button', { name: 'Remove alpha.png' }).click();
+    await expect(text).toHaveText('alpha.png removed');
+    await expect(tiles(page)).toHaveCount(2);
+    await undo.click();
+    await expect(undo).toBeHidden();
+    await expect(tiles(page)).toHaveCount(3);
+    await expect(tiles(page).nth(1)).toHaveAccessibleName(/^alpha\.png converted/);
+    await expect(tiles(page).nth(1)).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'alpha.png' })).toBeVisible();
+    await expect(resultLabel(page)).toHaveText(/^WebP · /);
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('heading', { name: 'lossy.webp' })).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+  });
+
+  await test.step('all of them, as long as the message has the focus', async () => {
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    await expect(text).toHaveText('3 images cleared');
+    await expect(page.getByRole('button', { name: 'choose files' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(undo).toBeFocused();
+    await page.clock.fastForward(60_000);
+    await expect(undo).toBeVisible();
+    await page.keyboard.press('Enter');
+    await allDone(page, 3);
+    await expect(page.getByRole('heading', { name: 'alpha.png' })).toBeVisible();
+    expect(await page.evaluate(() => conversions), 'nothing is converted again').toBe(3);
+  });
+
+  await test.step('until the time is up, or there are new images', async () => {
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    await expect(undo).toBeVisible();
+    await page.clock.fastForward(11_000);
+    await expect(undo).toBeHidden();
+    await expect.poll(() => page.evaluate(() => addresses.size)).toBe(0);
+    await add(page, fixture('photo.jpg'));
+    await allDone(page, 1);
+    await page.getByRole('button', { name: 'Remove photo.jpg' }).click();
+    await expect(undo).toBeVisible();
+    await add(page, fixture('alpha.png'));
+    await expect(undo).toBeHidden();
+    await expect(tiles(page)).toHaveCount(1);
   });
 });
 
@@ -256,6 +333,7 @@ test('saves one image or all, and leaves out what fails', async ({ page }) => {
   });
   await add(page, fixture('photo.jpg'), { ...fixture('alpha.png'), name: 'photo.png' }, TEXT);
   await expect(page.getByText('Converting…')).toBeVisible();
+  await expect(page.locator('.thumb-type')).toHaveText(['JPEG', 'PNG', 'TXT']);
   await expect(page.locator('.compare-before')).toBeVisible();
 
   const zip = download(page, 'Download all (.zip)');

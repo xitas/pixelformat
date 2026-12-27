@@ -29,6 +29,7 @@ const FILES = {
   SvgFile: 'svg-file.js',
   Theme: 'theme.js',
   Tools: 'tools.js',
+  Undo: 'undo.js',
   Views: 'views.js',
   Writers: 'writers.js',
   Zip: 'zip.js',

@@ -18,7 +18,7 @@ const Shell = (() => {
       renderSoon();
     });
     const compare = Compare.create($('compare'));
-    const strip = Strip.create($('strip'), { onChoose: images.choose, onRemove: remove });
+    const strip = Strip.create($('strip'), { onChoose: images.choose, onRemove: (id) => remove(id) });
     const downloads = Downloads.create({
       images,
       onStatus(text) {
@@ -113,20 +113,34 @@ const Shell = (() => {
       }));
     }
 
+    // ===== Removing images, and bringing them back =====
+
+    const undo = Undo.create((text) => {
+      $('undo-bar').hidden = text === null;
+      Dom.setText($('undo-text'), text ?? '');
+    });
+
+    // `change` removes images. Their results are kept only by the offer.
+    function takeAway(text, change) {
+      const saved = images.save();
+      const work = [...sessions.values()].map(({ queue }) => [queue, queue.save()]);
+      change();
+      undo.show(text, () => {
+        for (const [queue, done] of work) queue.restore(done);
+        images.restore(saved);
+        status = '';
+        render();
+        strip.focus(images.chosen().id);
+        Dom.announce('Undone');
+      });
+      Dom.announce(`${text}. Can be undone for 10 seconds.`);
+      afterRemoving();
+    }
+
+    const remove = (id) => takeAway(`${images.all().find((image) => image.id === id).name} removed`, () => images.remove(id));
+    const clear = () => takeAway(`${Labels.count(images.all().length, 'image')} cleared`, images.clear);
+
     // ===== The page =====
-
-    function remove(id) {
-      const { name } = images.all().find((image) => image.id === id);
-      images.remove(id);
-      Dom.announce(`${name} removed`);
-      afterRemoving();
-    }
-
-    function clear() {
-      images.clear();
-      Dom.announce('All images removed');
-      afterRemoving();
-    }
 
     function afterRemoving() {
       status = '';
@@ -200,6 +214,7 @@ const Shell = (() => {
       buttons: [$('choose'), $('add'), $('add-tile')],
       onFiles(files) {
         status = '';
+        undo.drop();
         images.add(files);
         Dom.announce(`${Labels.count(files.length, 'image')} added`);
       },
@@ -209,6 +224,11 @@ const Shell = (() => {
       openMenu(false);
       clear();
     });
+    $('undo').addEventListener('click', undo.use);
+    for (const [reason, begin, end] of [['pointer', 'pointerenter', 'pointerleave'], ['focus', 'focusin', 'focusout']]) {
+      $('undo-bar').addEventListener(begin, () => undo.hold(reason, true));
+      $('undo-bar').addEventListener(end, () => undo.hold(reason, false));
+    }
     $('zoom').addEventListener('change', ({ target }) => compare.setZoom(target.value === 'fit' ? 'fit' : Number(target.value)));
     $('download-one').addEventListener('click', () => {
       session.settle();

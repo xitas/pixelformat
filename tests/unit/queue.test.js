@@ -72,6 +72,29 @@ test('forgets removed images, also while they are worked on', async () => {
   assert.deepEqual(started(), ['1/1', '2/1']);
 });
 
+test('brings finished work back, unless the settings have changed', async () => {
+  const { queue, end, states, started } = start();
+  const all = [1, 2, 3].map(image);
+  await end();
+  await end('reject');
+  const saved = queue.save(); // While 3 is worked on.
+  queue.setImages([], null);
+  assert.deepEqual(states(), [undefined, undefined, undefined]);
+  queue.restore(saved);
+  queue.setImages(all, 1);
+  assert.deepEqual([states(), queue.entry(1).result], [['done', 'failed', 'waiting'], '1/1']);
+  await end(); // The work on 3 from before, which is of no use, and then again.
+  await end();
+  assert.deepEqual([states()[2], started()], ['done', ['1/1', '2/1', '3/1', '3/1']]);
+
+  const older = queue.save();
+  queue.setImages([], null);
+  queue.setSettings({ q: 2 });
+  queue.restore(older);
+  queue.setImages(all, 1);
+  assert.deepEqual(states(), ['working', 'waiting', 'waiting']);
+});
+
 test('rests while its tool is not shown', async () => {
   const { queue, end, started } = start();
   queue.setActive(false);

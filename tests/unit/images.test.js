@@ -27,6 +27,17 @@ test('chooses the first image, and the next one in the place of a removed one', 
   assert.deepEqual([images.chosen(), names(images)], [null, []]);
 });
 
+test('brings removed images back, in order and with the choice', () => {
+  const images = Images.create();
+  images.add(['a', 'b', 'c'].map((name) => new File(['x'], name)));
+  images.choose(images.all()[1].id);
+  const saved = images.save();
+  images.remove(images.chosen().id);
+  images.clear();
+  images.restore(saved);
+  assert.deepEqual([names(images), images.chosen().name], [['a', 'b', 'c'], 'b']);
+});
+
 test('learns the type from the bytes and the rest from a result', async () => {
   let tell;
   const told = new Promise((resolve) => (tell = resolve));
