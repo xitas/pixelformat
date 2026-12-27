@@ -4,7 +4,10 @@
 // they are. The result refers to the given Blobs instead of copying them. Pure.
 //
 //   create([{ name, blob }], { date, maxBytes })   a promise of a Blob; names that
-//                                                  are taken get a number
+//                                                  are taken get a number, and
+//                                                  "/" stands between folders
+//   parts(files, { maxBytes, maxFiles })           the files in as many lists as
+//                                                  they need ZIP files
 //   crc32(bytes, previous)                         the checksum ZIP files use
 const Zip = (() => {
   // From here on a ZIP file needs the ZIP64 form.
@@ -52,11 +55,31 @@ const Zip = (() => {
     return bytes;
   }
 
+  // What a file takes besides the end of the ZIP file. 76 is for its two headers.
+  const sizeOf = (blob, name) => blob.size + 76 + 2 * name.length;
+
+  // Names are settled before, so that they are the same in any number of parts.
+  function parts(files, { maxBytes = MAX_BYTES, maxFiles = MAX_FILES } = {}) {
+    const names = Names.unique(files.map(({ name }) => name));
+    const lists = [];
+    let room = 0;
+    files.forEach(({ blob }, i) => {
+      const size = sizeOf(blob, new TextEncoder().encode(names[i]));
+      if (!lists.length || size > room || lists.at(-1).length >= maxFiles) {
+        lists.push([]);
+        room = maxBytes - 22;
+      }
+      lists.at(-1).push({ name: names[i], blob });
+      room -= size;
+    });
+    return lists;
+  }
+
   // files: [{ name, blob }]. Returns a Blob.
   async function create(files, { date = new Date(), maxBytes = MAX_BYTES } = {}) {
     if (files.length > MAX_FILES) throw new Formats.ImageError('too-large', `A ZIP file can hold at most ${MAX_FILES.toLocaleString('en')} files. Download them in several parts.`);
     const names = Names.unique(files.map(({ name }) => name)).map((name) => new TextEncoder().encode(name));
-    const total = files.reduce((sum, { blob }, i) => sum + blob.size + 76 + 2 * names[i].length, 22);
+    const total = files.reduce((sum, { blob }, i) => sum + sizeOf(blob, names[i]), 22);
     if (total > maxBytes) throw new Formats.ImageError('too-large', 'These files are too large for one ZIP file, which can hold 4 GB. Download them in several parts.');
 
     const { time, day } = dosTime(date);
@@ -76,5 +99,5 @@ const Zip = (() => {
     return new Blob([...body, ...list, end], { type: 'application/zip' });
   }
 
-  return { create, crc32 };
+  return { create, parts, crc32 };
 })();
