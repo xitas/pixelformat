@@ -7,20 +7,36 @@ const ROOT = path.join(__dirname, '..', '..');
 
 // The file in assets/js that defines each global.
 const FILES = {
+  Compare: 'compare.js',
+  ConvertTool: 'convert-tool.js',
   Decode: 'decode.js',
+  Dom: 'dom.js',
+  Downloads: 'downloads.js',
   Encode: 'encode.js',
   Engine: 'engine.js',
   Formats: 'formats.js',
+  Images: 'images.js',
+  Intake: 'intake.js',
+  Labels: 'labels.js',
   Metadata: 'metadata.js',
   Names: 'names.js',
+  Queue: 'queue.js',
   Resize: 'resize.js',
   Settings: 'settings.js',
+  Shell: 'shell.js',
+  Strip: 'strip.js',
   Support: 'support.js',
   SvgFile: 'svg-file.js',
   Theme: 'theme.js',
+  Tools: 'tools.js',
+  Undo: 'undo.js',
+  Views: 'views.js',
   Writers: 'writers.js',
   Zip: 'zip.js',
 };
+
+// Those that know nothing of the page or the app, in the order they load.
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Writers', 'Support', 'Decode', 'Resize', 'Encode', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.
@@ -43,4 +59,4 @@ function fakeStorage(initial = {}) {
   };
 }
 
-module.exports = { ROOT, loadScripts, readFixture, fakeStorage };
+module.exports = { ROOT, FILES, ENGINE, loadScripts, readFixture, fakeStorage };

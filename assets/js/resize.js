@@ -1,6 +1,11 @@
 'use strict';
 
 // The size of the result, and drawing an image in that size.
+//
+//   size(width, height, options)                     { width, height } of the result
+//   draw(context, source, width, height, left, top)  draws it in that size
+//   halve(…)                                         the same, for browsers that
+//                                                    shrink badly
 const Resize = (function build() {
   const NAMES = { width: 'width', height: 'height', percent: 'percentage' };
 

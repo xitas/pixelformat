@@ -2,6 +2,16 @@
 
 // What this browser can do, found by trying it once with tiny images. Works on the
 // page and in a worker.
+//
+//   readable(), writable()    promises of { png: true, … }; writable() also has
+//                             webpLossless and tiffDeflate
+//   canOpen(type)             a promise of whether files of a type open
+//   turns(type, open)         whether openBitmap or openImage follow the EXIF
+//                             orientation of a type
+//   openBitmap(blob), openImage(blob), toBlob(canvas, mime, quality)
+//   makeCanvas(width, height), checkCanvas(width, height), maxSide()
+//   shrinksWell()             whether createImageBitmap shrinks without skipping
+//   SAMPLES                   the tiny images all this is tried with
 const Support = (function build() {
   // Printed by "node tools/make-fixtures.js --samples". The first three are 16 by 8
   // pixels or less and say that they have to be turned by 90 degrees.

@@ -1,6 +1,9 @@
 'use strict';
 
 // Names for converted files. Pure.
+//
+//   output(name, extension, { suffix })   "photo.jpg" as "photo.webp"
+//   unique(names)                         the names, with " (2)" where one is taken
 const Names = (() => {
   const EXTENSIONS = /\.(?:png|apng|jpe?g|jpe|jfif|webp|avif|gif|bmp|dib|ico|cur|tiff?|svg|heic|heif|jxl)$/i;
   const MAX_LENGTH = 200;

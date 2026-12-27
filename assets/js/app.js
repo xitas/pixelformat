@@ -42,4 +42,6 @@
     });
   }
   showTheme();
+
+  Shell.start();
 })();

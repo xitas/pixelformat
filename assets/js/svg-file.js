@@ -3,6 +3,9 @@
 // Reads just enough of an SVG file to know its size, and gives it one. The text
 // never becomes part of the page: it is only drawn as an image, where browsers
 // run no scripts and load nothing from outside. Pure.
+//
+//   isSvg(bytes)     whether it is an SVG file
+//   prepare(bytes)   { text, width, height } to draw, or null
 const SvgFile = (function build() {
   const LONG_SIDE = 1024; // For files that give no size of their own.
   const UNITS = { px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 9.6 / 2.54, em: 16, rem: 16, ex: 8 };

@@ -2,6 +2,10 @@
 
 // Writes ZIP files of images, which are already compressed, so they are stored as
 // they are. The result refers to the given Blobs instead of copying them. Pure.
+//
+//   create([{ name, blob }], { date, maxBytes })   a promise of a Blob; names that
+//                                                  are taken get a number
+//   crc32(bytes, previous)                         the checksum ZIP files use
 const Zip = (() => {
   // From here on a ZIP file needs the ZIP64 form.
   const MAX_FILES = 0xfffe;

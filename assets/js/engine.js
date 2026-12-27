@@ -3,6 +3,14 @@
 // Converts files: opens, resizes and saves them, in a worker where the browser can
 // do that and otherwise on the page. The worker is made from the code the page has
 // already loaded, so it also starts when the page is opened from a file.
+//
+//   convert(file, format, options)   a promise of { blob, width, height, name,
+//     original: { type, width, height, size, hasTransparency }, metadata, removed,
+//     notes: [{ code, text }], thumbnail, isInWorker }. Fails with a
+//     Formats.ImageError when the file is to blame. `options` are those of
+//     Encode.encode, with `resize` for Resize.size, `suffix` for the name and
+//     `thumbnail`, the longest side of a small PNG picture of the original.
+//   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
   const START_MS = 10_000;
   // Everything in a worker that can load something from the network.
@@ -22,6 +30,22 @@ const Engine = (function build() {
     return notes;
   }
 
+  // Seen in a small copy, so a few clear pixels in a large image don't count.
+  function hasTransparency({ image, width, height }, type) {
+    if (type === 'jpeg') return false;
+    const [w, h] = [Math.min(width, 256), Math.min(height, 256)];
+    const context = Support.makeCanvas(w, h).getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, w, h);
+    const { data } = context.getImageData(0, 0, w, h);
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+    return false;
+  }
+
+  async function thumbnailOf(source, side) {
+    const size = Resize.size(source.width, source.height, { width: side, height: side });
+    return (await Encode.encode(source, 'png', size)).blob;
+  }
+
   // job: { file, type } or, for an image the page has opened, also `image`.
   async function run({ file, type, image, format, options = {} }) {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -32,7 +56,8 @@ const Engine = (function build() {
       const result = await Encode.encode(source, format, size, options);
       return {
         ...result,
-        original: { type, width: source.width, height: source.height, size: file.size },
+        original: { type, width: source.width, height: source.height, size: file.size, hasTransparency: hasTransparency(source, type) },
+        thumbnail: options.thumbnail ? await thumbnailOf(source, options.thumbnail) : null,
         metadata,
         // The kinds of hidden information that the result no longer has.
         removed: Metadata.kinds(metadata),
@@ -134,9 +159,6 @@ const Engine = (function build() {
     });
   }
 
-  // Returns { blob, width, height, name, original, metadata, removed, notes, isInWorker }.
-  // `options` are those of Encode.encode, with `resize` for Resize.size and `suffix`
-  // for the name. Fails with a Formats.ImageError when the file is to blame.
   async function convert(file, format, options = {}) {
     Decode.checkFile(file.size);
     const type = Formats.identify(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));

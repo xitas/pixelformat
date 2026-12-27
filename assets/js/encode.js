@@ -2,6 +2,11 @@
 
 // Saves an opened image in a format. Only pixels get here, so nothing else of the
 // original file can be in the result.
+//
+//   encode(source, format, { width, height }, options)   a promise of { blob, width,
+//                                                        height }
+//   FORMATS                                              what it can save
+//   ICON_SIZES                                           what an icon can hold
 const Encode = (function build() {
   const FORMATS = ['png', 'jpeg', 'webp', 'avif', 'bmp', 'ico', 'tiff'];
   const ICON_SIZES = [16, 32, 48, 64, 128, 256];

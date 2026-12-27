@@ -2,6 +2,13 @@
 
 // Opens image files as something that can be drawn, upright. Works on the page and
 // in a worker, except for what needs an <img>, which only the page has.
+//
+//   open(blob, bytes, type, orientation)   a promise of { image, width, height,
+//                                          close, isTurned }, or fails with a
+//                                          Formats.ImageError
+//   turn(image, width, height, orientation)   a canvas with the image upright
+//   checkFile(size, type)                  fails when a file is too large
+//   MAX_BYTES, MAX_SVG_BYTES
 const Decode = (function build() {
   const MB = 1024 * 1024;
   const MAX_BYTES = 200 * MB;

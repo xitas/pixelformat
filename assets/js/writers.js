@@ -2,6 +2,10 @@
 
 // Writes the formats that browsers can't: BMP, ICO and TIFF. Pixels are RGBA, one
 // byte each, from the top left, with colors not multiplied by the opacity. Pure.
+//
+//   bmp(pixels, { hasAlpha })   the bytes of the file; pixels: { width, height, data }
+//   ico([{ size, png }])        the same, of PNG files
+//   tiff(pixels, deflated)      the same; `deflated` holds the packed pixels, or null
 const Writers = (function build() {
   const PER_METER = 2835; // 72 pixels per inch.
 
