@@ -19,7 +19,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 `;
 
 test('Python reads the ZIP files', { skip: !python && 'Python 3 is not installed' }, async () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelformat-zip-'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelstudio-zip-'));
   try {
     const file = path.join(folder, 'images.zip');
     const files = [{ name: 'a.png', blob: new Blob(['one']) }, { name: 'a.png', blob: new Blob([new Uint8Array(5_000_000).fill(7)]) }, { name: 'é 日本 🎈.png', blob: new Blob([]) }];

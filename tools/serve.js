@@ -1,13 +1,13 @@
 'use strict';
 
-// Serves the repository at /pixelformat/, the path it has on GitHub Pages.
+// Serves the repository at /pixelstudio/, the path it has on GitHub Pages.
 // Usage: node tools/serve.js [port]
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const BASE = '/pixelformat/';
+const BASE = '/pixelstudio/';
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 8617;
 

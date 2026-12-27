@@ -31,7 +31,7 @@ async function checkPage(context, url, networkUrl) {
   await test.step('loads and follows the system theme', async () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(url);
-    await expect(page.getByRole('heading', { name: 'pixelformat' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PixelStudio' })).toBeVisible();
     await expect(page.getByText('Coming soon')).toBeVisible();
     await expect(page.getByText('Stays on this device', { exact: true })).toBeVisible();
     await expectActive('System');
@@ -106,8 +106,8 @@ test('fits a small phone, with targets large enough to touch', async ({ page }) 
 test('does not run inside another page', async ({ page, baseURL }) => {
   await page.setContent(`<!DOCTYPE html><iframe src="${baseURL}#x" width="800" height="400" title="Embedded"></iframe>`);
   const frame = page.frameLocator('iframe');
-  await expect(frame.getByText('pixelformat can’t run inside another page.')).toBeVisible();
-  const link = frame.getByRole('link', { name: 'Open pixelformat in its own tab' });
+  await expect(frame.getByText('PixelStudio can’t run inside another page.')).toBeVisible();
+  const link = frame.getByRole('link', { name: 'Open PixelStudio in its own tab' });
   await expect(link).toHaveAttribute('href', baseURL);
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener');

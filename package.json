@@ -1,8 +1,8 @@
 {
-  "name": "pixelformat",
+  "name": "pixelstudio",
   "version": "0.0.0",
   "private": true,
-  "description": "An image format converter that runs entirely in the browser",
+  "description": "Image tools that run entirely in the browser",
   "license": "PolyForm-Noncommercial-1.0.0",
   "engines": {
     "node": ">=22"

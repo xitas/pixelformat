@@ -28,21 +28,21 @@ test('follows the system by default, also when it changes', () => {
 });
 
 test('applies the saved theme as soon as the script loads', () => {
-  const { dataset, media } = load({ stored: { 'pixelformat.theme': '"dark"' } });
+  const { dataset, media } = load({ stored: { 'pixelstudio.theme': '"dark"' } });
   assert.deepEqual(dataset, { theme: 'dark', themePref: 'dark' });
   media.changed();
   assert.equal(dataset.theme, 'dark');
 });
 
 test('treats an unknown saved theme as system', () => {
-  assert.equal(load({ stored: { 'pixelformat.theme': '"sepia"' } }).Theme.current(), 'system');
+  assert.equal(load({ stored: { 'pixelstudio.theme': '"sepia"' } }).Theme.current(), 'system');
 });
 
 test('choosing a theme applies and saves it', () => {
   const { Theme, dataset, localStorage } = load({ systemDark: true });
   Theme.choose('light');
   assert.equal(dataset.theme, 'light');
-  assert.equal(localStorage.items.get('pixelformat.theme'), '"light"');
+  assert.equal(localStorage.items.get('pixelstudio.theme'), '"light"');
   Theme.choose('system');
   assert.equal(dataset.theme, 'dark');
   assert.throws(() => Theme.choose('sepia'), RangeError);

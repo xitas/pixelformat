@@ -4,7 +4,7 @@ const { defineConfig } = require('@playwright/test');
 const { DEFAULT_PORT } = require('./tools/serve.js');
 
 const port = DEFAULT_PORT + 1; // Leaves "npm run serve" free to keep running.
-const url = `http://127.0.0.1:${port}/pixelformat/`;
+const url = `http://127.0.0.1:${port}/pixelstudio/`;
 
 module.exports = defineConfig({
   testDir: 'tests/browser',
