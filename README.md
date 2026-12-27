@@ -2,9 +2,9 @@
 
 Image tools that run entirely in your browser: convert first, with compress,
 resize & crop and inspect planned. Built with HTML, CSS and JavaScript. It is at
-an early stage: the page is set up, and the features below are planned.
+an early stage: Convert works, and the other tools are not there yet.
 
-## Planned features
+## Features
 
 The tools are released one at a time, in this order.
 
@@ -17,14 +17,14 @@ The tools are released one at a time, in this order.
   scripts and load nothing from outside for them.
 - **Batches:** convert many images at once, in the background, and download them
   together as a ZIP file.
-- **Before and after:** compare the original with the result, with both file
-  sizes.
+- **Before and after:** compare the original with the result by dragging a divider,
+  zoom in, and see both file sizes.
 - **Quality:** choose the quality of the result.
 - **Hidden photo information:** removed from the result, with a short summary such
   as "Location removed".
 - **Upright photos:** photos taken with a turned camera stay upright.
-- **Offline and on phones:** works without a connection, and receives images from
-  a phone's Share menu.
+- **Planned:** working without a connection, and receiving images from a phone's
+  Share menu.
 
 ### Compress (version 1.1)
 
