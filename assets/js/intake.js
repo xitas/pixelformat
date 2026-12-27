@@ -1,30 +1,48 @@
 'use strict';
 
-// Takes in files that are chosen, dropped or pasted. Shared by every tool.
+// Takes in files and folders that are chosen, dropped or pasted. Shared by every
+// tool.
 const Intake = (() => {
-  // Folders come as files that can't be read.
-  function filesOf(transfer) {
-    const items = [...(transfer.items ?? [])].filter(({ kind }) => kind === 'file');
-    const isFolder = items.map((item) => item.webkitGetAsEntry?.()?.isDirectory ?? false);
-    const files = [...transfer.files];
-    if (items.length !== files.length) return { files, hasFolder: false };
-    return { files: files.filter((_, i) => !isFolder[i]), hasFolder: isFolder.includes(true) };
-  }
+  const canPickFolders = () => 'webkitdirectory' in HTMLInputElement.prototype;
 
-  // `buttons` open the file picker. onFiles(files) gets what comes in.
-  function start({ input, buttons, onFiles }) {
+  // `buttons` open the file picker, and `folderButtons` the one for folders. look and
+  // room() are those of Folders.pick. onItems({ items, skipped, isOver, isFolder })
+  // gets what comes in; onReading() tells that a folder is being read.
+  function start({ input, folderInput, buttons, folderButtons, look, room, onItems, onReading }) {
+    // Files that are given one by one are all taken, to say what is wrong with them.
+    function giveFiles(files) {
+      const free = room();
+      onItems({ items: files.slice(0, free).map((file) => ({ file })), skipped: 0, isOver: files.length > free, isFolder: false });
+    }
+
+    async function giveFolder(files) {
+      onReading();
+      onItems({ ...(await Folders.pick(files, { look, room: room() })), isFolder: true });
+    }
+
     function take(transfer) {
-      const { files, hasFolder } = filesOf(transfer);
-      if (hasFolder) Dom.toast('Folders can’t be opened. Drop the images that are in them.');
-      if (files.length) onFiles(files);
+      // The entries can only be asked for before anything is waited for.
+      const entries = [...(transfer.items ?? [])].filter(({ kind }) => kind === 'file').map((item) => item.webkitGetAsEntry?.() ?? null);
+      const files = [...transfer.files];
+      if (!entries.some((entry) => entry?.isDirectory)) {
+        if (files.length) giveFiles(files);
+        return;
+      }
+      giveFolder(Folders.walk(entries.filter(Boolean)));
     }
 
     for (const button of buttons) button.addEventListener('click', () => input.click());
-    input.addEventListener('change', () => {
-      const files = [...input.files];
-      input.value = ''; // So that the same file can be chosen again.
-      if (files.length) onFiles(files);
-    });
+    for (const button of folderButtons) {
+      button.hidden = !canPickFolders();
+      button.addEventListener('click', () => folderInput.click());
+    }
+    for (const [node, give] of [[input, giveFiles], [folderInput, (files) => giveFolder(Folders.fromPicker(files))]]) {
+      node.addEventListener('change', () => {
+        const files = [...node.files];
+        node.value = ''; // So that the same can be chosen again.
+        if (files.length) give(files);
+      });
+    }
 
     const hasFiles = ({ dataTransfer }) => dataTransfer?.types.includes('Files') ?? false;
     const mark = (isOver) => document.body.classList.toggle('is-drop-target', isOver);

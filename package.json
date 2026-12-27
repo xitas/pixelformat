@@ -10,6 +10,8 @@
   "scripts": {
     "test": "node --test \"tests/unit/**/*.test.js\"",
     "test:slow": "node --test \"tests/slow/**/*.test.js\"",
+    "test:slow:node": "node --test \"tests/slow/*.test.js\"",
+    "test:slow:browser": "node --test \"tests/slow/browser/*.test.js\"",
     "test:browser": "playwright test",
     "test:browser:chromium": "playwright test --project=chromium",
     "test:browser:firefox": "playwright test --project=firefox",

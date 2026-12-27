@@ -1,7 +1,8 @@
 'use strict';
 
-// Saves the page in both themes at desktop and phone size, empty and with images,
-// to screenshots/. The images are drawn here.
+// Saves the page in both themes at desktop and phone size to screenshots/: empty,
+// with images, during a batch, after cancelling it, and with the list of shortcuts.
+// The images are drawn here.
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
@@ -44,6 +45,22 @@ function drawPictures() {
   return Promise.all([save(landscape(200, false), 'mountains.png'), save(landscape(20, true), 'badge.png'), save(landscape(280, false), 'evening.png')]);
 }
 
+// Converts only the first images; the rest go on until release() or for as long as
+// the page is open.
+function holdAfter(count) {
+  const convert = Engine.convert;
+  window.release = () => (Engine.convert = convert);
+  Engine.convert = (file, format, options) => (count-- > 0 ? convert(file, format, options) : new Promise((resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(new Error('stopped')));
+  }));
+}
+
+function drop(files) {
+  const dataTransfer = new DataTransfer();
+  for (const file of files) dataTransfer.items.add(file);
+  document.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+}
+
 async function main() {
   const server = createServer();
   const url = await listen(server);
@@ -53,26 +70,24 @@ async function main() {
     await Promise.all(
       Object.entries(SIZES).map(async ([size, options]) => {
         const page = await browser.newPage(options);
-        const shoot = async (name) => {
+        const shoot = async (name, prepare) => {
           for (const theme of ['Light', 'Dark']) {
             await page.getByRole('button', { name: 'More actions' }).click();
             await page.getByRole('button', { name: `${theme} theme` }).click();
             await page.keyboard.press('Escape');
             await page.locator(':focus').blur();
+            await prepare?.();
             const file = path.join(OUTPUT, `${size}-${name}-${theme.toLowerCase()}.png`);
             await page.screenshot({ path: file, animations: 'disabled' });
             console.log(file);
+            if (prepare) await page.keyboard.press('Escape');
           }
         };
         await page.goto(url);
         await page.locator('#can-save').filter({ hasText: 'PNG' }).waitFor();
         await shoot('empty');
         const pictures = await page.evaluateHandle(drawPictures);
-        await page.evaluate((files) => {
-          const dataTransfer = new DataTransfer();
-          for (const file of files) dataTransfer.items.add(file);
-          document.dispatchEvent(new DragEvent('drop', { dataTransfer }));
-        }, pictures);
+        await page.evaluate(drop, pictures);
         await page.locator('#files').setInputFiles([{ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(PHOTO) }, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('No image') }]);
         await page.locator('.thumb[data-state="failed"]').waitFor();
         await page.locator('.compare-after').waitFor();
@@ -81,6 +96,25 @@ async function main() {
           await page.getByRole('button', { name: 'More settings' }).click();
           await shoot('sheet');
         }
+        await page.reload();
+        await page.locator('#can-save').filter({ hasText: 'PNG' }).waitFor();
+        await page.evaluate(holdAfter, 7);
+        const many = await page.evaluateHandle(
+          (files) => Array.from({ length: 50 }, (_, i) => new File([files[i % 3]], `${i + 1}-${files[i % 3].name}`)),
+          await page.evaluateHandle(drawPictures),
+        );
+        await page.evaluate(drop, many);
+        await page.locator('#progress-text').filter({ hasText: '7 of 50 done' }).waitFor();
+        await page.locator('.compare-after').waitFor();
+        await shoot('running');
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await shoot('cancelled');
+        await page.evaluate(() => release());
+        await page.getByRole('radio', { name: 'JPEG' }).check();
+        await page.locator('.thumb[data-state="outdated"]').first().waitFor();
+        await page.locator('.compare-after').waitFor();
+        await shoot('outdated');
+        await shoot('shortcuts', () => page.keyboard.press('?'));
         await page.close();
       }),
     );

@@ -7,15 +7,18 @@
 //   settingsPanel(host)   builds the tool's part of the panel on the right. Returns,
 //                      or promises, { node, settings, show }: the element, the
 //                      settings to begin with, and optionally a function called
-//                      with (image, result, error) of the chosen image. host has
+//                      with (image, result, error, isPaused) of the chosen image;
+//                      paused ones wait until the user continues. host has
 //                      change(settings, { isMoving }) for new settings, and get(key,
 //                      fallback) and set(key, value) for what stays on the device.
 //                      Settings are plain data. Parts with the class "sheet-more"
 //                      are folded away on phones.
-//   process(image, settings)   promises a result: { blob, name } and, where it has
-//                      them, `original`, `metadata`, `thumbnail` and `notes` as
+//   process(image, settings, { signal })   promises a result: { blob, name } and,
+//                      where it has them, `original`, `metadata`, `thumbnail` and `notes` as
 //                      Engine.convert gives them, and view(), which promises a
-//                      picture of a blob that browsers can't show.
+//                      picture of a blob that browsers can't show. Several images
+//                      are worked on at once. `signal` tells to stop; Engine.convert
+//                      takes it as an option.
 //   describeResult(image, result)   { label, spoken }: "WebP · 486 KB · −91%" and
 //                      "photo.png converted, 486 KB, 91% smaller".
 //   busyText           optional: "Converting…", shown until there is a result

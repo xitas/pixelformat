@@ -397,6 +397,11 @@ button.menu-item:hover {
   background: var(--button-hover);
 }
 
+.menu-key {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
 .menu-note {
   padding: 0.375rem 0.625rem;
   font-size: 0.8125rem;
@@ -723,11 +728,16 @@ button.menu-item:hover {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin: 0;
+  gap: 0.75rem;
   padding: 3rem 1.5rem;
   text-align: center;
+}
+
+.compare-message p {
+  margin: 0;
 }
 
 /* ===== The row of small pictures ===== */
@@ -740,14 +750,27 @@ button.menu-item:hover {
   padding: 0.5rem 1.25rem;
 }
 
-.strip-list {
-  display: flex;
-  gap: 0.5rem;
+.strip-scroll {
   min-width: 0;
-  margin: 0;
-  padding: 0.25rem;
+  padding: 0.25rem 0.25rem 0.25rem 0;
   overflow-x: auto;
+}
+
+/* As wide as all images together; strip.js sets that. Its least width is that of
+   one tile with the space beside it. */
+.strip-list {
+  position: relative;
+  min-width: 4.5rem;
+  height: 4rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+
+.strip-list li {
+  position: absolute;
+  top: 0;
+  padding-left: 0.25rem;
 }
 
 .thumb {
@@ -812,6 +835,17 @@ button.menu-item:hover {
 .thumb[data-state="failed"] .thumb-mark {
   background: var(--removed-text);
   color: var(--bg);
+}
+
+/* Made with older settings. */
+.thumb[data-state="outdated"] img {
+  opacity: 0.4;
+}
+
+.thumb[data-state="outdated"] .thumb-mark {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--control-border);
 }
 
 .thumb-progress {
@@ -887,6 +921,45 @@ button.menu-item:hover {
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--line);
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+
+.progress p {
+  flex: 1;
+  margin: 0;
+}
+
+.progress-bar {
+  flex: 1 0 100%;
+  height: 0.375rem;
+  overflow: hidden;
+  background: var(--seg-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 1rem;
+}
+
+.progress-bar div {
+  height: 100%;
+  background: var(--selected-bg);
+}
+
+.parts-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  font-size: 0.875rem;
+}
+
+.parts-offer p {
+  margin: 0;
 }
 
 #download-status {
@@ -1020,6 +1093,98 @@ button.menu-item:hover {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.25rem 0.5rem;
+}
+
+/* ===== Dialogs ===== */
+.dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: 0.75rem;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem;
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+/* ===== Shortcuts ===== */
+#shortcuts-dialog {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.shortcuts-scroller {
+  padding: 0 1.25rem 0.75rem;
+  overflow: auto;
+}
+
+.shortcuts-scroller:focus-visible {
+  outline-offset: -2px;
+}
+
+.shortcuts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.shortcuts th,
+.shortcuts td {
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.75rem;
+  text-align: left;
+}
+
+.shortcuts tbody th {
+  font-weight: 400;
+}
+
+.shortcuts thead th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.keys {
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: 0 0.375rem;
+  background: var(--button-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 0.25rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+  text-align: center;
+}
+
+.dialog-foot {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
 }
 
 /* ===== Above everything ===== */
@@ -1187,6 +1352,11 @@ button.menu-item:hover {
     height: 3.5rem;
   }
 
+  .strip-list {
+    min-width: 4rem;
+    height: 3.5rem;
+  }
+
   /* A sheet at the bottom, with the rest of the settings when it is opened. */
   .panel {
     flex: 1 0 auto;
@@ -1275,7 +1445,8 @@ button.menu-item:hover {
   }
 
   .compare-sheet,
-  .compare-divider {
+  .compare-divider,
+  .progress-bar div {
     forced-color-adjust: none;
   }
 

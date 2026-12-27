@@ -1,15 +1,16 @@
 'use strict';
 
-// Converts files: opens, resizes and saves them, in a worker where the browser can
-// do that and otherwise on the page. The worker is made from the code the page has
-// already loaded, so it also starts when the page is opened from a file.
+// Converts files: opens, resizes and saves them, in workers where the browser can
+// do that and otherwise on the page. The workers are made from the code the page has
+// already loaded, so they also start when the page is opened from a file.
 //
 //   convert(file, format, options)   a promise of { blob, width, height, name,
 //     original: { type, width, height, size, hasTransparency }, metadata, removed,
 //     notes: [{ code, text }], thumbnail, isInWorker }. Fails with a
 //     Formats.ImageError when the file is to blame. `options` are those of
 //     Encode.encode, with `resize` for Resize.size, `suffix` for the name and
-//     `thumbnail`, the longest side of a small PNG picture of the original.
+//     `thumbnail`, the longest side of a small PNG picture of the original, and
+//     `signal` and `isUrgent` as in Pool.run.
 //   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
   const START_MS = 10_000;
@@ -97,10 +98,6 @@ const Engine = (function build() {
 
   // ===== The page =====
 
-  const waiting = new Map(); // What the worker still has to answer, by id.
-  let lastId = 0;
-  let starting = null; // A promise of the worker, or of null.
-
   function workerCode() {
     const modules = [SvgFile, Formats, Metadata, Writers, Support, Decode, Resize, Encode].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
@@ -128,58 +125,43 @@ const Engine = (function build() {
         event.preventDefault();
         finish(false);
       };
-      worker.onmessage = ({ data }) => {
-        worker.onmessage = answer;
-        worker.onerror = (event) => {
-          event.preventDefault();
-          worker.terminate();
-          starting = null; // The next file gets a new one.
-          for (const { reject } of waiting.values()) reject(new Formats.ImageError('failed', 'The image could not be converted. It may be too large for this device.'));
-          waiting.clear();
-        };
-        finish(data.canDraw);
-      };
+      worker.onmessage = ({ data }) => finish(data.canDraw);
     });
   }
 
-  function answer({ data: { id, result, error } }) {
-    const { resolve, reject } = waiting.get(id);
-    waiting.delete(id);
-    if (!error) resolve(result);
-    else reject(error.isKnown ? new Formats.ImageError(error.code, error.message) : new Error(error.message));
-  }
+  let pool = null; // Made with the first image.
+  let pageWork = Promise.resolve();
 
-  const getWorker = () => (starting ??= startWorker());
-
-  function ask(worker, job) {
-    return new Promise((resolve, reject) => {
-      const id = ++lastId;
-      waiting.set(id, { resolve, reject });
-      worker.postMessage({ id, job }, job.image ? [job.image] : []);
+  // On the page, one after another.
+  function runHere(job, signal) {
+    const work = pageWork.then(() => {
+      if (signal?.aborted) throw new Formats.ImageError('stopped', 'The work on this image was stopped.');
+      return run(job);
     });
+    pageWork = work.catch(() => {});
+    return work;
   }
 
-  async function convert(file, format, options = {}) {
+  async function convert(file, format, { signal, isUrgent, ...options } = {}) {
     Decode.checkFile(file.size);
     const type = Formats.identify(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));
     Decode.checkFile(file.size, type);
     const job = { file, type, format, options };
-    const worker = await getWorker();
+    pool ??= Pool.create({ makeWorker: startWorker, size: Pool.capacity().workers });
+    if (type === 'svg') {
+      // A worker has no <img>, so it gets the picture.
+      const { image } = await Decode.open(file, new Uint8Array(await file.arrayBuffer()), type);
+      job.image = await createImageBitmap(image);
+    }
     let result = null;
-    if (worker) {
-      if (type === 'svg') {
-        // A worker has no <img>, so it gets the picture.
-        const { image } = await Decode.open(file, new Uint8Array(await file.arrayBuffer()), type);
-        job.image = await createImageBitmap(image);
-      }
-      try {
-        result = await ask(worker, job);
-      } catch (error) {
-        if (error.code !== 'needs-page') throw error;
-      }
+    try {
+      result = await pool.run(job, { transfer: job.image ? [job.image] : [], signal, isUrgent });
+    } catch (error) {
+      if (error instanceof Formats.ImageError) throw error;
+      if (error.code !== 'needs-page') throw error.isKnown ? new Formats.ImageError(error.code, error.message) : new Error(error.message);
     }
     const isInWorker = result !== null;
-    result ??= await run(job);
+    result ??= await runHere(job, signal);
     return { ...result, name: Names.output(file.name ?? '', Formats.TYPES[format].extension, options), isInWorker };
   }
 

@@ -10,7 +10,7 @@ const { ROOT, FILES, ENGINE, loadScripts } = require('./helpers.js');
 
 const read = (name) => fs.readFileSync(path.join(ROOT, 'assets', 'js', FILES[name]), 'utf8');
 const others = Object.keys(FILES).filter((name) => !ENGINE.includes(name));
-const PAGE = /getElementById|querySelector|document\.(?:body|title|documentElement|addEventListener)|addEventListener|localStorage|sessionStorage|\b(?:location|history)\.|\bwindow\b|pixel\s?studio/i;
+const PAGE = /getElementById|querySelector|document\.(?:body|title|documentElement|addEventListener)|(?<!\.)\baddEventListener|localStorage|sessionStorage|\b(?:location|history)\.|\bwindow\b|pixel\s?studio/i;
 
 // What a script refers to outside its comments.
 function problems(source) {

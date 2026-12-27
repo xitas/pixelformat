@@ -25,6 +25,7 @@
   <link rel="preload" as="script" href="assets/js/decode.js">
   <link rel="preload" as="script" href="assets/js/resize.js">
   <link rel="preload" as="script" href="assets/js/encode.js">
+  <link rel="preload" as="script" href="assets/js/pool.js">
   <link rel="preload" as="script" href="assets/js/engine.js">
   <link rel="preload" as="script" href="assets/js/dom.js">
   <link rel="preload" as="script" href="assets/js/labels.js">
@@ -37,7 +38,9 @@
   <link rel="preload" as="script" href="assets/js/strip.js">
   <link rel="preload" as="script" href="assets/js/compare.js">
   <link rel="preload" as="script" href="assets/js/downloads.js">
+  <link rel="preload" as="script" href="assets/js/folders.js">
   <link rel="preload" as="script" href="assets/js/intake.js">
+  <link rel="preload" as="script" href="assets/js/shortcuts.js">
   <link rel="preload" as="script" href="assets/js/shell.js">
   <link rel="preload" as="script" href="assets/js/app.js">
   <!-- Loaded before the body so the saved theme applies before first paint. -->
@@ -55,7 +58,7 @@
         <span class="pill not-phone" title="Your images stay on this device."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Stays on this device</span>
       </div>
       <div class="header-actions">
-        <button type="button" class="button ghost" id="add">Add<span class="not-phone">&nbsp;images</span></button>
+        <button type="button" class="button ghost" id="add" aria-keyshortcuts="A">Add<span class="not-phone">&nbsp;images</span></button>
         <div class="more" id="more-holder">
           <button type="button" id="more" class="icon-button" aria-label="More actions" title="More actions" aria-expanded="false" aria-controls="more-menu">⋯</button>
           <div id="more-menu" class="menu" hidden>
@@ -66,7 +69,9 @@
                 <button type="button" data-theme-choice="dark" aria-pressed="false" aria-label="Dark theme" title="Dark theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
               </div>
             </div>
+            <button type="button" id="menu-folder" class="menu-item" hidden>Add a folder</button>
             <button type="button" id="menu-clear" class="menu-item" hidden>Clear all images</button>
+            <button type="button" id="menu-shortcuts" class="menu-item" aria-haspopup="dialog">Keyboard shortcuts<span class="menu-key" aria-hidden="true">?</span></button>
             <p class="menu-note note">Your images stay on this device.</p>
           </div>
         </div>
@@ -84,6 +89,7 @@
       <section class="empty" id="empty" aria-label="Add images">
         <div class="drop-area">
           <p class="drop-text"><span class="not-phone">Drop images here,</span> <button type="button" class="button primary" id="choose"><span class="not-phone">choose files</span><span class="phone-only">Choose images</span></button> <span class="not-phone">or paste (Ctrl/⌘+V)</span></p>
+          <button type="button" class="link" id="choose-folder" hidden>Add a folder</button>
           <dl class="formats">
             <div><dt>Opens</dt><dd id="can-open"></dd></div>
             <div><dt>Saves</dt><dd id="can-save"></dd></div>
@@ -100,7 +106,7 @@
               <p class="note small" id="image-about"></p>
               <p class="note small" id="image-notes"></p>
             </div>
-            <button type="button" class="icon-button" id="remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/></svg></button>
+            <button type="button" class="icon-button" id="remove" aria-keyshortcuts="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.5 11v5M13.5 11v5"/></svg></button>
           </div>
           <div class="segmented" id="zoom" role="radiogroup" aria-label="Zoom">
             <label><input type="radio" name="zoom" value="fit" checked autocomplete="off"><span>Fit</span></label>
@@ -117,14 +123,19 @@
             <span class="compare-label label-before"></span>
             <span class="compare-label label-after"></span>
             <span class="compare-label compare-busy" hidden></span>
-            <p class="compare-message" hidden></p>
+            <div class="compare-message" hidden>
+              <p></p>
+              <button type="button" class="button" id="retry">Retry</button>
+            </div>
             <div class="compare-divider"></div>
             <div class="compare-handle" role="slider" tabindex="0" aria-label="Divider between original and result" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div>
           </div>
         </section>
 
         <section class="strip" aria-label="All images">
-          <ul class="strip-list" id="strip" aria-label="Images"></ul>
+          <div class="strip-scroll" id="strip-scroll">
+            <ul class="strip-list" id="strip" aria-label="Images"></ul>
+          </div>
           <button type="button" class="thumb add-tile" id="add-tile" aria-label="Add more images" data-tip="Add more images">+</button>
           <div class="strip-side not-phone">
             <span class="totals"></span>
@@ -136,16 +147,32 @@
           <button type="button" class="sheet-toggle phone-only" id="sheet-toggle" aria-expanded="false" aria-controls="panel"><span id="sheet-toggle-text">More settings</span></button>
           <div class="panel-body" id="tool-settings"></div>
           <div class="panel-foot">
+            <div class="progress" id="progress" role="group" aria-label="Progress" hidden>
+              <p id="progress-text"></p>
+              <button type="button" class="button small" id="progress-stop">Cancel</button>
+              <button type="button" class="button small" id="retry-all">Retry failed</button>
+              <div class="progress-bar" id="progress-bar" role="progressbar" aria-label="Images done" aria-valuemin="0"><div></div></div>
+            </div>
+            <div class="parts-offer" id="parts" role="group" aria-label="ZIP file in parts" hidden></div>
             <p class="totals phone-only sheet-more"></p>
             <p class="note small" id="download-status"></p>
-            <button type="button" class="button sheet-more" id="download-one"><span class="not-phone">Download this image</span><span class="phone-only">Save this image</span></button>
-            <button type="button" class="button primary" id="download-all"><span class="not-phone">Download all (.zip)</span><span class="phone-only">Save all (.zip)</span></button>
+            <button type="button" class="button sheet-more" id="download-one" aria-keyshortcuts="D"><span class="not-phone">Download this image</span><span class="phone-only">Save this image</span></button>
+            <button type="button" class="button primary" id="download-all" aria-keyshortcuts="Shift+D"><span class="not-phone">Download all (.zip)</span><span class="phone-only">Save all (.zip)</span></button>
           </div>
         </section>
       </div>
     </main>
+    <input type="file" id="folder" webkitdirectory multiple aria-label="Folder to add" tabindex="-1" hidden>
     <input type="file" id="files" accept="image/*,.heic,.heif,.avif,.jxl,.tif,.tiff,.ico,.cur,.svg" multiple aria-label="Images to add" tabindex="-1" hidden>
   </div>
+  <dialog class="dialog" id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+    <div class="dialog-head">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <button type="button" class="icon-button" id="shortcuts-close" aria-label="Close" title="Close">×</button>
+    </div>
+    <div class="shortcuts-scroller" id="shortcuts-list" tabindex="0" role="region" aria-label="List of shortcuts"></div>
+    <label class="check dialog-foot"><input type="checkbox" id="shortcuts-on">Shortcuts with letters, digits and ?</label>
+  </dialog>
   <p class="toast" id="toast" aria-hidden="true" hidden></p>
   <div class="tip" id="tip" aria-hidden="true" hidden></div>
   <div class="sr-only" id="announce" role="status"></div>
@@ -161,6 +188,7 @@
   <script src="assets/js/decode.js"></script>
   <script src="assets/js/resize.js"></script>
   <script src="assets/js/encode.js"></script>
+  <script src="assets/js/pool.js"></script>
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/dom.js"></script>
   <script src="assets/js/labels.js"></script>
@@ -173,7 +201,9 @@
   <script src="assets/js/strip.js"></script>
   <script src="assets/js/compare.js"></script>
   <script src="assets/js/downloads.js"></script>
+  <script src="assets/js/folders.js"></script>
   <script src="assets/js/intake.js"></script>
+  <script src="assets/js/shortcuts.js"></script>
   <script src="assets/js/shell.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
