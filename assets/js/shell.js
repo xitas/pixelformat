@@ -357,7 +357,54 @@ const Shell = (() => {
       $('undo-bar').addEventListener(begin, () => undo.hold(reason, true));
       $('undo-bar').addEventListener(end, () => undo.hold(reason, false));
     }
-    $('zoom').addEventListener('change', ({ target }) => compare.setZoom(target.value === 'fit' ? 'fit' : Number(target.value)));
+    // By the keys as well.
+    const setZoom = (value) => {
+      const input = document.querySelector(`#zoom [value="${value}"]`);
+      input.checked = true;
+      compare.setZoom(value === 'fit' ? 'fit' : Number(value));
+    };
+    function move(by) {
+      const all = images.all();
+      const to = all[all.indexOf(images.chosen()) + by];
+      if (to) images.choose(to.id);
+    }
+    const ACTIONS = {
+      previous: () => move(-1),
+      next: () => move(1),
+      remove: () => remove(images.chosen().id),
+      add: () => $('add').click(),
+      download: () => $('download-one').click(),
+      'download-all': () => $('download-all').click(),
+      'zoom-fit': () => setZoom('fit'),
+      'zoom-1': () => setZoom('1'),
+      'zoom-2': () => setZoom('2'),
+      help: openShortcuts,
+    };
+    Shortcuts.start({
+      hasLetters: () => Settings.get('shortcuts', true) !== false,
+      onAction(name) {
+        if (!images.chosen() && !['add', 'help'].includes(name)) return false;
+        ACTIONS[name]();
+        return true;
+      },
+    });
+    function openShortcuts() {
+      if (!$('shortcuts-list').firstChild) $('shortcuts-list').append(Shortcuts.table());
+      $('shortcuts-on').checked = Settings.get('shortcuts', true) !== false;
+      $('shortcuts-dialog').showModal();
+    }
+    $('shortcuts-on').addEventListener('change', ({ target }) => Settings.set('shortcuts', target.checked));
+    $('shortcuts-close').addEventListener('click', () => $('shortcuts-dialog').close());
+    $('shortcuts-dialog').addEventListener('click', ({ target }) => {
+      if (target === $('shortcuts-dialog')) target.close(); // Beside it.
+    });
+    $('menu-shortcuts').addEventListener('click', () => {
+      openMenu(false);
+      $('more').focus();
+      openShortcuts();
+    });
+
+    $('zoom').addEventListener('change', ({ target }) => setZoom(target.value));
     $('download-one').addEventListener('click', () => {
       session.settle();
       downloads.one(session.queue, images.chosen());

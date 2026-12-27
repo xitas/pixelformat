@@ -26,6 +26,7 @@ const FILES = {
   Resize: 'resize.js',
   Settings: 'settings.js',
   Shell: 'shell.js',
+  Shortcuts: 'shortcuts.js',
   Strip: 'strip.js',
   Support: 'support.js',
   SvgFile: 'svg-file.js',
