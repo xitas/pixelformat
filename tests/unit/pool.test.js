@@ -112,8 +112,27 @@ test('ends all resting workers but one', async (t) => {
 
 test('works on less at once on small devices', () => {
   const cases = [
-    [{ cores: 12, memory: 8 }, 4, 100], [{ cores: 4 }, 3, 100], [{ cores: 1 }, 1, 100], [{ cores: 0 }, 1, 100],
+    [{ cores: 12, memory: 8 }, 4, 100], [{ cores: 12, memory: 32 }, 4, 100], [{ cores: 4, memory: 8 }, 3, 100], [{ cores: 1, memory: 8 }, 1, 100],
+    [{ cores: 12 }, 3, 60], [{ cores: 3 }, 2, 60], [{ cores: 0 }, 1, 60], [{ cores: 8, memory: 8, isPhone: true }, 2, 50],
     [{ cores: 8, isPhone: true }, 2, 50], [{ cores: 8, memory: 4 }, 2, 50], [{ cores: 8, memory: 2, isPhone: true }, 1, 25],
   ];
   for (const [device, workers, megapixels] of cases) assert.deepEqual(Pool.capacity({ isPhone: false, memory: undefined, ...device }), { workers, megapixels }, JSON.stringify(device));
+});
+
+test('knows phones and tablets, also those that say they are Macs', () => {
+  const { isPhone } = Pool;
+  const safari = (device) => `Mozilla/5.0 (${device}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0`;
+  const iPhone = 'iPhone; CPU iPhone OS 18_7 like Mac OS X';
+  const mac = 'Macintosh; Intel Mac OS X 10_15_7';
+  const cases = [
+    [`${safari(iPhone)} Mobile/15E148 Safari/604.1`, 5, true],
+    [`${safari(iPhone)} CriOS/140.0 Mobile/15E148 Safari/604.1`, 5, true],
+    [`${safari(mac)} Safari/605.1.15`, 5, true], // An iPad, or an iPhone with desktop pages.
+    [`${safari(mac)} Safari/605.1.15`, 0, false],
+    ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', 5, true],
+    ['Mozilla/5.0 (Android 15; Tablet; rv:145.0) Gecko/145.0 Firefox/145.0', 5, true],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36', 10, false],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0', 0, false],
+  ];
+  for (const [userAgent, maxTouchPoints, expected] of cases) assert.equal(isPhone({ userAgent, maxTouchPoints }), expected, `${userAgent} ${maxTouchPoints}`);
 });

@@ -11,15 +11,24 @@
 //     `signal` is that of an AbortController. Urgent jobs don't wait in line.
 //   capacity({ cores, memory, isPhone })   { workers, megapixels } that a device can
 //     work on at once; without arguments, this device
+//   isPhone({ userAgent, maxTouchPoints })   whether a navigator is that of a phone or
+//     tablet
 const Pool = (() => {
   const REST_MS = 10_000;
 
   const stopped = () => new Formats.ImageError('stopped', 'The work on this image was stopped.');
   const crashed = () => new Formats.ImageError('crashed', 'The image could not be worked on. It may be too large for this device.');
 
-  // Not every browser tells its memory, in GB. None tells more than 8.
-  function capacity({ cores = navigator.hardwareConcurrency, memory = navigator.deviceMemory, isPhone = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) } = {}) {
-    let [workers, megapixels] = isPhone ? [2, 50] : [4, 100];
+  // iPads, and iPhones that ask for desktop pages, say that they are Macs. No Mac has
+  // a touch screen. Android devices that ask for desktop pages can't be told apart.
+  function isPhone({ userAgent, maxTouchPoints }) {
+    return /Mobi|Android|iPhone|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+  }
+
+  // Firefox and Safari don't tell the memory, which is in GB.
+  function capacity({ cores = navigator.hardwareConcurrency, memory = navigator.deviceMemory, isPhone: isSmall = isPhone(navigator) } = {}) {
+    let [workers, megapixels] = memory ? [4, 100] : [3, 60];
+    if (isSmall) [workers, megapixels] = [2, 50];
     if (memory <= 4) [workers, megapixels] = [2, 50];
     if (memory <= 2) [workers, megapixels] = [1, 25];
     return { workers: Math.max(1, Math.min(workers, (cores || 2) - 1)), megapixels };
@@ -128,5 +137,5 @@ const Pool = (() => {
     return { run };
   }
 
-  return { create, capacity };
+  return { create, capacity, isPhone };
 })();
