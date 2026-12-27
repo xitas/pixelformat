@@ -60,8 +60,9 @@ const Decode = (function build() {
     return new Formats.ImageError('damaged', `This ${name} file is damaged and can’t be opened.`);
   }
 
-  // Returns { image, width, height, close }. In a worker, a file that needs an
-  // <img> fails with the code "needs-page".
+  // Returns { image, width, height, close }, with `isTurned` when the browser would
+  // show the file without following its EXIF orientation. In a worker, a file that
+  // needs an <img> fails with the code "needs-page".
   async function open(blob, bytes, type, orientation = 1) {
     if (type === 'svg') return openSvg(bytes);
     const claimed = Formats.dimensions(bytes, type);
@@ -90,7 +91,7 @@ const Decode = (function build() {
     if (orientation === 1 || (await Support.turns(type, opener))) return { image, width, height, close };
     const turned = turn(image, width, height, orientation);
     close();
-    return { image: turned, width: turned.width, height: turned.height, close() {} };
+    return { image: turned, width: turned.width, height: turned.height, isTurned: true, close() {} };
   }
 
   async function openSvg(bytes) {

@@ -167,5 +167,84 @@ const Metadata = (function build() {
     return Object.keys(found).filter((kind) => found[kind]);
   }
 
-  return { read, kinds, source: `const Metadata = (${build})();` };
+  // ===== Color profiles =====
+
+  const MAX_PROFILE = 4 * 1024 * 1024;
+  // Small sRGB profiles that go by other names: Facebook's, and two of the
+  // Compact-ICC-Profiles.
+  const SRGB_NAMES = ['c2', 'c2ci', 'uRGB', 'nRGB'];
+
+  function join(pieces) {
+    const all = new Uint8Array(pieces.reduce((sum, { length }) => sum + length, 0));
+    let at = 0;
+    for (const piece of pieces) {
+      all.set(piece, at);
+      at += piece.length;
+    }
+    return all;
+  }
+
+  // Stops at the limit, as a small file can hold a huge amount of zeros.
+  async function inflate(bytes) {
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+    const pieces = [];
+    for (let size = 0; size <= MAX_PROFILE; ) {
+      const { done, value } = await reader.read();
+      if (done) return join(pieces);
+      pieces.push(value);
+      size += value.length;
+    }
+    await reader.cancel();
+    return null;
+  }
+
+  async function findProfile(bytes, type) {
+    if (type === 'tiff') {
+      const tiff = openTiff(bytes);
+      const entry = tiff?.directory(tiff.first).get(TAG.icc);
+      return entry ? bytes.subarray(entry.start, entry.end) : null;
+    }
+    const parts = Formats.parts(bytes, type).map(({ id, start, end }) => ({ id, content: bytes.subarray(start, end) }));
+    if (type === 'webp') return parts.find(({ id }) => id === 'ICCP')?.content ?? null;
+    if (type === 'png') {
+      const content = parts.find(({ id }) => id === 'iCCP')?.content;
+      // After a name, a zero and the kind of compression.
+      return content ? inflate(content.subarray(content.indexOf(0) + 2)) : null;
+    }
+    // A JPEG has it in numbered pieces.
+    const pieces = parts.filter(({ id, content }) => id === 0xe2 && latin(content.subarray(0, 12)) === 'ICC_PROFILE\0').map(({ content }) => content);
+    return pieces.length ? join(pieces.sort((a, b) => a[12] - b[12]).map((piece) => piece.subarray(14))) : null;
+  }
+
+  function profileName(profile) {
+    const view = new DataView(profile.buffer, profile.byteOffset, profile.byteLength);
+    const count = Math.min(view.getUint32(128), 100);
+    for (let at = 132; at < 132 + count * 12; at += 12) {
+      if (latin(profile.subarray(at, at + 4)) !== 'desc') continue;
+      const tag = profile.subarray(view.getUint32(at + 4), view.getUint32(at + 4) + view.getUint32(at + 8));
+      const tagView = new DataView(tag.buffer, tag.byteOffset, tag.byteLength);
+      const kind = latin(tag.subarray(0, 4));
+      if (kind === 'desc') return latin(tag.subarray(12, 12 + Math.min(tagView.getUint32(8), MAX_TEXT))).split('\0')[0].trim();
+      if (kind !== 'mluc') return null;
+      const [length, start] = [tagView.getUint32(20), tagView.getUint32(24)];
+      return new TextDecoder('utf-16be').decode(tag.subarray(start, start + Math.min(length, MAX_TEXT))).split('\0')[0].trim();
+    }
+    return null;
+  }
+
+  // Whether the color profile of a file is sRGB, by the name it gives itself. Then
+  // converting to sRGB changes no color. False when there is none to read.
+  async function hasSrgbProfile(bytes, type) {
+    try {
+      const profile = await findProfile(bytes, type);
+      const name = profile && latin(profile.subarray(16, 20)) === 'RGB ' ? profileName(profile) : null;
+      if (!name) return false;
+      // Some have the primary colors of sRGB, but another curve.
+      return SRGB_NAMES.includes(name) || (/(?:^|[^a-z])sRGB/i.test(name) && !/linear|-g\d\d|labl/i.test(name));
+    } catch {
+      return false;
+    }
+  }
+
+  return { read, kinds, hasSrgbProfile, source: `const Metadata = (${build})();` };
 })();

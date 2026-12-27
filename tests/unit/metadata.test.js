@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const zlib = require('node:zlib');
 const { loadScripts, readFixture } = require('./helpers.js');
 const { tiffFile, chunk, png, jpeg, webpWithExif, riff, riffChunk, picture, PHOTO, ASCII, SHORT, RATIONAL } = require('../../tools/make-fixtures.js');
 
@@ -85,4 +86,50 @@ test('survives a file cut off anywhere, and any single wrong byte', () => {
       }
     }
   }
+});
+
+// A color profile with nothing but a name, in the older or the newer form.
+function profile(name, { isNew = false, space = 'RGB ' } = {}) {
+  const be32 = (...values) => Buffer.concat(values.map((value) => Buffer.from([value >>> 24, value >>> 16, value >>> 8, value])));
+  const tag = isNew
+    ? Buffer.concat([Buffer.from('mluc'), be32(0, 1, 12), Buffer.from('enUS'), be32(name.length * 2, 28), Buffer.from(name, 'utf16le').swap16()])
+    : Buffer.concat([Buffer.from('desc'), be32(0, name.length + 1), Buffer.from(`${name}\0`)]);
+  const header = Buffer.alloc(128);
+  header.write(space, 16, 'latin1');
+  return Buffer.concat([header, be32(1), Buffer.from('desc'), be32(144, tag.length), tag]);
+}
+
+test('knows sRGB color profiles, in every format', async () => {
+  const lossy = readFixture('lossy.webp');
+  assert.equal(Metadata.read(lossy, 'webp').hasIcc, true, 'Chromium adds one to what it saves');
+  assert.equal(await Metadata.hasSrgbProfile(lossy, 'webp'), true);
+  assert.equal(await Metadata.hasSrgbProfile(readFixture('photo.jpg'), 'jpeg'), false, 'has none');
+
+  const pieces = (icc) => [icc.subarray(100), icc.subarray(0, 100)].map((piece, i) => Buffer.concat([Buffer.from([0xff, 0xe2, 0, piece.length + 16]), Buffer.from('ICC_PROFILE\0'), Buffer.from([2 - i, 2]), piece]));
+  const file = jpeg(picture());
+  const all = (icc) => [
+    ['webp', riff(riffChunk('ICCP', icc))],
+    ['png', png(picture(2, 2), chunk('iCCP', Buffer.concat([Buffer.from('ICC Profile\0\0'), zlib.deflateSync(icc)])))],
+    ['jpeg', Buffer.concat([file.subarray(0, 2), ...pieces(icc), file.subarray(2)])],
+    ['tiff', tiffFile({ main: [[0x8773, ASCII, icc.toString('latin1')]] })],
+  ];
+  for (const isNew of [false, true]) {
+    for (const [name, expected] of [['sRGB IEC61966-2.1', true], ['c2', true], ['Display P3', false], ['Adobe RGB (1998)', false], ['sRGB Linear', false], ['scRGB', false]]) {
+      for (const [type, bytes] of all(profile(name, { isNew }))) assert.equal(await Metadata.hasSrgbProfile(bytes, type), expected, `${name}, ${type}`);
+    }
+  }
+  assert.equal(await Metadata.hasSrgbProfile(riff(riffChunk('ICCP', profile('sRGB', { space: 'CMYK' }))), 'webp'), false);
+});
+
+test('survives damaged color profiles and those that unpack to a huge size', async () => {
+  const good = profile('sRGB', { isNew: true });
+  for (let at = 0; at < good.length; at++) {
+    await Metadata.hasSrgbProfile(riff(riffChunk('ICCP', good.subarray(0, at))), 'webp');
+    const changed = Buffer.from(good);
+    changed[at] = 0xff;
+    await Metadata.hasSrgbProfile(riff(riffChunk('ICCP', changed)), 'webp');
+  }
+  const packed = (content) => png(picture(2, 2), chunk('iCCP', Buffer.concat([Buffer.from('x\0\0'), content])));
+  assert.equal(await Metadata.hasSrgbProfile(packed(zlib.deflateSync(Buffer.concat([good, Buffer.alloc(20_000_000)]))), 'png'), false);
+  assert.equal(await Metadata.hasSrgbProfile(packed(Buffer.from('damaged')), 'png'), false);
 });

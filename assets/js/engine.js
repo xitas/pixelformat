@@ -13,11 +13,12 @@ const Engine = (function build() {
 
   // ===== One file, on the page or in the worker =====
 
-  function notesOf(bytes, type, metadata) {
+  async function notesOf(bytes, type, metadata, isTurned) {
     const notes = [];
     if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: 'This image is animated. Only its first picture was converted.' });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
-    if (metadata.hasIcc) notes.push({ code: 'color-profile', text: 'This image had a color profile. Its colors were converted to sRGB.' });
+    if (isTurned) notes.push({ code: 'orientation', text: 'This photo has an orientation tag that browsers ignore; it’s saved upright.' });
+    if (metadata.hasIcc && !(await Metadata.hasSrgbProfile(bytes, type))) notes.push({ code: 'color-profile', text: 'This image had a color profile. Its colors were converted to sRGB.' });
     return notes;
   }
 
@@ -35,7 +36,7 @@ const Engine = (function build() {
         metadata,
         // The kinds of hidden information that the result no longer has.
         removed: Metadata.kinds(metadata),
-        notes: notesOf(bytes, type, metadata),
+        notes: await notesOf(bytes, type, metadata, source.isTurned),
       };
     } finally {
       source.close();

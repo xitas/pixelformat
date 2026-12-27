@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
 const { readBmp, readTiff, readIco } = require('../read-images.js');
 const { loadScripts } = require('../unit/helpers.js');
+const { chunk, png, picture } = require('../../tools/make-fixtures.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FILE_URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
@@ -84,8 +85,12 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
     const result = await convert(page, name, 'png');
     expect(result, name).toMatchObject({ width: size[0], height: size[1], type: 'image/png', isInWorker: true, name: name.replace(/\.\w+$/, '.png') });
     expectColors(result.quarters, colors, 4, name);
-    expect(result.notes.map(({ code }) => code), name).toEqual(name === 'animated.gif' ? ['animated'] : name === 'lossy.webp' ? ['color-profile'] : []);
+    expect(result.notes.map(({ code }) => code), name).toEqual(name === 'animated.gif' ? ['animated'] : []);
   }
+
+  // Its name can't be read, so it may have other colors.
+  const other = await page.evaluate((base64) => convert(base64, 'webp'), png(picture(), chunk('iCCP', Buffer.from('Display P3\0\0damaged'))).toString('base64'));
+  expect(other.notes?.map(({ code }) => code)).toEqual(['color-profile']);
 
   const tiff = await convert(page, 'picture.tif', 'png');
   if (readable.tiff) expectColors(tiff.quarters, QUARTERS, 0, 'TIFF');
@@ -96,8 +101,10 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
   // The first three are wide and say that they have to be turned. Browsers don't do
   // that for WebP.
   for (const [type, size] of [['jpeg', [8, 16]], ['png', [1, 2]], ['webp', [1, 2]], ['avif', [2, 2]], ...(readable.jxl ? [['jxl', [2, 2]]] : [])]) {
-    const { width, height } = await page.evaluate((name) => convert(Support.SAMPLES[name], 'png'), type);
+    const { width, height, notes, metadata } = await page.evaluate((name) => convert(Support.SAMPLES[name], 'png'), type);
     expect([width, height], type).toEqual(size);
+    expect(notes.map(({ code }) => code), type).toEqual(type === 'webp' ? ['orientation'] : []);
+    if (type === 'webp') expect(metadata.orientation).toBe(6);
   }
 });
 
