@@ -13,7 +13,8 @@ test('the browser jobs use the image of the installed Playwright version', () =>
   const { version } = lock.packages['node_modules/@playwright/test'];
   const images = [...workflow.matchAll(/^ *image: (.*)$/gm)].map(([, image]) => image);
   assert.deepEqual(images, [`mcr.microsoft.com/playwright:v${version}-noble`]);
-  assert.doesNotMatch(workflow, /playwright install/);
+  const [, browserJobs] = workflow.split(/^  browser:$/m);
+  assert.doesNotMatch(browserJobs, /playwright install/);
 });
 
 // The rules for master on GitHub require checks with these names.

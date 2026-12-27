@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # For the large batch of the slow tests.
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:slow
 
   browser:
