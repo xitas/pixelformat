@@ -63,7 +63,9 @@ npx playwright install chromium firefox
 | --- | --- |
 | `npm run serve` | Serves the page at http://127.0.0.1:8617/pixelstudio/ |
 | `npm test` | Unit tests |
-| `npm run test:slow` | Slower checks, with the real server |
+| `npm run test:slow` | Slower checks: both of the next two |
+| `npm run test:slow:node` | Those without a browser |
+| `npm run test:slow:browser` | A large batch in Chromium |
 | `npm run test:browser` | Browser tests in Chromium and Firefox |
 | `npm run test:browser:chromium` | Browser tests in Chromium only |
 | `npm run test:browser:firefox` | Browser tests in Firefox only |

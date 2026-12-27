@@ -13,8 +13,18 @@ test('the browser jobs use the image of the installed Playwright version', () =>
   const { version } = lock.packages['node_modules/@playwright/test'];
   const images = [...workflow.matchAll(/^ *image: (.*)$/gm)].map(([, image]) => image);
   assert.deepEqual(images, [`mcr.microsoft.com/playwright:v${version}-noble`]);
-  const [, browserJobs] = workflow.split(/^  browser:$/m);
-  assert.doesNotMatch(browserJobs, /playwright install/);
+  assert.doesNotMatch(workflow, /playwright install/);
+});
+
+test('every slow test runs in a job that has what it needs', () => {
+  const [unit, browser] = workflow.split(/^  browser:$/m);
+  assert.match(unit, /^      - run: npm run test:slow:node$/m);
+  assert.match(browser, /^      - run: npm run test:slow:browser\n        if: matrix\.browser == 'chromium'$/m);
+  const slow = path.join(ROOT, 'tests', 'slow');
+  for (const name of fs.readdirSync(slow, { recursive: true }).filter((each) => each.endsWith('.test.js'))) {
+    const needsBrowser = fs.readFileSync(path.join(slow, name), 'utf8').includes('@playwright/test');
+    assert.equal(path.dirname(name), needsBrowser ? 'browser' : '.', name);
+  }
 });
 
 // The rules for master on GitHub require checks with these names.

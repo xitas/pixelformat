@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('@playwright/test');
-const { createServer, listen } = require('../../tools/serve.js');
+const { createServer, listen } = require('../../../tools/serve.js');
 
 test('converts 1,000 images and cancels a batch of large photos at once', { timeout: 120_000 }, async (t) => {
   const server = createServer();
