@@ -439,7 +439,7 @@ test('has a sheet of settings on phones', async ({ browser, browserName, baseURL
 
   const area = await page.locator('.compare').boundingBox();
   expect(Math.abs(area.height / 844 - 0.45)).toBeLessThan(0.02);
-  const list = page.locator('#strip');
+  const list = page.locator('#strip-scroll');
   expect(await list.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   expect(await tiles(page).first().evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual([56, 56]);
 

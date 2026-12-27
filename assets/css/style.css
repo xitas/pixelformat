@@ -740,14 +740,27 @@ button.menu-item:hover {
   padding: 0.5rem 1.25rem;
 }
 
-.strip-list {
-  display: flex;
-  gap: 0.5rem;
+.strip-scroll {
   min-width: 0;
-  margin: 0;
-  padding: 0.25rem;
+  padding: 0.25rem 0.25rem 0.25rem 0;
   overflow-x: auto;
+}
+
+/* As wide as all images together; strip.js sets that. Its least width is that of
+   one tile with the space beside it. */
+.strip-list {
+  position: relative;
+  min-width: 4.5rem;
+  height: 4rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+
+.strip-list li {
+  position: absolute;
+  top: 0;
+  padding-left: 0.25rem;
 }
 
 .thumb {
@@ -1184,6 +1197,11 @@ button.menu-item:hover {
 
   .thumb {
     width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .strip-list {
+    min-width: 4rem;
     height: 3.5rem;
   }
 

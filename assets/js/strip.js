@@ -1,8 +1,10 @@
 'use strict';
 
-// The row of small pictures of all images. Shared by every tool.
+// The row of small pictures of all images. Only those in view are in the page, so
+// that a thousand are as quick as ten. Shared by every tool.
 const Strip = (() => {
   const KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+  const EXTRA = 4; // Tiles on each side that are ready before they are in view.
 
   // Never empty: until the bytes have told the format, and for files that are no
   // images, it is the ending of the name.
@@ -10,10 +12,28 @@ const Strip = (() => {
     return type ? Formats.TYPES[type].name : name.match(/\.(\w{1,5})$/)?.[1].toUpperCase() ?? 'File';
   }
 
-  // onChoose(id) and onRemove(id) are called for what is done here. Returns
-  // { show, focus }.
-  function create(list, { onChoose, onRemove }) {
-    const tiles = new Map(); // By the id of the image.
+  // The places [from, to) of the tiles that are drawn. `step` is the width of one.
+  function range({ count, step, scroll, width }) {
+    const from = Math.min(Math.max(0, Math.floor(scroll / step) - EXTRA), count);
+    return [from, Math.max(from, Math.min(count, Math.ceil((scroll + width) / step) + EXTRA))];
+  }
+
+  // How far to scroll so that a tile is in view: no further than needed.
+  function reveal({ at, step, scroll, width }) {
+    if (at * step < scroll) return at * step;
+    return Math.max(scroll, (at + 1) * step - width);
+  }
+
+  // `list` is as wide as all tiles together, inside `scroller`. onChoose(id) and
+  // onRemove(id) are called for what is done here. Returns { show, focus }.
+  function create(scroller, list, { onChoose, onRemove }) {
+    const tiles = new Map(); // Those in the page, by the id of the image.
+    let images = [];
+    let places = new Map(); // Of the images, by their id.
+    let chosenId = null;
+    let shownId = null; // The chosen one that was scrolled to.
+    let focusId = null; // To be focused as soon as it is in the page.
+    let describe = null;
 
     function makeTile(image) {
       const picture = Dom.make('img', { alt: '', draggable: 'false', hidden: true });
@@ -22,6 +42,13 @@ const Strip = (() => {
       const button = Dom.make('button', { type: 'button', class: 'thumb' }, picture, type, mark, Dom.make('span', { class: 'thumb-progress', 'aria-hidden': 'true' }));
       button.addEventListener('click', () => onChoose(image.id));
       return { image, node: Dom.make('li', {}, button), button, picture, type, mark, url: null, state: null };
+    }
+
+    function dropTile(id) {
+      const { node, url } = tiles.get(id);
+      if (url) URL.revokeObjectURL(url);
+      node.remove();
+      tiles.delete(id);
     }
 
     function showPicture(tile) {
@@ -34,54 +61,90 @@ const Strip = (() => {
       type.hidden = true;
     }
 
-    // describe(image) returns { state, label } with the text to be read out.
-    function show(images, chosenId, describe) {
-      const ids = new Set(images.map(({ id }) => id));
-      const hadFocus = list.contains(document.activeElement);
-      for (const [id, { node, url }] of tiles) {
-        if (ids.has(id)) continue;
-        if (url) URL.revokeObjectURL(url);
-        node.remove();
-        tiles.delete(id);
+    function update(tile, at, step) {
+      const { image, node, button, mark } = tile;
+      const isChosen = image.id === chosenId;
+      const { state, label } = describe(image);
+      if (tile.state !== state) {
+        tile.state = state;
+        button.dataset.state = state;
+        mark.replaceChildren(...(state === 'done' || state === 'failed' ? [Dom.icon(state)] : []));
       }
-      for (const [i, image] of images.entries()) {
-        if (!tiles.has(image.id)) tiles.set(image.id, makeTile(image));
-        const tile = tiles.get(image.id);
-        // One that is brought back goes to where it was.
-        if (list.children[i] !== tile.node) list.insertBefore(tile.node, list.children[i] ?? null);
-        const isChosen = image.id === chosenId;
-        const { state, label } = describe(image);
-        if (tile.state !== state) {
-          tile.state = state;
-          tile.button.dataset.state = state;
-          tile.mark.replaceChildren(...(state === 'done' || state === 'failed' ? [Dom.icon(state)] : []));
-        }
-        showPicture(tile);
-        if (tile.button.getAttribute('aria-label') !== label) tile.button.setAttribute('aria-label', label);
-        tile.button.dataset.tip = state === 'failed' ? label : image.name;
-        tile.button.tabIndex = isChosen ? 0 : -1;
-        if (isChosen && !tile.button.hasAttribute('aria-current')) {
-          tile.button.setAttribute('aria-current', 'true');
-          tile.node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        } else if (!isChosen) tile.button.removeAttribute('aria-current');
-      }
-      // The one that had it is gone.
-      if (hadFocus && !list.contains(document.activeElement)) focus(chosenId);
+      showPicture(tile);
+      node.style.left = `${at * step}px`;
+      // The place in the whole list, as most of it is not in the page.
+      node.setAttribute('aria-posinset', at + 1);
+      node.setAttribute('aria-setsize', images.length);
+      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+      button.dataset.tip = state === 'failed' ? label : image.name;
+      button.tabIndex = isChosen ? 0 : -1;
+      if (isChosen) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
     }
 
-    const focus = (id) => tiles.get(id)?.button.focus();
+    function draw() {
+      // The least width of the list is that of one tile.
+      const step = parseFloat(getComputedStyle(list).minWidth) || 1;
+      list.style.width = `${images.length * step}px`;
+      const hadFocus = list.contains(document.activeElement);
+      if (chosenId !== shownId && scroller.clientWidth) {
+        shownId = chosenId;
+        const at = places.get(chosenId);
+        if (at !== undefined) scroller.scrollLeft = reveal({ at, step, scroll: scroller.scrollLeft, width: scroller.clientWidth });
+      }
+      const [from, to] = range({ count: images.length, step, scroll: scroller.scrollLeft, width: scroller.clientWidth });
+      // The chosen tile is always there, for the Tab key, and so is a focused one.
+      const focused = [...tiles.values()].find(({ button }) => button === document.activeElement)?.image.id;
+      const wanted = new Set([chosenId, focused].map((id) => places.get(id)).filter((at) => at !== undefined));
+      for (let at = from; at < to; at++) wanted.add(at);
+      const order = [...wanted].sort((a, b) => a - b);
+
+      const ids = new Set(order.map((at) => images[at].id));
+      for (const id of [...tiles.keys()]) if (!ids.has(id)) dropTile(id);
+      order.forEach((at, i) => {
+        const image = images[at];
+        if (!tiles.has(image.id)) tiles.set(image.id, makeTile(image));
+        const tile = tiles.get(image.id);
+        // In order in the page as well, for screen readers.
+        if (list.children[i] !== tile.node) list.insertBefore(tile.node, list.children[i] ?? null);
+        update(tile, at, step);
+      });
+
+      if (focusId !== null && tiles.has(focusId)) tiles.get(focusId).button.focus({ preventScroll: true });
+      // The one that had it is gone.
+      else if (hadFocus && !list.contains(document.activeElement)) tiles.get(chosenId)?.button.focus({ preventScroll: true });
+      focusId = null;
+    }
+
+    // describeImage(image) returns { state, label } with the text to be read out.
+    function show(all, id, describeImage) {
+      if (all !== images) places = new Map(all.map((image, at) => [image.id, at]));
+      images = all;
+      chosenId = id;
+      describe = describeImage;
+      if (id === null) shownId = null;
+      draw();
+    }
+
+    function focus(id) {
+      focusId = id;
+      draw();
+    }
+
+    scroller.addEventListener('scroll', () => describe && draw());
+    new ResizeObserver(() => describe && draw()).observe(scroller);
 
     list.addEventListener('keydown', (event) => {
-      const all = [...list.children].map((node) => [...tiles.values()].find((tile) => tile.node === node));
-      const at = all.findIndex(({ button }) => button === event.target);
-      if (at < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === 'Delete') onRemove(all[at].image.id);
+      const tile = [...tiles.values()].find(({ button }) => button === event.target);
+      if (!tile || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const at = places.get(tile.image.id);
+      if (event.key === 'Delete') onRemove(tile.image.id);
       else {
-        const to = { Home: 0, End: all.length - 1 }[event.key] ?? (event.key in KEYS ? at + KEYS[event.key] : null);
+        const to = { Home: 0, End: images.length - 1 }[event.key] ?? (event.key in KEYS ? at + KEYS[event.key] : null);
         if (to === null) return;
-        if (all[to]) {
-          all[to].button.focus();
-          onChoose(all[to].image.id);
+        if (images[to]) {
+          focusId = images[to].id;
+          onChoose(focusId);
         }
       }
       event.preventDefault();
@@ -90,5 +153,5 @@ const Strip = (() => {
     return { show, focus };
   }
 
-  return { create, formatOf };
+  return { create, formatOf, range, reveal };
 })();

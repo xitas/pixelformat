@@ -18,7 +18,7 @@ const Shell = (() => {
       renderSoon();
     });
     const compare = Compare.create($('compare'));
-    const strip = Strip.create($('strip'), { onChoose: images.choose, onRemove: (id) => remove(id) });
+    const strip = Strip.create($('strip-scroll'), $('strip'), { onChoose: images.choose, onRemove: (id) => remove(id) });
     const downloads = Downloads.create({
       images,
       onStatus(text) {
