@@ -15,8 +15,12 @@ The tools are released one at a time, in this order.
   animation. TIFF is only saved for now; opening common TIFF files is planned.
   HEIC and JPEG XL come later. SVG files are turned into pixels; browsers run no
   scripts and load nothing from outside for them.
-- **Batches:** convert many images at once, in the background, and download them
-  together as a ZIP file.
+- **Batches:** convert up to 1,000 images, several at the same time, in the
+  background. Cancel and continue at any time, and download the results together
+  as a ZIP file, in parts if there is too much for one.
+- **Folders:** add a folder with everything in it. The ZIP file keeps its
+  subfolders.
+- **Keyboard shortcuts:** press `?` to see them.
 - **Before and after:** compare the original with the result by dragging a divider,
   zoom in, and see both file sizes.
 - **Quality:** choose the quality of the result.
