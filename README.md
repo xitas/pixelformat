@@ -7,8 +7,8 @@ are planned.
 ## Planned features
 
 - **Formats:** PNG, JPEG, WebP, BMP, ICO, TIFF, GIF and AVIF. HEIC and JPEG XL
-  come later. SVG files are turned into pixels, from a safe copy without scripts
-  or outside references.
+  come later. SVG files are turned into pixels; browsers run no scripts and load
+  nothing from outside for them.
 - **Batches:** convert many images at once, in the background, and download them
   together as a ZIP file.
 - **Before and after:** compare the original with the result, with both file
