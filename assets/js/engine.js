@@ -12,8 +12,8 @@
 //     `thumbnail`, the longest side of a small PNG picture of the original, and
 //     `signal` and `isUrgent` as in Pool.run.
 //   compress(file, options)          the same with a smaller file of the same format,
-//     and `isKept`, `isCleaned` and `isRedrawn` as Compress.save gives them. `options`
-//     are `quality`, `suffix`, `thumbnail`, `signal` and `isUrgent`
+//     and what else Compress.save says about it, such as `isKept`. `options`
+//     are those of Compress.save, with `suffix`, `thumbnail` and `isUrgent`
 //   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
   const START_MS = 10_000;
@@ -26,8 +26,8 @@ const Engine = (function build() {
   // ===== One file, on the page or in the worker =====
 
   // `isRedrawn`: the pixels went through a canvas.
-  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn }) {
-    const notes = [...found];
+  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn, notes: made = [] }) {
+    const notes = [...found, ...made];
     if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: `This image is animated. ${isRedrawn ? 'Only its first picture was converted' : 'All its pictures are kept'}.` });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
     if (!isRedrawn) return notes;
@@ -158,7 +158,7 @@ const Engine = (function build() {
   function runHere(job, signal) {
     const work = pageWork.then(() => {
       if (signal?.aborted) throw new Formats.ImageError('stopped', 'The work on this image was stopped.');
-      return run(job);
+      return run({ ...job, options: { ...job.options, signal } });
     });
     pageWork = work.catch(() => {});
     return work;

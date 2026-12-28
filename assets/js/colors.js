@@ -198,22 +198,38 @@ const Colors = (function build() {
     const places = Float64Array.from(sorted.flatMap(({ mean }) => mean));
     const { length } = sorted;
     const finder = { sorted, places, square: 0 };
-    let start = 0; // Neighbors are often alike.
-    // Its place in `sorted`; `square` then has the distance.
-    finder.find = (r, g, b, a) => {
-      let best = start;
+    // Its place in `sorted`; `square` then has the distance. `near` is where to begin,
+    // by default at the last one, as neighbors are often alike. Outward from there, until
+    // the green alone is further away than the best. This runs for each pixel.
+    let last = 0;
+    finder.find = (r, g, b, a, near = last) => {
+      let best = near;
       let square = Infinity;
-      const look = (i) => {
-        const at = i * 4;
-        const [dr, dg, db, da] = [places[at] - r, places[at + 1] - g, places[at + 2] - b, places[at + 3] - a];
-        const distance = dr * dr + dg * dg + db * db + da * da;
-        if (distance < square) [square, best] = [distance, i];
-        return dg * dg;
-      };
-      look(start);
-      for (let i = start + 1; i < length; i++) if (look(i) > square && places[i * 4 + 1] > g) break;
-      for (let i = start - 1; i >= 0; i--) if (look(i) > square && places[i * 4 + 1] < g) break;
-      start = best;
+      for (let i = near, at = near * 4; i < length; i++, at += 4) {
+        const dg = places[at + 1] - g;
+        if (dg > 0 && dg * dg >= square) break;
+        const dr = places[at] - r;
+        const db = places[at + 2] - b;
+        const da = places[at + 3] - a;
+        const distance = dg * dg + dr * dr + db * db + da * da;
+        if (distance < square) {
+          square = distance;
+          best = i;
+        }
+      }
+      for (let i = near - 1, at = i * 4; i >= 0; i--, at -= 4) {
+        const dg = places[at + 1] - g;
+        if (dg < 0 && dg * dg >= square) break;
+        const dr = places[at] - r;
+        const db = places[at + 2] - b;
+        const da = places[at + 3] - a;
+        const distance = dg * dg + dr * dr + db * db + da * da;
+        if (distance < square) {
+          square = distance;
+          best = i;
+        }
+      }
+      last = best;
       finder.square = square;
       return best;
     };
@@ -322,7 +338,9 @@ const Colors = (function build() {
     const indices = new Uint8Array(width * height);
     const LIMIT = 12;
     let [now, below] = [new Float32Array((width + 2) * 3), new Float32Array((width + 2) * 3)];
-    const one = [0, 0, 0, 0];
+    const one = new Float64Array(4);
+    // What was found last for opaque colors, each at one place, to half a step.
+    const [known, places] = [new Int32Array(65536).fill(-1), new Uint8Array(65536)];
     for (let y = 0; y < height; y++) {
       const isBack = y % 2 === 1; // Every second row from the right.
       const step = isBack ? -1 : 1;
@@ -330,20 +348,29 @@ const Colors = (function build() {
       for (let n = 0, x = isBack ? width - 1 : 0; n < width; n++, x += step) {
         const i = y * width + x;
         const at = i * 4;
-        const finder = search(groupOf(data[at + 3]));
-        place(data[at], data[at + 1], data[at + 2], data[at + 3], one, 0);
+        const alpha = data[at + 3];
+        const finder = search(groupOf(alpha));
+        place(data[at], data[at + 1], data[at + 2], alpha, one, 0);
         const to = (x + 1) * 3;
-        const isClear = data[at + 3] === 0;
-        if (!isClear) for (let j = 0; j < 3; j++) one[j] += Math.min(Math.max(now[to + j], -LIMIT), LIMIT);
-        const found = finder.find(one[0], one[1], one[2], one[3]);
+        if (alpha) for (let j = 0; j < 3; j++) one[j] += now[to + j] > LIMIT ? LIMIT : now[to + j] < -LIMIT ? -LIMIT : now[to + j];
+        let found;
+        if (alpha === 255) {
+          const key = ((one[0] * 2 + 256) << 18) | ((one[1] * 2 + 256) << 9) | (one[2] * 2 + 256);
+          const slot = Math.imul(key, 0x9e3779b1) >>> 16;
+          if (known[slot] !== key) {
+            known[slot] = key;
+            places[slot] = finder.find(one[0], one[1], one[2], one[3]);
+          }
+          found = places[slot];
+        } else found = finder.find(one[0], one[1], one[2], one[3]);
         indices[i] = finder.sorted[found].index;
-        if (isClear) continue;
+        if (!alpha) continue;
         for (let j = 0; j < 3; j++) {
-          const off = one[j] - finder.places[found * 4 + j];
-          now[to + step * 3 + j] += (off * 7) / 16;
-          below[to - step * 3 + j] += (off * 3) / 16;
-          below[to + j] += (off * 5) / 16;
-          below[to + step * 3 + j] += off / 16;
+          const off = (one[j] - finder.places[found * 4 + j]) / 16;
+          now[to + step * 3 + j] += off * 7;
+          below[to - step * 3 + j] += off * 3;
+          below[to + j] += off * 5;
+          below[to + step * 3 + j] += off;
         }
       }
       [now, below] = [below, now];
