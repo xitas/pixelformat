@@ -117,15 +117,46 @@ async function eachScreen(page, check, { isPhone }) {
   await check('ZIP file in parts');
 }
 
+// Those of Compress that Convert doesn't have.
+async function compressScreens(page, check, { isPhone }) {
+  const { add, button, choose, inState, tiles } = parts(page);
+  await add(largePicture(), fixture('photo.jpg'), fixture('animated.gif'), TEXT);
+  await expect(inState('done')).toHaveCount(2);
+  await expect(inState('left-out')).toHaveCount(1);
+  await check('Compress');
+  await choose('100% · check quality');
+  await check('Compress at 100%');
+  if (isPhone) {
+    await button('More settings').click();
+    await check('sheet of Compress');
+    await button('Fewer settings').click();
+  }
+  await tiles.nth(1).click();
+  await expect(page.locator('.label-after')).toHaveText(/^Already small/);
+  await check('a kept image');
+  await tiles.nth(2).click();
+  await expect(button('Open in Convert')).toBeVisible();
+  await check('an image that is left out');
+}
+
 for (const theme of ['dark', 'light']) {
   for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
     test(`axe: every screen ${name}, ${theme}`, async ({ page }) => {
       const problems = [];
       await page.addInitScript((choice) => localStorage.setItem('pixelstudio.theme', JSON.stringify(choice)), theme);
       await page.setViewportSize(size);
-      await page.goto('#compress'); // Also a message, as this tool is not there yet.
+      await page.goto('#resize'); // Also a message, as this tool is not there yet.
       await expect(page.locator('#toast')).toBeVisible();
       await eachScreen(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
+      expect(problems).toEqual([]);
+    });
+
+    test(`axe: Compress ${name}, ${theme}`, async ({ page }) => {
+      const problems = [];
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize(size);
+      await page.goto('#compress');
+      await compressScreens(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);
     });
   }
@@ -237,10 +268,10 @@ test('gives the focus back after every dialog, menu and message', async ({ page 
   await expect(button('choose files')).toBeFocused();
 });
 
-test('at 200% zoom nothing is cut off', async ({ page }) => {
+for (const [tool, screens] of [['convert', eachScreen], ['compress', compressScreens]]) test(`at 200% zoom nothing is cut off, ${tool}`, async ({ page }) => {
   // What a window of 1280 by 800 has left at that zoom.
   await page.setViewportSize({ width: 640, height: 400 });
-  await page.goto('');
+  await page.goto(`#${tool}`);
   const cutOff = () => page.evaluate(() => {
     const names = [];
     if (document.documentElement.scrollWidth > window.innerWidth) names.push(`page, ${document.documentElement.scrollWidth} wide`);
@@ -258,5 +289,5 @@ test('at 200% zoom nothing is cut off', async ({ page }) => {
     }
     return names;
   });
-  await eachScreen(page, (where) => expect.poll(cutOff, where).toEqual([]), { isPhone: true });
+  await screens(page, (where) => expect.poll(cutOff, where).toEqual([]), { isPhone: true });
 });

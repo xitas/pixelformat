@@ -390,9 +390,9 @@ test('shows originals as they are converted, and says what was special', async (
 });
 
 test('has an address for each tool, and room for new ones', async ({ page }) => {
-  await page.goto('#compress');
+  await page.goto('#resize');
   await expect(page).toHaveURL(/#convert$/);
-  await expect(page.locator('#toast')).toHaveText(/^Compress is not available yet/);
+  await expect(page.locator('#toast')).toHaveText(/^Resize & Crop is not available yet/);
   const row = page.getByRole('navigation', { name: 'Tools' });
   await expect(row.getByRole('link', { name: 'Convert' })).toHaveAttribute('aria-current', 'page');
   const soon = row.getByRole('button', { name: /^Inspect soon\. Inspect is not available yet/ });
