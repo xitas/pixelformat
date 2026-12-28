@@ -318,7 +318,7 @@ test('converts again with other settings, and remembers them', async ({ page }) 
     await choose(page, 'JPEG');
     await expect(page.getByRole('slider', { name: 'Quality' })).toHaveValue('10');
     await expect(page.getByLabel('Background color')).toHaveValue('#00ff00');
-    expect(await page.evaluate(() => Object.keys(localStorage).every((key) => key.startsWith('pixelstudio.convert.')))).toBe(true);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => !key.startsWith('pixelstudio.convert.')))).toEqual(['pixelstudio.tool']);
   });
 });
 
