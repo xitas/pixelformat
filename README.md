@@ -31,8 +31,9 @@ The tools are released one at a time, in this order.
 - **Hidden photo information:** removed from the result, with a short summary such
   as "Location removed".
 - **Upright photos:** photos taken with a turned camera stay upright.
-- **Planned:** working without a connection, and receiving images from a phone's
-  Share menu.
+- **As an app:** install it, use it without a connection, open images with it, and
+  send it images from a phone's Share menu. See
+  [Install and offline use](#install-and-offline-use).
 
 ### Compress (version 1.1)
 
@@ -48,10 +49,53 @@ The tools are released one at a time, in this order.
   it was taken, and remove it. This takes over from
   [PixelPeek](https://github.com/xitas/pixel-peek), a separate app today.
 
+## Install and offline use
+
+From its web address, PixelStudio works offline after the first visit, and can be
+installed as an app: from your browser's menu, or with **Install app** in the header
+or the ⋯ menu when the browser offers it.
+
+- **Offline:** the app (about 270 KB) is saved when you first open it. "Works offline"
+  appears next to "Stays on this device", or in the ⋯ menu.
+- **Updates:** a bar says **A new version is ready · Reload**. The page never reloads
+  by itself, and the bar waits while images are being converted or results are not
+  downloaded.
+- **Opening files:** on computers, the app installed with Chrome or Edge can open
+  image files. They are added to the images that are already there.
+- **Sharing:** the installed app appears in the Share menu for images on some systems:
+
+  | System | In the Share menu |
+  | --- | --- |
+  | Android, installed with Chrome or another browser based on it | Yes |
+  | ChromeOS | Yes, while PixelStudio is closed |
+  | iPhone and iPad | No, Safari doesn't offer this |
+  | Windows, macOS and Linux | No |
+
+  Up to 100 images with 500 MB in total can be shared at a time. The app takes them on
+  your device, keeps them only until it has read them, and then deletes them. There is
+  [one rare exception](#privacy) after the site's data was cleared.
+
+Opened directly as a file, the page works as before, without installing or an offline
+copy.
+
 ## Privacy
 
-Everything happens in your browser. Your images never leave your device, and the
-page's security policy blocks it from sending requests.
+The app never uploads your images. Everything happens in your browser, and the page's
+security policy blocks it from sending requests.
+
+There is one rare exception, which the app can't prevent: if the site's data was
+cleared and you share a photo with the installed app before opening it again, the
+browser may send that photo to the web server. Opening the app once fixes it. This is
+because the part of the app that takes shared images on your device is deleted with the
+site's data. To make that less likely, the installed app asks the browser to keep its
+data, and it checks this part at every start.
+
+## Limitations
+
+- **Sharing after clearing the site's data:** open the app once before you share again.
+  Otherwise the browser may send the photo to the web server, see [Privacy](#privacy).
+- **Sharing on Android** opens the app anew, without the images that were in it.
+- **Sharing on ChromeOS** works only while PixelStudio is closed.
 
 ## Development
 
@@ -75,6 +119,8 @@ npx playwright install chromium firefox
 | `npm run test:browser:firefox` | Browser tests in Firefox only |
 | `npm run screenshots` | Saves screenshots of both themes to `screenshots/` |
 | `node tools/make-fixtures.js` | Makes the test images in `tests/fixtures/` |
+| `node tools/make-icons.js` | Makes all icons from `assets/icons/icon.svg` |
+| `node tools/sw-version.js` | Updates the version and the file list of the offline copy after changing any file of the page |
 | `node tools/csp-hash.js` | Updates the Content-Security-Policy after changing an inline script |
 
 ## License

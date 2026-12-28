@@ -255,6 +255,7 @@ main:focus {
 
 .pill {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 0.375rem;
   padding: 0.25rem 0.75rem;
@@ -274,6 +275,19 @@ main:focus {
   flex: none;
   align-items: center;
   gap: 0.5rem;
+}
+
+.install-offer {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The ⋯ menu has these as well. */
+@media not all and (min-width: 60rem) {
+  .install-offer,
+  #pill-offline {
+    display: none;
+  }
 }
 
 /* Theme switch: three icon buttons, the active one filled. */
@@ -405,6 +419,18 @@ button.menu-item:hover {
 .menu-note {
   padding: 0.375rem 0.625rem;
   font-size: 0.8125rem;
+}
+
+/* ===== A new version ===== */
+.update-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.375rem 1.25rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
 }
 
 /* ===== The row of tools ===== */

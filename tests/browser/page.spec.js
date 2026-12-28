@@ -42,8 +42,8 @@ async function checkPage(context, url, networkUrl) {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'PixelStudio' })).toBeVisible();
-    await expect(page.getByText('Images are converted on this device and never uploaded.')).toBeVisible();
-    await expect(page.getByText('Stays on this device', { exact: true })).toBeVisible();
+    await expect(page.getByText('Images are converted on this device. The app never uploads them.')).toBeVisible();
+    await expect(page.locator('#privacy-pill', { hasText: 'Stays on this device' })).toBeVisible();
     await expectActive('System');
     await expect(body).toHaveCSS('background-color', DARK);
     await page.emulateMedia({ colorScheme: 'light' });
@@ -112,7 +112,7 @@ test('fits a small phone, with targets large enough to touch', async ({ page }) 
   await page.goto('');
   await checkSizes(page);
   await page.getByRole('button', { name: 'More actions' }).click();
-  await expect(page.getByText('Your images stay on this device.')).toBeVisible();
+  await expect(page.getByText('The app never uploads your images.')).toBeVisible();
   await checkSizes(page);
 });
 

@@ -43,5 +43,35 @@
   }
   showTheme();
 
-  Shell.start();
+  const { $ } = Dom;
+  const PRIVACY = 'The app never uploads your images.';
+  const sharedId = SharedImages.idFrom(window.location.hash); // Before the tools use the address.
+  let pwa = null;
+  const shell = Shell.start({ onChange: () => pwa?.refresh() });
+  pwa = Pwa.create(
+    {
+      updateBar: $('update-bar'),
+      updateNote: $('update-note'),
+      updateReload: $('update-reload'),
+      installOffer: $('install-offer'),
+      installHeader: $('install-header'),
+      installDismiss: $('install-dismiss'),
+      installItem: $('menu-install'),
+      sharingNote: $('menu-sharing'),
+    },
+    {
+      sharedId,
+      isBusy: shell.isBusy,
+      getLoss: () => (shell.hasImages() ? 'This takes the images off the page.' : ''),
+      onOffline() {
+        $('pill-offline').hidden = false;
+        $('privacy-pill').title = `${PRIVACY} Works offline.`;
+        Dom.setText($('menu-privacy'), `${PRIVACY} Works offline.`);
+      },
+      onInstall: shell.focusMenu,
+      onDismiss: shell.focusMenu,
+      onFiles: shell.addFiles,
+      onMessage: shell.say,
+    },
+  );
 })();

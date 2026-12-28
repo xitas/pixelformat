@@ -1,0 +1,98 @@
+'use strict';
+
+// What the service worker (sw.js) caches and how it answers. No caches and no
+// DOM here, so it is tested in Node.
+const SwCore = (() => {
+  // Written by tools/sw-version.js: do not edit by hand.
+  const VERSION = '4212de5a85d4';
+  const SHELL = [
+    'index.html',
+    'manifest.webmanifest',
+    'assets/css/style.css',
+    'assets/css/tokens.css',
+    'assets/js/app.js',
+    'assets/js/compare.js',
+    'assets/js/convert-tool.js',
+    'assets/js/decode.js',
+    'assets/js/dom.js',
+    'assets/js/downloads.js',
+    'assets/js/encode.js',
+    'assets/js/engine.js',
+    'assets/js/folders.js',
+    'assets/js/formats.js',
+    'assets/js/images.js',
+    'assets/js/intake.js',
+    'assets/js/labels.js',
+    'assets/js/metadata.js',
+    'assets/js/names.js',
+    'assets/js/pool.js',
+    'assets/js/pwa.js',
+    'assets/js/queue.js',
+    'assets/js/resize.js',
+    'assets/js/settings.js',
+    'assets/js/shared-images.js',
+    'assets/js/shell.js',
+    'assets/js/shortcuts.js',
+    'assets/js/strip.js',
+    'assets/js/support.js',
+    'assets/js/svg-file.js',
+    'assets/js/sw-core.js',
+    'assets/js/theme.js',
+    'assets/js/tiff-read.js',
+    'assets/js/tools.js',
+    'assets/js/undo.js',
+    'assets/js/views.js',
+    'assets/js/writers.js',
+    'assets/js/zip.js',
+    'assets/icons/apple-touch-icon.png',
+    'assets/icons/favicon-32.png',
+    'assets/icons/favicon.svg',
+    'assets/icons/icon-192.png',
+    'assets/icons/icon-512.png',
+    'assets/icons/icon-maskable-512.png',
+  ];
+  // End of what tools/sw-version.js writes.
+
+  // Caches are shared with every other app on the same origin.
+  const PREFIX = 'pixelstudio-';
+  const SHELL_CACHE = `${PREFIX}shell-${VERSION}`;
+  const PAGE = 'index.html';
+  // Where phones send shared images, as the manifest says. SharedImages keeps them.
+  const SHARE = 'share';
+  const SHARED_CACHE = `${PREFIX}shared`;
+
+  // An address inside the app's folder as { path, query }, or null outside it.
+  function inScope(url, scope) {
+    if (!URL.canParse(url) || !URL.canParse(scope)) return null;
+    const { origin, pathname, search } = new URL(url);
+    const home = new URL(scope);
+    if (origin !== home.origin || !pathname.startsWith(home.pathname)) return null;
+    return { path: pathname.slice(home.pathname.length), query: search };
+  }
+
+  // How to answer a request: 'page' (network first), 'shell' (saved copy first),
+  // 'share' (keeps the images, never the network) or null, which leaves it to the
+  // browser.
+  function route(method, url, scope) {
+    const target = inScope(url, scope);
+    if (target && method === 'POST' && target.path === SHARE) return 'share';
+    if (!target || method !== 'GET') return null;
+    if (target.path === '' || target.path === PAGE) return 'page';
+    return !target.query && SHELL.includes(target.path) ? 'shell' : null;
+  }
+
+  // The key of the saved copy: only the path, so never a query.
+  function keyFor(url, scope) {
+    const target = inScope(url, scope);
+    return target && (target.path || PAGE);
+  }
+
+  // The caches to delete: old ones of this app only. A page may be about to read the
+  // shared images.
+  const stale = (names) => names.filter((name) => name.startsWith(PREFIX) && ![SHELL_CACHE, SHARED_CACHE].includes(name));
+
+  // The version of the files that a page was made for.
+  const pageVersion = (html) => /<meta name="pixelstudio-version" content="([^"]*)">/.exec(html)?.[1] ?? '';
+
+  return { VERSION, SHELL, SHELL_CACHE, SHARED_CACHE, PAGE, SHARE, route, keyFor, stale, pageVersion };
+})();
