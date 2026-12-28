@@ -75,6 +75,7 @@ npx playwright install chromium firefox
 | `npm run test:browser:firefox` | Browser tests in Firefox only |
 | `npm run screenshots` | Saves screenshots of both themes to `screenshots/` |
 | `node tools/make-fixtures.js` | Makes the test images in `tests/fixtures/` |
+| `node tools/make-icons.js` | Makes all icons from `assets/icons/icon.svg` |
 | `node tools/csp-hash.js` | Updates the Content-Security-Policy after changing an inline script |
 
 ## License
