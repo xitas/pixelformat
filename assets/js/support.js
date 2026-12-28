@@ -130,10 +130,11 @@ const Support = (function build() {
     }
   });
 
-  // null means that only trying it with a file will tell.
+  // null means that only trying it with a file will tell. TIFF files are read by
+  // TiffRead.
   async function readable() {
-    const [webp, avif, tiff, jxl] = await Promise.all(['webp', 'avif', 'tiff', 'jxl'].map(canOpen));
-    return { png: true, jpeg: true, gif: true, bmp: true, ico: true, svg: true, webp, avif, tiff, jxl, heic: null };
+    const [webp, avif, jxl] = await Promise.all(['webp', 'avif', 'jxl'].map(canOpen));
+    return { png: true, jpeg: true, gif: true, bmp: true, ico: true, svg: true, tiff: true, webp, avif, jxl, heic: null };
   }
 
   const saved = (type, quality) => once(`save ${type} ${quality}`, async () => {

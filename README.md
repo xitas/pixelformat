@@ -12,7 +12,8 @@ The tools are released one at a time, in this order.
 
 - **Formats:** PNG, JPEG, WebP, BMP and ICO. AVIF can be opened, and saved where
   the browser supports it. GIF is only opened, with the first picture of an
-  animation. TIFF is only saved for now; opening common TIFF files is planned.
+  animation. TIFF is opened in its common kinds, with the first page of a file with
+  several; JPEG inside TIFF, CMYK, Lab, fax, floating-point and BigTIFF are not.
   HEIC and JPEG XL come later. SVG files are turned into pixels; browsers run no
   scripts and load nothing from outside for them.
 - **Batches:** convert up to 1,000 images, several at the same time, in the

@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
 const { readBmp, readTiff, readIco } = require('../read-images.js');
 const { loadScripts } = require('../unit/helpers.js');
-const { chunk, png, picture } = require('../../tools/make-fixtures.js');
+const { chunk, png, picture, tiffFile, ASCII, SHORT, LONG } = require('../../tools/make-fixtures.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FILE_URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
@@ -93,8 +93,15 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
   expect(other.notes?.map(({ code }) => code)).toEqual(['color-profile']);
 
   const tiff = await convert(page, 'picture.tif', 'png');
-  if (readable.tiff) expectColors(tiff.quarters, QUARTERS, 0, 'TIFF');
-  else expect(tiff).toEqual({ code: 'unsupported', message: 'This browser can’t open TIFF images.' });
+  expectColors(tiff.quarters, QUARTERS, 0, 'TIFF');
+  expect(tiff).toMatchObject({ isInWorker: true, notes: [], original: { type: 'tiff', width: 32, height: 16, hasTransparency: false } });
+  const pages = await convert(page, 'tiff-pages.tif', 'png');
+  expect(pages.notes).toEqual([{ code: 'pages', text: 'Page 1 of 5. The other pages were not converted.' }]);
+  expect(await convert(page, 'tiff-turned.tif', 'png')).toMatchObject({ width: 21, height: 35, notes: [], isInWorker: true });
+  expect(await convert(page, 'tiff-rgba-deflate.tif', 'png')).toMatchObject({ original: { hasTransparency: true } });
+  const main = [[256, SHORT, [1]], [257, SHORT, [1]], [258, SHORT, [8]], [262, SHORT, [1]], [273, LONG, [0]], [279, LONG, [1]], [0x8773, ASCII, 'Some colors']];
+  const profiled = await page.evaluate((base64) => convert(base64, 'png'), tiffFile({ main }, { pixelData: Buffer.from([90]) }).toString('base64'));
+  expect(profiled.notes).toEqual([{ code: 'color-profile', text: 'This image had a color profile, which can’t be used yet. Its colors may look different.' }]);
   const cut = await convert(page, 'truncated.jpg', 'png');
   if (cut.code) expect(cut).toEqual({ code: 'damaged', message: 'This JPEG file is damaged and can’t be opened.' });
   else expect(cut.notes.map(({ code }) => code)).toEqual(['cut-off']);

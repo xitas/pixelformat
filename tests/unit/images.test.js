@@ -58,6 +58,13 @@ test('tells from the first bytes how large an image is', async () => {
   assert.deepEqual(await look(new File(['x'], 'a.png')), { type: null, pixels: 0 });
   const cut = new File([readFixture('photo.jpg').subarray(0, 40)], 'a');
   assert.deepEqual(await look(cut), { type: 'jpeg', pixels: 160 }, 'a guess where the size is not at the start');
+  const tiff = readFixture('picture.tif'); // Its directory is moved to the end.
+  const start = 100_000;
+  const moved = new Uint8Array(start + tiff.length);
+  moved.set(tiff.subarray(0, 8));
+  moved.set(tiff.subarray(8), start);
+  new DataView(moved.buffer).setUint32(4, start);
+  assert.deepEqual(await look(new File([moved], 'a')), { type: 'tiff', pixels: 32 * 16 });
   assert.deepEqual(await look({ slice: () => ({ arrayBuffer: () => Promise.reject(new Error('gone')) }) }), { type: null, pixels: 0 });
   const images = Images.create();
   const [known] = images.add([{ file: new File(['x'], 'a.png'), folder: 'b/c', type: 'png', pixels: 7 }]);

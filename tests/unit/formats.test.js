@@ -10,7 +10,7 @@ const ascii = (text) => new Uint8Array(Buffer.from(text, 'latin1'));
 const FIXTURES = {
   'alpha.png': ['png', 32, 16], 'photo.jpg': ['jpeg', 32, 16], 'progressive.jpg': ['jpeg', 32, 16], 'truncated.jpg': ['jpeg', 32, 16],
   'hostile-exif.jpg': ['jpeg', 32, 16], 'animated.gif': ['gif', 32, 16], 'lossy.webp': ['webp', 32, 16], 'lossless.webp': ['webp', 32, 16],
-  '24-bit.bmp': ['bmp', 32, 16], '32-bit.bmp': ['bmp', 32, 16], 'sizes.ico': ['ico', 48, 48], 'picture.tif': ['tiff'], 'sized.svg': ['svg'], 'unsized.svg': ['svg'],
+  '24-bit.bmp': ['bmp', 32, 16], '32-bit.bmp': ['bmp', 32, 16], 'sizes.ico': ['ico', 48, 48], 'picture.tif': ['tiff', 32, 16], 'tiff-rgb-lzw.tif': ['tiff', 35, 21], 'sized.svg': ['svg'], 'unsized.svg': ['svg'],
 };
 
 test('knows every fixture and its size by its bytes', () => {

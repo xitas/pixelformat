@@ -22,12 +22,12 @@ const Engine = (function build() {
 
   // ===== One file, on the page or in the worker =====
 
-  async function notesOf(bytes, type, metadata, isTurned) {
-    const notes = [];
+  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }) {
+    const notes = [...found];
     if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: 'This image is animated. Only its first picture was converted.' });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
     if (isTurned) notes.push({ code: 'orientation', text: 'This photo has an orientation tag that browsers ignore; it’s saved upright.' });
-    if (metadata.hasIcc && !(await Metadata.hasSrgbProfile(bytes, type))) notes.push({ code: 'color-profile', text: 'This image had a color profile. Its colors were converted to sRGB.' });
+    if (metadata.hasIcc && !(await Metadata.hasSrgbProfile(bytes, type))) notes.push({ code: 'color-profile', text: type === 'tiff' ? 'This image had a color profile, which can’t be used yet. Its colors may look different.' : 'This image had a color profile. Its colors were converted to sRGB.' });
     return notes;
   }
 
@@ -62,7 +62,7 @@ const Engine = (function build() {
         metadata,
         // The kinds of hidden information that the result no longer has.
         removed: Metadata.kinds(metadata),
-        notes: await notesOf(bytes, type, metadata, source.isTurned),
+        notes: await notesOf(bytes, type, metadata, source),
       };
     } finally {
       source.close();
@@ -99,7 +99,7 @@ const Engine = (function build() {
   // ===== The page =====
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Metadata, Writers, Support, Decode, Resize, Encode].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Writers, TiffRead, Support, Decode, Resize, Encode].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
   }
 

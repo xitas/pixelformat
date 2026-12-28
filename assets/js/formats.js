@@ -214,6 +214,17 @@ const Formats = (function build() {
         const frame = parts(bytes, type).find(({ id }) => id >= 0xc0 && id <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(id));
         return frame ? size(view.getUint16(frame.start + 3), view.getUint16(frame.start + 1)) : null;
       }
+      if (type === 'tiff') {
+        const isLittle = bytes[0] === 0x49;
+        const start = view.getUint32(4, isLittle);
+        const sides = [0, 0];
+        for (let i = 0; i < Math.min(view.getUint16(start, isLittle), 100); i++) {
+          const at = start + 2 + i * 12;
+          const side = view.getUint16(at, isLittle) - 256;
+          if (side === 0 || side === 1) sides[side] = view.getUint16(at + 2, isLittle) === 3 ? view.getUint16(at + 8, isLittle) : view.getUint32(at + 8, isLittle);
+        }
+        return size(...sides);
+      }
       if (type === 'webp') {
         const [first] = parts(bytes, type);
         const at = first?.start;
