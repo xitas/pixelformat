@@ -7,12 +7,13 @@ const Intake = (() => {
 
   // `buttons` open the file picker, and `folderButtons` the one for folders. look and
   // room() are those of Folders.pick. onItems({ items, skipped, isOver, isFolder })
-  // gets what comes in; onReading() tells that a folder is being read.
+  // gets what comes in; onReading() tells that a folder is being read. Returns
+  // { giveFiles(files, note) } for files that come in another way.
   function start({ input, folderInput, buttons, folderButtons, look, room, onItems, onReading }) {
     // Files that are given one by one are all taken, to say what is wrong with them.
-    function giveFiles(files) {
+    function giveFiles(files, note = '') {
       const free = room();
-      onItems({ items: files.slice(0, free).map((file) => ({ file })), skipped: 0, isOver: files.length > free, isFolder: false });
+      onItems({ items: files.slice(0, free).map((file) => ({ file })), skipped: 0, isOver: files.length > free, isFolder: false, note });
     }
 
     async function giveFolder(files) {
@@ -65,6 +66,7 @@ const Intake = (() => {
       event.preventDefault();
       take(event.clipboardData);
     });
+    return { giveFiles };
   }
 
   return { start };

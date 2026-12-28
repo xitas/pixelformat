@@ -7,6 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <title>PixelStudio</title>
+  <!-- The files this page was made for. Written by tools/sw-version.js. -->
+  <meta name="pixelstudio-version" content="51248d9b6bab">
   <meta name="description" content="Image tools that run entirely in your browser.">
   <!-- theme.js keeps these in step with the chosen theme. -->
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f2" data-bg="#f2f2f2">
@@ -45,6 +47,7 @@
   <link rel="preload" as="script" href="assets/js/intake.js">
   <link rel="preload" as="script" href="assets/js/shortcuts.js">
   <link rel="preload" as="script" href="assets/js/shared-images.js">
+  <link rel="preload" as="script" href="assets/js/pwa.js">
   <link rel="preload" as="script" href="assets/js/shell.js">
   <link rel="preload" as="script" href="assets/js/app.js">
   <!-- Loaded before the body so the saved theme applies before first paint. -->
@@ -59,9 +62,13 @@
         <!-- The mark of assets/icons/icon.svg. -->
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M5 7h22v18H5zM6 23l7-8 9 9M21 13h.1" class="logo-lines"/></svg>
         <h1 class="site-title">PixelStudio</h1>
-        <span class="pill not-phone" title="Your images stay on this device."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Stays on this device</span>
+        <span class="pill not-phone" id="privacy-pill" title="Your images stay on this device."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Stays on this device<span id="pill-offline" hidden> · Works offline</span></span></span>
       </div>
       <div class="header-actions">
+        <span class="install-offer not-phone" id="install-offer" hidden>
+          <button type="button" class="button ghost" id="install-header">Install app</button>
+          <button type="button" class="icon-button" id="install-dismiss" aria-label="Don’t offer to install again" title="Don’t offer to install again">×</button>
+        </span>
         <button type="button" class="button ghost" id="add" aria-keyshortcuts="A">Add<span class="not-phone">&nbsp;images</span></button>
         <div class="more" id="more-holder">
           <button type="button" id="more" class="icon-button" aria-label="More actions" title="More actions" aria-expanded="false" aria-controls="more-menu">⋯</button>
@@ -75,8 +82,9 @@
             </div>
             <button type="button" id="menu-folder" class="menu-item" hidden>Add a folder</button>
             <button type="button" id="menu-clear" class="menu-item" hidden>Clear all images</button>
+            <button type="button" id="menu-install" class="menu-item" hidden>Install app</button>
             <button type="button" id="menu-shortcuts" class="menu-item" aria-haspopup="dialog">Keyboard shortcuts<span class="menu-key" aria-hidden="true">?</span></button>
-            <p class="menu-note note">Your images stay on this device.</p>
+            <p class="menu-note note" id="menu-privacy">Your images stay on this device.</p>
           </div>
         </div>
       </div>
@@ -85,6 +93,13 @@
     <nav class="tool-row" aria-label="Tools">
       <ul id="tools"></ul>
     </nav>
+
+    <div class="update-bar" id="update-bar" role="status" hidden>
+      <span>A new version is ready</span>
+      <span aria-hidden="true">·</span>
+      <button type="button" class="link" id="update-reload">Reload</button>
+      <span class="note" id="update-note"></span>
+    </div>
 
     <main id="main" tabindex="-1">
       <div class="undo-bar" id="undo-bar" role="group" aria-label="Undo" hidden>
@@ -210,6 +225,7 @@
   <script src="assets/js/intake.js"></script>
   <script src="assets/js/shortcuts.js"></script>
   <script src="assets/js/shared-images.js"></script>
+  <script src="assets/js/pwa.js"></script>
   <script src="assets/js/shell.js"></script>
   <script src="assets/js/app.js"></script>
 </body>

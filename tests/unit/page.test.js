@@ -15,7 +15,7 @@ const scripts = fs.readdirSync(path.join(ROOT, 'assets', 'js')).map((name) => `a
 const UNSAFE = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment|DOMParser|srcdoc)\b|\bdocument\.write|\beval\s*\(|\bFunction\s*\(|\b(?:setTimeout|setInterval)\s*\(\s*['"`]/;
 
 test('no script turns text into markup or code', () => {
-  for (const name of scripts) assert.doesNotMatch(read(name), UNSAFE, name);
+  for (const name of [...scripts, 'sw.js']) assert.doesNotMatch(read(name), UNSAFE, name);
   for (const bad of ['a.innerHTML = b', 'a.outerHTML = b', 'a.insertAdjacentHTML(b)', 'document.writeln(a)', 'eval (a)', 'new Function(a)', "setTimeout('a')"]) assert.match(bad, UNSAFE);
 });
 
@@ -41,5 +41,5 @@ test('the page loads every script once, those at its end ahead and in the same o
   const find = (part, pattern) => [...part.matchAll(pattern)].map(([, address]) => address);
   const ahead = find(head, /<link rel="preload" as="script" href="([^"]+)">/g);
   assert.deepEqual(ahead, find(body, /<script src="([^"]+)"><\/script>/g));
-  assert.deepEqual([...find(head, /<script src="([^"]+)"><\/script>/g), ...ahead].sort(), scripts.sort());
+  assert.deepEqual([...find(head, /<script src="([^"]+)"><\/script>/g), ...ahead].sort(), scripts.filter((name) => name !== 'assets/js/sw-core.js').sort(), 'only the service worker loads sw-core.js');
 });

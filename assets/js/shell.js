@@ -8,7 +8,9 @@ const Shell = (() => {
   const CALM_MS = 400; // Work that takes less shows no progress bar.
   const TOAST_MS = 8000;
 
-  function start() {
+  // onChange() is called when isBusy() or hasImages() may have changed. Returns what
+  // the installable app needs, see Pwa.
+  function start({ onChange = () => {} } = {}) {
     const { $ } = Dom;
     const sessions = new Map(); // By the id of the tool: { tool, queue, panel }.
     let session = null;
@@ -195,11 +197,13 @@ const Shell = (() => {
 
     // Only asks where something would be lost, as browsers keep pages that never do
     // ready for the Back button.
+    let isLosing = false;
     function watchLeaving() {
-      const isLosing = [...sessions.values()].some(({ queue }) => queue.progress().isBusy
+      isLosing = [...sessions.values()].some(({ queue }) => queue.progress().isBusy
         || images.all().some(({ id }) => queue.entry(id)?.state === 'done' && !savedBlobs.has(queue.entry(id).result.blob)));
       if (isLosing) window.addEventListener('beforeunload', askBeforeLeaving);
       else window.removeEventListener('beforeunload', askBeforeLeaving);
+      onChange();
     }
 
     // ===== Removing images, and bringing them back =====
@@ -308,7 +312,7 @@ const Shell = (() => {
 
     // ===== What can be done =====
 
-    Intake.start({
+    const intake = Intake.start({
       input: $('files'),
       folderInput: $('folder'),
       buttons: [$('choose'), $('add'), $('add-tile')],
@@ -316,7 +320,7 @@ const Shell = (() => {
       look: Images.look,
       room: () => Images.MAX - images.all().length,
       onReading: () => Dom.toast('Looking for images in the folder…', 600_000),
-      onItems({ items, skipped, isOver, isFolder }) {
+      onItems({ items, skipped, isOver, isFolder, note }) {
         // Meanwhile others may have been added.
         const added = items.slice(0, Images.MAX - images.all().length);
         if (added.length) {
@@ -327,6 +331,7 @@ const Shell = (() => {
         const words = [added.length || !isFolder ? `${Labels.count(added.length, 'image')} added.` : 'No images were found.'];
         if (skipped) words.push(`${Labels.count(skipped, 'file')} skipped, as ${skipped === 1 ? 'it is no image' : 'they are no images'}.`);
         if (isOver || added.length < items.length) words.push(`There can be ${Images.MAX.toLocaleString('en')} images at a time. The others were left out.`);
+        if (note) words.push(note);
         if (isFolder || words.length > 1) Dom.toast(words.join(' '), TOAST_MS);
         else Dom.announce(words[0]);
       },
@@ -459,6 +464,17 @@ const Shell = (() => {
     window.addEventListener('hashchange', followAddress);
     followAddress();
     render();
+    return {
+      addFiles: intake.giveFiles,
+      isBusy: () => isLosing,
+      hasImages: () => images.all().length > 0,
+      say: (text) => Dom.toast(text, TOAST_MS),
+      // After a button in the header or the menu that is gone now.
+      focusMenu() {
+        openMenu(false);
+        $('more').focus();
+      },
+    };
   }
 
   // What this browser can open and save, on the empty page.
