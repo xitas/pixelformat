@@ -31,8 +31,9 @@ The tools are released one at a time, in this order.
 - **Hidden photo information:** removed from the result, with a short summary such
   as "Location removed".
 - **Upright photos:** photos taken with a turned camera stay upright.
-- **Planned:** working without a connection, and receiving images from a phone's
-  Share menu.
+- **As an app:** install it, use it without a connection, open images with it, and
+  send it images from a phone's Share menu. See
+  [Install and offline use](#install-and-offline-use).
 
 ### Compress (version 1.1)
 
@@ -47,6 +48,35 @@ The tools are released one at a time, in this order.
 - See in detail what a photo reveals, such as where, when and with which camera
   it was taken, and remove it. This takes over from
   [PixelPeek](https://github.com/xitas/pixel-peek), a separate app today.
+
+## Install and offline use
+
+From its web address, PixelStudio works offline after the first visit, and can be
+installed as an app: from your browser's menu, or with **Install app** in the header
+or the ⋯ menu when the browser offers it.
+
+- **Offline:** the app (about 270 KB) is saved when you first open it. "Works offline"
+  appears next to "Stays on this device", or in the ⋯ menu.
+- **Updates:** a bar says **A new version is ready · Reload**. The page never reloads
+  by itself, and the bar waits while images are being converted or results are not
+  downloaded.
+- **Opening files:** on computers, the app installed with Chrome or Edge can open
+  image files. They are added to the images that are already there.
+- **Sharing:** the installed app appears in the Share menu for images on some systems:
+
+  | System | In the Share menu |
+  | --- | --- |
+  | Android, installed with Chrome or another browser based on it | Yes |
+  | ChromeOS | Yes, while PixelStudio is closed |
+  | iPhone and iPad | No, Safari doesn't offer this |
+  | Windows, macOS and Linux | No |
+
+  Up to 100 images with 500 MB in total can be shared at a time. They go straight to
+  the app on your device, are kept only until it has read them, and are then deleted.
+  On Android, sharing opens the app anew, without the images that were in it.
+
+Opened directly as a file, the page works as before, without installing or an offline
+copy.
 
 ## Privacy
 

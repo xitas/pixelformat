@@ -1,8 +1,9 @@
 'use strict';
 
 // Saves the page in both themes at desktop and phone size to screenshots/: empty,
-// with images, during a batch, after cancelling it, and with the list of shortcuts.
-// The images are drawn here.
+// with images, during a batch, after cancelling it, with the list of shortcuts, and
+// with the offer to install and a new version. Also the icon in several sizes. The
+// images are drawn here.
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
@@ -115,9 +116,30 @@ async function main() {
         await page.locator('.compare-after').waitFor();
         await shoot('outdated');
         await shoot('shortcuts', () => page.keyboard.press('?'));
+        await page.reload();
+        await page.locator('#can-save').filter({ hasText: 'PNG' }).waitFor();
+        await page.locator('#privacy-pill[title$="Works offline."]').waitFor({ state: 'attached' });
+        // Only a browser can offer these, so they are shown here by hand.
+        await page.evaluate(() => {
+          for (const id of ['install-offer', 'menu-install', 'update-bar']) document.getElementById(id).hidden = false;
+        });
+        await shoot('install-update');
+        if (size === 'phone') await shoot('install-menu', () => page.getByRole('button', { name: 'More actions' }).click());
         await page.close();
       }),
     );
+    const icons = await browser.newPage({ viewport: { width: 860, height: 560 } });
+    await icons.goto(url);
+    await icons.evaluate(async (sizes) => {
+      const images = sizes.map(([file, size]) => Dom.make('img', { src: `assets/icons/${file}`, width: size, height: size, alt: '' }));
+      document.body.replaceChildren(...images);
+      // Between dark and light, as either could be behind an icon.
+      Object.assign(document.body.style, { display: 'flex', gap: '24px', alignItems: 'end', padding: '24px', background: '#808080' });
+      await Promise.all(images.map((image) => image.decode()));
+    }, [['favicon.svg', 16], ['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-512.png', 512]]);
+    const file = path.join(OUTPUT, 'icons.png');
+    await icons.screenshot({ path: file });
+    console.log(file);
   } finally {
     await browser?.close();
     server.close();
