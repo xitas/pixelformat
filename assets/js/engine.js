@@ -121,7 +121,7 @@ const Engine = (function build() {
   // ===== The page =====
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Compress].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Fit, Colors, Compress].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
   }
 

@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, '..', '..');
 // The file in assets/js that defines each global.
 const FILES = {
   Cleaner: 'cleaner.js',
+  Colors: 'colors.js',
   Compare: 'compare.js',
   Compress: 'compress.js',
   CompressTool: 'compress-tool.js',
@@ -49,7 +50,7 @@ const FILES = {
 };
 
 // Those that know nothing of the page or the app, in the order they load.
-const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Fit', 'Compress', 'Pool', 'Engine'];
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Fit', 'Colors', 'Compress', 'Pool', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.
