@@ -18,6 +18,9 @@ const Encode = (function build() {
   const FORMATS = ['png', 'jpeg', 'webp', 'avif', 'bmp', 'ico', 'tiff'];
   const ICON_SIZES = [16, 32, 48, 64, 128, 256];
 
+  // What the format can hold. Some browsers cut off the rest without an error.
+  const MOST_WEBP_SIDE = 16_383;
+
   const isOpaque = (format, options) => format === 'jpeg' || (format === 'bmp' && !options.hasAlpha);
 
   async function paint(source, width, height, background = null) {
@@ -45,7 +48,13 @@ const Encode = (function build() {
     return lossless ? 1 : Math.min(quality, 0.99);
   }
 
+  function checkSize(format, { width, height }) {
+    if (format !== 'webp' || Math.max(width, height) <= MOST_WEBP_SIDE) return;
+    throw new Formats.ImageError('too-many-pixels', `An image of ${width} × ${height} pixels is too large for WebP, which allows ${MOST_WEBP_SIDE} pixels on a side. Choose a smaller size or another format.`);
+  }
+
   async function open(source, format, { width, height }) {
+    checkSize(format, { width, height });
     const canvas = await paint(source, width, height, isOpaque(format, {}) ? '#fff' : null);
     return { save: (quality) => bytesOf(canvas, format, format === 'webp' ? webpQuality({ quality }) : quality) };
   }
@@ -93,6 +102,7 @@ const Encode = (function build() {
     }
     if (format === 'webp' && options.lossless && !(await Support.writable()).webpLossless) throw new Formats.ImageError('unsupported', 'This browser can’t save WebP images without loss.');
 
+    checkSize(format, size);
     const { width, height } = size;
     const canvas = await paint(source, width, height, isOpaque(format, options) ? options.background : null);
     if (format === 'bmp' || format === 'tiff') {

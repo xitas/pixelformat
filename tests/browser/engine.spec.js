@@ -289,6 +289,14 @@ test('works from a file, on the page without a worker, and with no network in it
   expectColors(onPage.quarters, [BLUE, RED, YELLOW, GREEN], 6, 'on the page');
 });
 
+test('saves no WebP file that would lose a part of the image', async ({ page }) => {
+  await page.goto('');
+  const wide = (width, format) => convert(page, 'alpha.png', format, { resize: { width, height: 4, keepRatio: false, upscale: true } });
+  expect(await wide(16_383, 'webp')).toMatchObject({ width: 16_383, type: 'image/webp' });
+  expect(await wide(16_384, 'webp')).toMatchObject({ code: 'too-many-pixels', message: expect.stringMatching(/^An image of 16384 × 4 pixels is too large for WebP, .* smaller size or another format\.$/) });
+  expect(await wide(16_384, 'jpeg')).toMatchObject({ width: 16_384, type: 'image/jpeg' });
+});
+
 // The same helpers, with an edit made of calls such as ['turn', 1].
 const crop = (page, base64, name, { edits = [], frame = null, shape = null, wanted = null } = {}) => page.evaluate(async ([base64, name, edits, frame, shape, wanted]) => {
   const file = fileOf(base64, name);
