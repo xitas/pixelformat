@@ -166,7 +166,7 @@ const Shell = (() => {
       bar.setAttribute('aria-valuetext', text);
       bar.firstElementChild.style.width = `${(finished / total) * 100}%`;
       // It may be gone now, and some browsers have already taken the focus off it.
-      if (pressed && !pressed.checkVisibility()) $('download-all').focus();
+      if (pressed?.closest('[hidden]')) $('download-all').focus();
     }
 
     // ===== A ZIP file in parts =====
