@@ -80,9 +80,10 @@ const Encode = (function build() {
 
   // Returns { blob, width, height }. options: quality from 0 to 1 (JPEG, WebP, AVIF),
   // lossless (WebP), background (a CSS color, for formats without transparency),
-  // hasAlpha (BMP), sizes (ICO), compress (TIFF).
+  // hasAlpha (BMP), sizes (ICO), compress and resolution (TIFF; the latter as of
+  // Resolution.read).
   async function encode(source, format, size, given = {}) {
-    const options = { quality: 0.85, lossless: false, background: '#fff', hasAlpha: false, sizes: [16, 32, 48, 256], compress: true, ...given };
+    const options = { quality: 0.85, lossless: false, background: '#fff', hasAlpha: false, sizes: [16, 32, 48, 256], compress: true, resolution: null, ...given };
     if (!FORMATS.includes(format)) throw new Formats.ImageError('unsupported', 'Images can’t be saved in this format.');
     if (!(options.quality >= 0 && options.quality <= 1)) throw new RangeError('The quality goes from 0 to 1');
     const { mime } = Formats.TYPES[format];
@@ -98,7 +99,7 @@ const Encode = (function build() {
       const pixels = canvas.getContext('2d').getImageData(0, 0, width, height);
       let bytes;
       if (format === 'bmp') bytes = Writers.bmp(pixels, options);
-      else bytes = Writers.tiff(pixels, options.compress && typeof CompressionStream !== 'undefined' ? await deflate(pixels.data) : null);
+      else bytes = Writers.tiff(pixels, options.compress && typeof CompressionStream !== 'undefined' ? await deflate(pixels.data) : null, { resolution: options.resolution });
       return { blob: new Blob([bytes], { type: mime }), width, height };
     }
     return { blob: await bytesOf(canvas, format, format === 'webp' ? webpQuality(options) : options.quality), width, height };
