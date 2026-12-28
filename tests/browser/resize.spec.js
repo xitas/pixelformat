@@ -238,7 +238,7 @@ test('saves in pixels and in percent, and enlarges only when asked', async ({ pa
   await button('Preview').click();
   await expect(page.getByRole('img', { name: 'Result' })).toBeVisible();
   await expect(page.locator('.crop-frame')).toBeHidden();
-  await expect.poll(async () => (await page.locator('.crop-result canvas').boundingBox()).width).toBe(50);
+  await expect.poll(async () => (await page.locator('.crop-result').boundingBox()).width).toBe(50);
   await button('Preview').click();
   await expect(page.locator('.crop-frame')).toBeVisible();
 
