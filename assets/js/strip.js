@@ -70,7 +70,7 @@ const Strip = (() => {
       if (tile.state !== state) {
         tile.state = state;
         button.dataset.state = state;
-        mark.replaceChildren(...(['done', 'failed', 'outdated'].includes(state) ? [Dom.icon(state)] : []));
+        mark.replaceChildren(...(['done', 'failed', 'left-out', 'outdated'].includes(state) ? [Dom.icon(state)] : []));
       }
       showPicture(tile);
       node.style.left = `${at * step}px`;
@@ -80,7 +80,7 @@ const Strip = (() => {
       // All text that is seen is in the name, so that it can be spoken to choose the tile.
       const name = type.hidden ? label : `${label.replace(/\.$/, '')}, ${type.textContent}`;
       if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
-      button.dataset.tip = ['failed', 'outdated'].includes(state) ? label : image.name;
+      button.dataset.tip = ['failed', 'left-out', 'outdated'].includes(state) ? label : image.name;
       button.tabIndex = isChosen ? 0 : -1;
       if (isChosen) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');

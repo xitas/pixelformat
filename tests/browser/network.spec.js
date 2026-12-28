@@ -17,7 +17,7 @@ const SVG = `<?xml version="1.0"?><?xml-stylesheet href="${OUTSIDE}/a.css"?><!DO
 
 test.use({ trace: 'off' });
 
-test('adding, converting and downloading never load anything outside the app, and nothing from a file becomes markup', async ({ page, context, baseURL }) => {
+test('adding, converting, compressing and downloading never load anything outside the app, and nothing from a file becomes markup', async ({ page, context, baseURL }) => {
   const requests = [];
   // Of every page and of the service worker.
   context.on('request', (request) => requests.push(request));
@@ -47,6 +47,17 @@ test('adding, converting and downloading never load anything outside the app, an
   await expect(page.locator('#undo-text')).toHaveText(`${MARKUP}.png removed`);
   await button('Undo').click();
   await expect(tiles).toHaveCount(6);
+  await page.getByRole('link', { name: 'Compress' }).click();
+  await expect(inState('done')).toHaveCount(3);
+  await page.getByRole('slider', { name: 'Quality' }).fill('30');
+  await expect(inState('done')).toHaveCount(3);
+  await expect(inState('left-out')).toHaveCount(2);
+  await tiles.first().click();
+  await download('Download this image');
+  await download('Download all (.zip)');
+  await tiles.nth(1).click();
+  await button('Open in Convert').click();
+  await expect(page).toHaveURL(/#convert$/);
   await button('More actions').click();
   await button('Keyboard shortcuts').or(page.locator('#menu-shortcuts')).first().click();
   await page.keyboard.press('Escape');

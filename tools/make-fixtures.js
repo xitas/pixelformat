@@ -32,7 +32,7 @@ const join = (...parts) => Buffer.concat(parts);
 
 // ===== EXIF =====
 
-const [ASCII, SHORT, LONG, RATIONAL] = [2, 3, 4, 5];
+const [ASCII, SHORT, LONG, RATIONAL, UNDEFINED] = [2, 3, 4, 5, 7];
 
 // directories: { main, exif, gps } of [tag, type, values] in the order of tags.
 // pixelData: the strips or tiles, one or a list.
@@ -40,6 +40,7 @@ function tiffFile({ main, exif, gps }, { isLittle = true, pixelData = null } = {
   const [n16, n32] = isLittle ? [le16, le32] : [be16, be32];
   const encode = (type, values) => {
     if (type === ASCII) return text(`${values}\0`);
+    if (type === UNDEFINED) return Buffer.from(values);
     if (type === RATIONAL) return n32(...values.flat());
     return (type === SHORT ? n16 : n32)(...values);
   };
@@ -332,8 +333,8 @@ const [NONE, LZW, DEFLATE, PACKBITS] = [1, 5, 8, 32773];
 const PACK = { [NONE]: (data) => data, [LZW]: lzw, [DEFLATE]: (data) => zlib.deflateSync(data, { level: 0 }), [PACKBITS]: packBits };
 
 // at(x, y) gives the channels as they are stored. `tile` is the side of the tiles;
-// without it there are strips of `rows` rows.
-function tiffOf({ width, height, at, bits, photometric, samples, compression = NONE, isPredicted = false, isPlanar = false, tile = 0, rows = 8, isLittle = true, extra = null, palette = null, orientation = 1 }) {
+// without it there are strips of `rows` rows. `more` has other entries for the end.
+function tiffOf({ width, height, at, bits, photometric, samples, compression = NONE, isPredicted = false, isPlanar = false, tile = 0, rows = 8, isLittle = true, extra = null, palette = null, orientation = 1, more = [] }) {
   const [across, down] = tile ? [tile, tile] : [width, rows];
   const step = isPlanar ? 1 : samples;
   const limit = 2 ** bits;
@@ -359,7 +360,7 @@ function tiffOf({ width, height, at, bits, photometric, samples, compression = N
     [256, SHORT, [width]], [257, SHORT, [height]], [258, SHORT, Array(samples).fill(bits)], [259, SHORT, [compression]], [262, SHORT, [photometric]],
     !tile && [273, LONG, none], [274, SHORT, [orientation]], [277, SHORT, [samples]], !tile && [278, SHORT, [rows]], !tile && [279, LONG, counts],
     [284, SHORT, [isPlanar ? 2 : 1]], isPredicted && [317, SHORT, [2]], palette && [320, SHORT, palette],
-    tile && [322, SHORT, [tile]], tile && [323, SHORT, [tile]], tile && [324, LONG, none], tile && [325, LONG, counts], extra !== null && [338, SHORT, [extra]],
+    tile && [322, SHORT, [tile]], tile && [323, SHORT, [tile]], tile && [324, LONG, none], tile && [325, LONG, counts], extra !== null && [338, SHORT, [extra]], ...more,
   ].filter(Boolean);
   return tiffFile({ main }, { isLittle, pixelData: blocks });
 }

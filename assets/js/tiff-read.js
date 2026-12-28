@@ -4,11 +4,14 @@
 // damaged or made to do harm: every offset, count and size is checked before it is
 // used, and no more is unpacked than the image needs. Pure.
 //
-//   read(bytes)   { width, height, data, orientation, page, pages, isDamaged }: the
+//   read(bytes)   { width, height, data, orientation, page, pages, isDamaged, bits,
+//                 hasLayers }: the
 //                 pixels of the first page as RGBA, one byte each, from the top left,
 //                 with colors not multiplied by the opacity. `orientation` is that of
 //                 EXIF and not yet followed. `isDamaged` when parts were missing and
-//                 stayed empty. Fails with a Formats.ImageError.
+//                 stayed empty. The file has `bits` for each color, and `hasLayers`
+//                 when it holds more than the finished picture. Fails with a
+//                 Formats.ImageError.
 const TiffRead = (function build() {
   const MAX_PIXELS = 16384 * 16384;
   const MAX_BLOCK = 2 ** 30; // Bytes of one strip or tile.
@@ -17,9 +20,9 @@ const TiffRead = (function build() {
   const TAG = {
     kind: 254, width: 256, height: 257, bits: 258, compression: 259, photometric: 262, fillOrder: 266, offsets: 273, orientation: 274,
     samples: 277, rows: 278, counts: 279, planar: 284, predictor: 317, palette: 320, tileWidth: 322, tileHeight: 323, tileOffsets: 324,
-    tileCounts: 325, inner: 330, extra: 338, format: 339,
+    tileCounts: 325, inner: 330, extra: 338, format: 339, layers: 37724,
   };
-  const SIZES = { 1: 1, 3: 2, 4: 4 }; // Of the kinds of whole numbers.
+  const SIZES = { 1: 1, 3: 2, 4: 4, 7: 1 }; // Of the kinds of whole numbers, and of plain bytes.
   const [NONE, LZW, DEFLATE, PACKBITS] = [1, 5, 8, 32773];
   // How many bytes one packed byte can become at most, roughly rounded up.
   const RATIOS = { [NONE]: 64, [LZW]: 1500, [DEFLATE]: 1040, [PACKBITS]: 64 };
@@ -553,6 +556,7 @@ const TiffRead = (function build() {
     return {
       width: image.width, height: image.height, ...readPixels(file, image, layout),
       orientation: orientation >= 1 && orientation <= 8 ? orientation : 1, page: 1, pages,
+      bits: image.bits, hasLayers: tags.has(TAG.layers),
     };
   }
 

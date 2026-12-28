@@ -11,6 +11,9 @@
 //     Encode.encode, with `resize` for Resize.size, `suffix` for the name and
 //     `thumbnail`, the longest side of a small PNG picture of the original, and
 //     `signal` and `isUrgent` as in Pool.run.
+//   compress(file, options)          the same with a smaller file of the same format,
+//     and `isKept`, `isCleaned` and `isRedrawn` as Compress.save gives them. `options`
+//     are `quality`, `suffix`, `thumbnail`, `signal` and `isUrgent`
 //   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
   const START_MS = 10_000;
@@ -22,10 +25,12 @@ const Engine = (function build() {
 
   // ===== One file, on the page or in the worker =====
 
-  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }) {
+  // `isRedrawn`: the pixels went through a canvas.
+  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn }) {
     const notes = [...found];
-    if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: 'This image is animated. Only its first picture was converted.' });
+    if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: `This image is animated. ${isRedrawn ? 'Only its first picture was converted' : 'All its pictures are kept'}.` });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
+    if (!isRedrawn) return notes;
     if (isTurned) notes.push({ code: 'orientation', text: 'This photo has an orientation tag that browsers ignore; it’s saved upright.' });
     if (metadata.hasIcc && !(await Metadata.hasSrgbProfile(bytes, type))) notes.push({ code: 'color-profile', text: type === 'tiff' ? 'This image had a color profile, which can’t be used yet. Its colors may look different.' : 'This image had a color profile. Its colors were converted to sRGB.' });
     return notes;
@@ -58,21 +63,23 @@ const Engine = (function build() {
   }
 
   // job: { file, type } or, for an image the page has opened, also `image`.
-  async function run({ file, type, image, format, options = {} }) {
+  async function run({ file, type, image, format, isCompressing = false, options = {} }) {
     const bytes = await bytesOf(file);
+    if (isCompressing) Compress.check(bytes, type); // Before the work of opening it.
     const metadata = Metadata.read(bytes, type);
     const source = image ? { image, width: image.width, height: image.height, close: () => image.close() } : await Decode.open(file, bytes, type, metadata.orientation);
     try {
-      const size = Resize.size(source.width, source.height, options.resize);
-      const result = await Encode.encode(source, format, size, options);
+      let result;
+      if (isCompressing) result = { width: source.width, height: source.height, ...(await Compress.save(source, bytes, type, options)) };
+      else result = { isCleaned: true, isRedrawn: true, ...(await Encode.encode(source, format, Resize.size(source.width, source.height, options.resize), options)) };
       return {
         ...result,
         original: { type, width: source.width, height: source.height, size: file.size, hasTransparency: hasTransparency(source, type) },
         thumbnail: options.thumbnail ? await thumbnailOf(source, options.thumbnail) : null,
         metadata,
         // The kinds of hidden information that the result no longer has.
-        removed: Metadata.kinds(metadata),
-        notes: await notesOf(bytes, type, metadata, source),
+        removed: result.isCleaned ? Metadata.kinds(metadata) : [],
+        notes: await notesOf(bytes, type, metadata, source, result),
       };
     } finally {
       source.close();
@@ -114,7 +121,7 @@ const Engine = (function build() {
   // ===== The page =====
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Metadata, Writers, TiffRead, Support, Decode, Resize, Encode].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Compress].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
   }
 
@@ -157,11 +164,12 @@ const Engine = (function build() {
     return work;
   }
 
-  async function convert(file, format, { signal, isUrgent, ...options } = {}) {
+  // wanted: { format } or { isCompressing }.
+  async function work(file, wanted, { signal, isUrgent, ...options }) {
     Decode.checkFile(file.size);
     const type = Formats.identify(await bytesOf(file.slice(0, 65536)));
     Decode.checkFile(file.size, type);
-    const job = { file, type, format, options };
+    const job = { file, type, ...wanted, options };
     pool ??= Pool.create({ makeWorker: startWorker, size: Pool.capacity().workers });
     // A worker has no <img>, so it gets the picture.
     const draw = async () => createImageBitmap((await Decode.open(file, await bytesOf(file), type)).image);
@@ -176,8 +184,11 @@ const Engine = (function build() {
     }
     const isInWorker = result !== null;
     result ??= await runHere(job, signal);
-    return { ...result, name: Names.output(file.name ?? '', Formats.TYPES[format].extension, options), isInWorker };
+    return { ...result, name: Names.output(file.name ?? '', Formats.TYPES[wanted.format ?? type].extension, options), isInWorker };
   }
 
-  return { convert, serve, workerCode };
+  const convert = (file, format, options = {}) => work(file, { format }, options);
+  const compress = (file, options = {}) => work(file, { isCompressing: true }, options);
+
+  return { convert, compress, serve, workerCode };
 })();

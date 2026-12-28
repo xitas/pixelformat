@@ -9,7 +9,7 @@ const { checkSizes, fixture, photos, largePicture, parts, watch } = require('./p
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
 
-const { Formats, Support } = loadScripts(['SvgFile', 'Formats', 'Support']);
+const { Formats, Metadata, Support } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Support']);
 const FILE_URL = pathToFileURL(path.join(__dirname, '..', '..', 'index.html')).href;
 
 // Recording a trace fetches the blob: images from the page, which the policy blocks.
@@ -64,6 +64,26 @@ test('converts to every format it offers, with the chosen quality', async ({ pag
     await expect(inState('done')).toHaveCount(1);
     await expect.poll(async () => (await naturalSize(page, 'after'))[0], name).toBe(name === 'ICO' ? 256 : 1600);
   }
+});
+
+test('compresses, keeps what is small already, and leaves out the rest', async ({ page }) => {
+  await page.goto('#compress');
+  const { add, tiles, inState, result, button, download } = parts(page);
+  await add(largePicture(), fixture('photo.jpg'), fixture('picture.tif'), fixture('animated.gif'));
+  await expect(inState('done')).toHaveCount(3);
+  await expect(result).toHaveText(/^PNG · [\d.]+ [KM]B · −\d+%$/);
+  await expect.poll(() => naturalSize(page, 'after')).toEqual([1600, 1000]);
+  await tiles.nth(1).click();
+  await expect(result).toHaveText(/^Already small, kept as it was/);
+  for (const side of ['before', 'after']) await expect.poll(() => naturalSize(page, side), side).toEqual([16, 32]);
+  const { name, bytes } = await download('Download this image');
+  expect([name, Metadata.read(bytes, 'jpeg').hasLocation, Metadata.read(bytes, 'jpeg').orientation]).toEqual(['photo-compressed.jpg', false, 6]);
+  const zip = await download('Download all (.zip)');
+  expect(readZip(zip.bytes).map((file) => file.name)).toEqual(['large.png', 'photo.jpg', 'picture.tif']);
+  await tiles.nth(3).click();
+  await button('Open in Convert').click();
+  await expect(page).toHaveURL(/#convert$/);
+  await expect(inState('done')).toHaveCount(4);
 });
 
 test('opens TIFF files', async ({ page }) => {
@@ -185,7 +205,9 @@ test('works opened from disk', async ({ page }) => {
   // On a page opened from a file, WebKit lets no worker read a Blob. Each worker finds
   // that out by trying once, which WebKit logs, and the page does the work instead.
   page.allowed = /^Cannot load blob:null\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.$/;
-  await page.goto(FILE_URL);
+  await page.goto(`${FILE_URL}#compress`);
+  await expect(page).toHaveURL(/#convert$/);
+  await expect(page.locator('#toast')).toHaveText(/^Compress is not available yet/); // Not here, and not on the public site.
   const { add, inState, choose, download } = parts(page);
   await add(fixture('photo.jpg'), fixture('picture.tif'));
   await choose('PNG');

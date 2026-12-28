@@ -16,12 +16,19 @@
 //   process(image, settings, { signal })   promises a result: { blob, name } and,
 //                      where it has them, `original`, `metadata`, `thumbnail` and `notes` as
 //                      Engine.convert gives them, and view(), which promises a
-//                      picture of a blob that browsers can't show. Several images
+//                      picture of a blob that browsers can't show. `nameInZip` is
+//                      its name in ZIP files, if that is another. Several images
 //                      are worked on at once. `signal` tells to stop; Engine.convert
 //                      takes it as an option.
 //   describeResult(image, result)   { label, spoken }: "WebP · 486 KB · −91%" and
 //                      "photo.png converted, 486 KB, 91% smaller".
 //   busyText           optional: "Converting…", shown until there is a result
+//   totals(entries)    optional: the line about all images, in the place of
+//                      Labels.totals. Entries have `result` as well.
+//   zoomNote           optional: "check quality", a reason to look at 100%
+//   elsewhere          optional: the id of the tool for images that this one can't
+//                      take. For those process() fails with a Formats.ImageError
+//                      with the code "left-out" and the reason as its message.
 const Tools = (() => {
   const FIRST = 'convert';
   // Those that are not there yet, in the order of the row.

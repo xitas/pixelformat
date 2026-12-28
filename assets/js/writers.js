@@ -5,7 +5,10 @@
 //
 //   bmp(pixels, { hasAlpha })   the bytes of the file; pixels: { width, height, data }
 //   ico([{ size, png }])        the same, of PNG files
-//   tiff(pixels, deflated)      the same; `deflated` holds the packed pixels, or null
+//   tiff(pixels, deflated, { samples, isPredicted, orientation, icc })
+//                               the same; `deflated` holds the packed pixels, or null.
+//                               Those can have 1 to 4 `samples` for each pixel (gray or
+//                               RGB, an even number with opacity) and be differences
 const Writers = (function build() {
   const PER_METER = 2835; // 72 pixels per inch.
 
@@ -65,28 +68,31 @@ const Writers = (function build() {
     return bytes;
   }
 
-  // Baseline TIFF with opacity. `deflated` has the pixels as a zlib stream.
-  function tiff({ width, height, data }, deflated = null) {
+  // Baseline TIFF. `deflated` has the pixels as a zlib stream.
+  function tiff({ width, height, data }, deflated = null, { samples = 4, isPredicted = false, orientation = 1, icc = null } = {}) {
     const pixels = deflated ?? data;
-    const [SHORT, LONG, RATIONAL] = [3, 4, 5];
+    const [SHORT, LONG, RATIONAL, UNDEFINED] = [3, 4, 5, 7];
     const entries = [
       [256, LONG, 1, width],
       [257, LONG, 1, height],
-      [258, SHORT, 4, 'bits'],
+      [258, SHORT, samples, samples > 2 ? 'bits' : samples === 2 ? 0x80008 : 8],
       [259, SHORT, 1, deflated ? 8 : 1],
-      [262, SHORT, 1, 2], // RGB.
+      [262, SHORT, 1, samples > 2 ? 2 : 1], // RGB, or gray from black.
       [273, LONG, 1, 'pixels'],
-      [277, SHORT, 1, 4],
+      orientation !== 1 && [274, SHORT, 1, orientation],
+      [277, SHORT, 1, samples],
       [278, LONG, 1, height],
       [279, LONG, 1, pixels.length],
       [282, RATIONAL, 1, 'resolution'],
       [283, RATIONAL, 1, 'resolution'],
       [284, SHORT, 1, 1],
       [296, SHORT, 1, 2], // Per inch.
-      [338, SHORT, 1, 2], // The fourth sample is opacity, colors are as they are.
-    ];
+      isPredicted && [317, SHORT, 1, 2],
+      samples % 2 === 0 && [338, SHORT, 1, 2], // The last sample is opacity, colors are as they are.
+      icc && [34675, UNDEFINED, icc.length, 'icc'],
+    ].filter(Boolean);
     const bits = 8 + 2 + entries.length * 12 + 4;
-    const offsets = { bits, resolution: bits + 8, pixels: bits + 16 };
+    const offsets = { bits, resolution: bits + 8, icc: bits + 16, pixels: bits + 16 + Math.ceil((icc?.length ?? 0) / 2) * 2 };
     const bytes = new Uint8Array(offsets.pixels + pixels.length);
     const view = new DataView(bytes.buffer);
     bytes.set([0x49, 0x49, 42]);
@@ -99,6 +105,7 @@ const Writers = (function build() {
       view.setUint32(at + 4, count, true);
       view.setUint32(at + 8, offsets[value] ?? value, true);
     });
+    if (icc) bytes.set(icc, offsets.icc);
     for (let i = 0; i < 4; i++) view.setUint16(bits + i * 2, 8, true);
     view.setUint32(offsets.resolution, 72, true);
     view.setUint32(offsets.resolution + 4, 1, true);

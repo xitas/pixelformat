@@ -7,7 +7,8 @@
 //   read(bytes, type)            { isChecked, orientation, make, model, date,
 //                                software, hasLocation, position, hasExif, … }
 //   kinds(metadata)              the kinds there are: ['location', 'camera', …]
-//   hasSrgbProfile(bytes, type)  a promise of whether its color profile is sRGB
+//   colorProfile(bytes, type)    a promise of the bytes of its color profile, or null
+//   hasSrgbProfile(bytes, type)  a promise of whether that is sRGB
 const Metadata = (function build() {
   const READABLE = ['jpeg', 'png', 'webp', 'tiff'];
   const MAX_ENTRIES = 1000; // In one directory.
@@ -221,6 +222,14 @@ const Metadata = (function build() {
     return pieces.length ? join(pieces.sort((a, b) => a[12] - b[12]).map((piece) => piece.subarray(14))) : null;
   }
 
+  async function colorProfile(bytes, type) {
+    try {
+      return await findProfile(bytes, type);
+    } catch {
+      return null;
+    }
+  }
+
   function profileName(profile) {
     const view = new DataView(profile.buffer, profile.byteOffset, profile.byteLength);
     const count = Math.min(view.getUint32(128), 100);
@@ -251,5 +260,5 @@ const Metadata = (function build() {
     }
   }
 
-  return { read, kinds, hasSrgbProfile, source: `const Metadata = (${build})();` };
+  return { read, kinds, colorProfile, hasSrgbProfile, source: `const Metadata = (${build})();` };
 })();

@@ -63,7 +63,7 @@ test('a new tool works with the shared parts as they are', async () => {
 
 test('says which images are not in the ZIP file', () => {
   const { Downloads } = load('Downloads');
-  const states = { 1: { state: 'done', result: { name: 'a.webp', blob: 'A' } }, 2: { state: 'failed' }, 3: { state: 'failed' } };
+  const states = { 1: { state: 'done', result: { name: 'a-small.webp', nameInZip: 'a.webp', blob: 'A' } }, 2: { state: 'failed' }, 3: { state: 'failed' } };
   const plan = Downloads.plan([{ id: 1, name: 'a.png' }, { id: 2, name: 'b.txt' }, { id: 3, name: 'c.txt' }, { id: 4, name: 'd.png' }], (id) => states[id]);
   assert.deepEqual(plan, { files: [{ name: 'a.webp', blob: 'A' }], leftOut: ['b.txt', 'c.txt'], undone: 1 });
   assert.equal(Downloads.report(plan), '1 image saved in a ZIP file. Left out: b.txt and c.txt. Not done yet: 1.');

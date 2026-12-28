@@ -7,9 +7,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { ROOT, loadScripts, readFixture } = require('../unit/helpers.js');
-const { chunk, makeTiffs, picture, png, tiffFile } = require('../../tools/make-fixtures.js');
+const { chunk, jpeg, makeTiffs, picture, png, riff, riffChunk, tiffFile, webpWithExif, PHOTO } = require('../../tools/make-fixtures.js');
 
-const { SvgFile, Formats, Metadata, Names, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'TiffRead']);
+const { Cleaner, SvgFile, Formats, Metadata, Names, PngPack, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Cleaner', 'PngPack', 'TiffRead', 'Encode']);
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
 const ROUNDS = 20_000;
 
@@ -116,6 +116,52 @@ test(`damaged color profiles are never a problem (SEED=${SEED})`, async (t) => {
     assert.equal(typeof (await Metadata.hasSrgbProfile(bytes, type)), 'boolean', `round ${round} with SEED=${SEED}`);
     assert.ok(performance.now() - start < 1000, `round ${round} with SEED=${SEED} is slow`);
   }
+});
+
+// Either a file is refused, or what comes out is no larger, still a file of the same
+// size in pixels, and has only the orientation left.
+test(`removing information from damaged files refuses them or is thorough (SEED=${SEED})`, async (t) => {
+  t.diagnostic(`SEED=${SEED}`);
+  const exif = tiffFile(PHOTO);
+  const text = Buffer.from('XML:com.adobe.xmp\0\0\0\0\0GPSLatitude');
+  const photo = jpeg(picture(), { exif });
+  const lossless = Buffer.from(readFixture('lossless.webp')).subarray(12);
+  const frame = riffChunk('ANMF', Buffer.concat([Buffer.alloc(16, 1), lossless, riffChunk('XMP ', text)]));
+  const files = [
+    ['jpeg', photo], ['jpeg', readFixture('progressive.jpg')], ['jpeg', readFixture('hostile-exif.jpg')], ['jpeg', Buffer.concat([photo, photo])],
+    ['png', png(picture(2, 2), chunk('eXIf', exif), chunk('iTXt', text), chunk('tEXt', text))], ['png', readFixture('alpha.png')],
+    ['webp', webpWithExif(picture(), exif)], ['webp', readFixture('lossy.webp')],
+    ['webp', riff(riffChunk('VP8X', Buffer.from([0x1e, 0, 0, 0, 15, 0, 0, 7, 0, 0])), riffChunk('ANIM', Buffer.alloc(6)), frame, frame, riffChunk('EXIF', exif))],
+  ].map(([type, bytes]) => ({ type, bytes: new Uint8Array(bytes) }));
+  for (const { bytes, type } of files) assert.ok(Cleaner.clean(bytes, type), type);
+  let cleaned = 0;
+  for (let round = 0; round < ROUNDS; round++) {
+    const { bytes: whole, type } = files[random(files.length)];
+    let bytes = whole.slice();
+    for (let i = random(6); i > 0; i--) bytes[random(random(2) ? bytes.length : Math.min(bytes.length, 300))] = random(3) ? random(256) : 255 * random(2);
+    const at = random(bytes.length);
+    // A part missing, a part twice, or the end missing.
+    if (random(6) === 0) bytes = new Uint8Array(Buffer.concat([bytes.subarray(0, at), bytes.subarray(Math.min(bytes.length, at + random(40)))]));
+    else if (random(6) === 0) bytes = new Uint8Array(Buffer.concat([bytes.subarray(0, at), bytes.subarray(random(at + 1))]));
+    else if (random(6) === 0) bytes = bytes.slice(0, at);
+    const start = performance.now();
+    const about = `round ${round} with SEED=${SEED}, ${type}`;
+    const result = Cleaner.clean(bytes, type);
+    assert.ok(performance.now() - start < 1000, `${about} is slow`);
+    if (!result) continue;
+    cleaned++;
+    assert.ok(result.length <= bytes.length, about);
+    assert.deepEqual(Formats.dimensions(result, type), Formats.dimensions(bytes, type), about);
+    const metadata = Metadata.read(result, type);
+    assert.deepEqual(Metadata.kinds(metadata).filter((kind) => !['exif', 'icc'].includes(kind)), [], about);
+    assert.equal(metadata.hasExif && metadata.orientation === 1, false, about);
+    assert.deepEqual(Cleaner.clean(result, type), result, `${about} is not done`);
+    if (type === 'png' && round % 4 === 0) {
+      const packed = await PngPack.pack(result);
+      assert.ok(!packed || packed.length < result.length, about);
+    }
+  }
+  assert.ok(cleaned > ROUNDS / 10 && cleaned < ROUNDS, `${cleaned} were cleaned`);
 });
 
 // What a file can be called on another system, or in a folder someone sent.

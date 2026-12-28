@@ -641,6 +641,12 @@ button.menu-item:hover {
   font-size: 0.875rem;
 }
 
+/* Where a tool has a reason to look closely. */
+#zoom .is-advised {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--control-border);
+}
+
 .compare {
   position: relative;
   grid-column: 1 / -1;
@@ -868,7 +874,7 @@ button.menu-item:hover {
   opacity: 0.4;
 }
 
-.thumb[data-state="outdated"] .thumb-mark {
+.thumb:is([data-state="outdated"], [data-state="left-out"]) .thumb-mark {
   background: var(--panel);
   color: var(--text);
   box-shadow: 0 0 0 1px var(--control-border);
@@ -919,7 +925,15 @@ button.menu-item:hover {
 }
 
 .totals {
+  max-width: 24rem;
   margin: 0;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.totals span {
+  display: inline-block;
+  white-space: pre;
 }
 
 /* ===== The panel of the tool ===== */
@@ -1094,6 +1108,13 @@ button.menu-item:hover {
   margin: 0;
   accent-color: var(--selected-bg);
   cursor: pointer;
+}
+
+/* What the two ends of a slider mean. */
+.range-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .part input[type="color"] {
@@ -1461,6 +1482,7 @@ kbd {
   }
 
   .panel-foot .totals {
+    max-width: none;
     font-size: 0.875rem;
     text-align: center;
   }

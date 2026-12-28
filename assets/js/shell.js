@@ -109,6 +109,9 @@ const Shell = (() => {
       if (session !== opened) return; // Another one was opened meanwhile.
       $('tool-settings').replaceChildren(opened.panel.node);
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
+      const { zoomNote } = opened.tool;
+      Dom.setText($('zoom-real'), zoomNote ? `100% · ${zoomNote}` : '100%');
+      $('zoom-real').classList.toggle('is-advised', Boolean(zoomNote));
       opened.queue.setActive(true);
       renderSoon();
     }
@@ -131,13 +134,19 @@ const Shell = (() => {
       }));
     }
 
+    // An image the tool can't take. Nothing is wrong with it, and trying again is of no
+    // use; another tool may take it.
+    const isLeftOut = (entry) => entry?.state === 'failed' && entry.error.code === 'left-out';
+
     // ===== Progress =====
 
     let busyTimer = null;
     let isBusyShown = false;
 
     function renderProgress() {
-      const { total, done, failed, outdated, isStopped, isBusy } = session.queue.progress();
+      const { total, done, failed: unfit, outdated, isStopped, isBusy } = session.queue.progress();
+      const leftOut = images.all().filter(({ id }) => isLeftOut(session.queue.entry(id))).length;
+      const failed = unfit - leftOut;
       if (isBusy && busyTimer === null) {
         busyTimer = setTimeout(() => {
           isBusyShown = true;
@@ -146,14 +155,14 @@ const Shell = (() => {
       } else if (!isBusy) {
         clearTimeout(busyTimer);
         busyTimer = null;
-        if (isBusyShown && total > 1 && !isStopped) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}`);
+        if (isBusyShown && total > 1 && !isStopped) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
         isBusyShown = false;
       }
       const isRunning = isBusy && isBusyShown;
       const box = $('progress');
       const pressed = box.contains(document.activeElement) ? document.activeElement : null;
       box.hidden = !(isRunning || isStopped || failed);
-      const finished = done + failed;
+      const finished = done + unfit;
       const text = isRunning || isStopped ? `${finished} of ${total} done${outdated ? `, ${outdated} out of date` : ''}` : `${Labels.count(failed, 'image')} failed`;
       Dom.setText($('progress-text'), isStopped ? `Stopped. ${text}` : text);
       $('progress-stop').hidden = !(isRunning || isStopped);
@@ -248,10 +257,13 @@ const Shell = (() => {
     function describe(image) {
       const { state = 'waiting', result, error, isOutdated } = session.queue.entry(image.id) ?? {};
       if (state === 'done') return { state, label: session.tool.describeResult(image, result).spoken };
-      if (state === 'failed') return { state, label: `${image.name}: ${error.message}` };
+      if (state === 'failed') return { state: isLeftOut(session.queue.entry(image.id)) ? 'left-out' : state, label: `${image.name}: ${error.message}` };
       if (isOutdated && isPaused(image)) return { state: 'outdated', label: `${image.name}, out of date until you continue` };
       return { state, label: `${image.name}, ${state === 'working' ? 'in progress' : 'waiting'}` };
     }
+
+    // The tool to open an image in that this one can't take.
+    const elsewhere = (entry) => (isLeftOut(entry) ? Tools.get(session.tool.elsewhere) : null);
 
     // One time for many changes in a row.
     let isPlanned = false;
@@ -299,10 +311,16 @@ const Shell = (() => {
       session.panel?.show?.(image, result, entry?.error ?? null, isPaused(image));
 
       const entries = all.map(({ id, size }) => {
-        const { state, result: made } = session.queue.entry(id) ?? {};
-        return { state, before: size, after: made?.blob.size };
+        const own = session.queue.entry(id);
+        return { state: isLeftOut(own) ? 'left-out' : own?.state, before: size, after: own?.result?.blob.size, result: own?.result };
       });
-      for (const node of document.querySelectorAll('.totals')) Dom.setText(node, Labels.totals(entries));
+      // Lines may break only between the parts.
+      const totals = (session.tool.totals ?? Labels.totals)(entries);
+      for (const node of document.querySelectorAll('.totals')) {
+        if (node.textContent !== totals) node.replaceChildren(...totals.split(/(?<= · )/).map((part) => Dom.make('span', {}, part)));
+      }
+      Dom.setText($('retry'), elsewhere(entry) ? `Open in ${elsewhere(entry).name}` : 'Retry');
+      $('retry').hidden = isLeftOut(entry) && !elsewhere(entry);
       $('download-one').disabled = entry?.state === 'failed';
       const { done, isBusy } = session.queue.progress();
       $('download-all').disabled = !done && !isBusy;
@@ -350,12 +368,14 @@ const Shell = (() => {
       }
     });
     $('retry').addEventListener('click', () => {
-      session.queue.want([images.chosen().id]);
+      const other = elsewhere(session.queue.entry(images.chosen().id));
+      if (other) window.location.hash = `#${other.id}`; // The image stays chosen.
+      else session.queue.want([images.chosen().id]);
       strip.focus(images.chosen().id);
     });
     $('retry-all').addEventListener('click', () => {
       isBusyShown = true;
-      session.queue.want(images.all().map(({ id }) => id).filter((id) => session.queue.entry(id).state === 'failed'));
+      session.queue.want(images.all().map(({ id }) => id).filter((id) => session.queue.entry(id).state === 'failed' && !isLeftOut(session.queue.entry(id))));
     });
     $('remove').addEventListener('click', () => remove(images.chosen().id));
     for (const id of ['clear', 'menu-clear']) $(id).addEventListener('click', () => {
