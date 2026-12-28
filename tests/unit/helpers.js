@@ -25,6 +25,7 @@ const FILES = {
   Queue: 'queue.js',
   Resize: 'resize.js',
   Settings: 'settings.js',
+  SharedImages: 'shared-images.js',
   Shell: 'shell.js',
   Shortcuts: 'shortcuts.js',
   Strip: 'strip.js',
