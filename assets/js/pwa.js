@@ -10,10 +10,13 @@ const Pwa = (() => {
   const SHARING_SYSTEMS = ['Android', 'Chrome OS'];
   const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
 
+  // Whether the page runs as an installed app, with a window of its own.
+  const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
   // nodes: { updateBar, updateNote, updateReload, installOffer, installHeader,
   // installDismiss, installItem, sharingNote }.
   // - sharedId: the id of shared images in the address, or null.
-  // - isBusy(): images are being converted or results are not downloaded, so an
+  // - isBusy(): images are being worked on or results are not downloaded, so an
   //   update has to wait.
   // - getLoss(): what a reload would lose, as a sentence, or ''.
   // - onOffline(): the app is saved and works offline.
@@ -66,7 +69,7 @@ const Pwa = (() => {
         linkManifest();
         nodes.sharingNote.hidden = !SHARING_SYSTEMS.includes(window.navigator.userAgentData?.platform);
       });
-      if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) keepData();
+      if (isInstalled()) keepData();
     }
 
     // At every start: registers the worker again if it is missing, as after the
@@ -169,5 +172,5 @@ const Pwa = (() => {
     return { refresh: offerUpdate };
   }
 
-  return { create };
+  return { create, isInstalled };
 })();

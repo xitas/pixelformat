@@ -22,6 +22,15 @@ test('each tool has an address, and all others lead to the first tool', () => {
   assert.deepEqual([id, missing.name], ['convert', 'Resize & Crop']);
 });
 
+test('an address without a tool can lead to the one used last', () => {
+  const { Tools } = load();
+  for (const id of ['convert', 'compress']) Tools.register(dummy(id));
+  for (const hash of ['', '#', '#nothing', '#resize']) assert.equal(Tools.resolve(hash, 'compress').id, 'compress', hash);
+  assert.equal(Tools.resolve('#convert', 'compress').id, 'convert');
+  // What is saved can be damaged, or from a version with other tools.
+  for (const last of [null, 'resize', 'constructor', '', 7, {}, ['compress']]) assert.equal(Tools.resolve('', last).id, 'convert', JSON.stringify(last));
+});
+
 test('the row has the planned tools, with a reason for those that are not there', () => {
   const { Tools } = load();
   Tools.register(dummy('convert'));

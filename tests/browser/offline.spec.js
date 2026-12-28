@@ -166,11 +166,11 @@ test('takes shared images, keeps nothing of them and sends nothing', async ({ pa
   await publish(context, async ({ root, url, requests }) => {
     // Sends the same request as a phone's Share menu, which a test can't open.
     fs.writeFileSync(path.join(root, 'phone.html'), '<form action="share" method="post" enctype="multipart/form-data"><input type="file" name="images" multiple><button>Share</button></form>');
-    const share = async (files) => {
+    const share = async (files, tool = 'convert') => {
       await page.goto(`${url}phone.html`);
       await page.locator('input').setInputFiles(files);
       await button(page, 'Share').click();
-      await expect(page).toHaveURL(`${url}#convert`);
+      await expect(page).toHaveURL(`${url}#${tool}`);
     };
     const shellCache = `pixelstudio-shell-${compute().version}`;
     const toast = page.locator('#toast');
@@ -192,6 +192,16 @@ test('takes shared images, keeps nothing of them and sends nothing', async ({ pa
     expect(await cacheNames(page)).toEqual([shellCache]);
     // The images are still there after their cache is deleted.
     await expect(page.locator('.strip-side .totals')).toHaveText(/^100 images · [^·]*$/);
+    await download(page, 'Download all (.zip)');
+
+    // They go to the tool used last.
+    await page.goto(`${url}phone.html`);
+    await page.goto(`${url}#compress`);
+    await page.locator('#files').setInputFiles(photo('4.jpg'));
+    await expect(doneTiles(page)).toHaveCount(1);
+    await download(page, 'Download all (.zip)');
+    await share([photo('5.jpg')], 'compress');
+    await expect(page.locator('.label-after')).toHaveText(/^Already small/);
     await download(page, 'Download all (.zip)');
 
     // What a page that was closed too early has left behind.
@@ -309,6 +319,34 @@ test('offers to install, and opens files as an app', async ({ page }) => {
   await expect(toast).toHaveText('2 images added. 1 file could not be read.');
   await launch([], 'share');
   await expect(toast).toContainText('Images can’t be shared with PixelStudio while it is open.');
+});
+
+test('the installed app begins with the tool used last, a tab with Convert', async ({ page, context }) => {
+  const problems = watch(page);
+  const app = await context.newPage();
+  await app.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  const begins = async (where, hash, tool) => {
+    await where.goto('about:blank');
+    await where.goto(hash);
+    await expect(where).toHaveURL(new RegExp(`#${tool}$`));
+    await expect(where.locator('#tools [aria-current]')).toHaveText(tool, { ignoreCase: true });
+  };
+  await begins(app, '', 'convert');
+  await app.getByRole('link', { name: 'Compress' }).click();
+  await expect(app.locator('#can-open')).toHaveText(/^PNG, JPEG.* TIFF/);
+  await expect(app.locator('#can-save')).toBeHidden();
+  await expect(app.locator('#intro-note')).toHaveText(/^Images get smaller on this device/);
+  await begins(app, '', 'compress');
+  await begins(app, '#nothing', 'compress');
+  await begins(app, '#convert', 'convert');
+  // Only looking at it there, or in a tab, is no use of it.
+  await begins(page, '', 'convert');
+  await expect(page.locator('#intro-note')).toHaveText('Images are converted on this device. The app never uploads them.');
+  await begins(app, '', 'compress');
+  await page.locator('#files').setInputFiles(photo('1.jpg'));
+  await expect(doneTiles(page)).toHaveCount(1);
+  await begins(app, '', 'convert');
+  expect(problems).toEqual([]);
 });
 
 test('from disk there is no service worker and no manifest', async ({ page }) => {

@@ -25,6 +25,10 @@
 //   busyText           optional: "Converting…", shown until there is a result
 //   totals(entries)    optional: the line about all images, in the place of
 //                      Labels.totals. Entries have `result` as well.
+//   intro              optional: { note, formats } for the page without images: a
+//                      sentence, and formats({ readable, writable }), which returns
+//                      up to two rows such as ["Opens", ["png", "jpeg"]]. Both are
+//                      given as { png: true, … }.
 //   zoomNote           optional: "check quality", a reason to look at 100%
 //   elsewhere          optional: the id of the tool for images that this one can't
 //                      take. For those process() fails with a Formats.ImageError
@@ -56,12 +60,13 @@ const Tools = (() => {
     return [...known, ...others.map(({ id, name }) => ({ id, name, isReady: true, reason: null }))];
   }
 
-  // The tool of an address: { id, missing }. For any other address it is the first
-  // tool, with the entry of the row in `missing` if one is planned there.
-  function resolve(hash) {
+  // The tool of an address: { id, missing }. For any other address it is `last`, if
+  // there is such a tool, or else the first one, with the entry of the row in
+  // `missing` if one is planned there.
+  function resolve(hash, last = null) {
     const id = hash.replace(/^#/, '');
     if (tools.has(id)) return { id, missing: null };
-    return { id: FIRST, missing: row().find((entry) => entry.id === id && !entry.isReady) ?? null };
+    return { id: tools.has(last) ? last : FIRST, missing: row().find((entry) => entry.id === id && !entry.isReady) ?? null };
   }
 
   return { register, row, resolve, get: (id) => tools.get(id) ?? null, onRegister: (listener) => void listeners.push(listener) };

@@ -16,6 +16,13 @@ test('says for each format whether and why it is left out', () => {
   assert.equal(CompressTool.whyNot(null, ALL), null, 'the engine tells what an unknown file is');
 });
 
+test('the page without images names what gets smaller in this browser', () => {
+  const readable = Object.fromEntries(Object.keys(Formats.TYPES).map((type) => [type, type !== 'heic']));
+  const taken = (writable) => CompressTool.intro.formats({ readable, writable }).map(([name, types]) => [name, types.toSorted()]);
+  assert.deepEqual(taken(ALL), [['Makes smaller', ['avif', 'jpeg', 'png', 'tiff', 'webp']]]);
+  assert.deepEqual(taken({}), [['Makes smaller', ['jpeg', 'png', 'tiff']]]);
+});
+
 const DEFAULTS = { aim: 'quality', quality: 75, size: 200, unit: 'KB', mayShrink: false, colors: 'reduce', isDithered: true };
 
 test('begins with the quality 75 and 200 KB, and keeps saved choices only when they make sense', () => {

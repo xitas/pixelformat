@@ -47,7 +47,9 @@
   const PRIVACY = 'The app never uploads your images.';
   const sharedId = SharedImages.idFrom(window.location.hash); // Before the tools use the address.
   let pwa = null;
-  const shell = Shell.start({ onChange: () => pwa?.refresh() });
+  // A tab begins with the first tool. The installed app, and with it files that were
+  // opened or shared, goes on with the tool used last.
+  const shell = Shell.start({ onChange: () => pwa?.refresh(), beginsWithLast: Pwa.isInstalled() || sharedId !== null });
   pwa = Pwa.create(
     {
       updateBar: $('update-bar'),

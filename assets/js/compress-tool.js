@@ -66,6 +66,11 @@ const CompressTool = (() => {
     return REASONS[type] ?? null;
   }
 
+  const intro = {
+    note: 'Images get smaller on this device and keep their format. The app never uploads them.',
+    formats: ({ readable, writable }) => [['Makes smaller', Object.keys(Formats.TYPES).filter((type) => readable[type] && !whyNot(type, writable))]],
+  };
+
   // What a file still has, as only its picture could be kept as it was; or null.
   function leftInside({ isCleaned, metadata, original }) {
     if (isCleaned) return null;
@@ -257,7 +262,7 @@ const CompressTool = (() => {
   }
 
   return {
-    id: 'compress', name: 'Compress', busyText: 'Compressing…', zoomNote: 'check quality', elsewhere: 'convert',
+    id: 'compress', name: 'Compress', busyText: 'Compressing…', intro, zoomNote: 'check quality', elsewhere: 'convert',
     settingsPanel, process, describeResult, totals, clean, limitOf, settingsOf, optionsFor, adviceFor, whyNot, leftInside,
   };
 })();

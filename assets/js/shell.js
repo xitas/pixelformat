@@ -8,10 +8,12 @@ const Shell = (() => {
   const CALM_MS = 400; // Work that takes less shows no progress bar.
   const TOAST_MS = 8000;
 
-  // onChange() is called when isBusy() or hasImages() may have changed. Returns what
-  // the installable app needs, see Pwa.
-  function start({ onChange = () => {} } = {}) {
+  // onChange() is called when isBusy() or hasImages() may have changed. With
+  // `beginsWithLast`, an address without a tool leads to the one used last. Returns
+  // what the installable app needs, see Pwa.
+  function start({ onChange = () => {}, beginsWithLast = false } = {}) {
     const { $ } = Dom;
+    const LAST = 'tool'; // The setting with the tool used last.
     const sessions = new Map(); // By the id of the tool: { tool, queue, panel }.
     let session = null;
     let status = '';
@@ -105,6 +107,7 @@ const Shell = (() => {
       const opened = (session = sessions.get(id));
       status = '';
       renderRow();
+      showIntro(opened.tool);
       await opened.ready;
       if (session !== opened) return; // Another one was opened meanwhile.
       $('tool-settings').replaceChildren(opened.panel.node);
@@ -116,11 +119,29 @@ const Shell = (() => {
       renderSoon();
     }
 
+    // What the tool is for and which formats it takes in this browser, on the page
+    // without images.
+    async function showIntro(tool) {
+      const { note, formats } = tool.intro ?? { note: 'The app never uploads your images.', formats: ({ readable }) => [['Opens', Object.keys(readable).filter((type) => readable[type])]] };
+      Dom.setText($('intro-note'), note);
+      const [readable, writable] = await Promise.all([Support.readable(), Support.writable()]);
+      if (session.tool !== tool) return;
+      const rows = formats({ readable, writable });
+      for (const [i, id] of ['can-open', 'can-save'].entries()) {
+        const [name, types] = rows[i] ?? ['', []];
+        Dom.setText($(id).previousElementSibling, name);
+        Dom.setText($(id), Labels.list(Object.keys(Formats.TYPES).filter((type) => types.includes(type)).map((type) => Formats.TYPES[type].name)));
+        $(id).parentElement.hidden = !rows[i];
+      }
+    }
+
     function followAddress() {
-      const { id, missing } = Tools.resolve(window.location.hash);
+      const { id, missing } = Tools.resolve(window.location.hash, beginsWithLast ? Settings.get(LAST) : null);
       if (missing) Dom.toast(missing.reason);
       // Without a new step for the Back button.
       if (window.location.hash !== `#${id}`) window.location.replace(`#${id}`);
+      // Opening the app is no use of a tool yet. Going to another one is.
+      if (session && session.tool.id !== id) Settings.set(LAST, id);
       openTool(id);
     }
 
@@ -345,6 +366,7 @@ const Shell = (() => {
           status = '';
           undo.drop();
           images.add(added);
+          Settings.set(LAST, session.tool.id);
         }
         const words = [added.length || !isFolder ? `${Labels.count(added.length, 'image')} added.` : 'No images were found.'];
         if (skipped) words.push(`${Labels.count(skipped, 'file')} skipped, as ${skipped === 1 ? 'it is no image' : 'they are no images'}.`);
@@ -480,7 +502,6 @@ const Shell = (() => {
     });
 
     Dom.startTips();
-    showFormats();
     Tools.onRegister(renderRow);
     window.addEventListener('hashchange', followAddress);
     followAddress();
@@ -496,14 +517,6 @@ const Shell = (() => {
         $('more').focus();
       },
     };
-  }
-
-  // What this browser can open and save, on the empty page.
-  async function showFormats() {
-    const names = (support) => Labels.list(Object.keys(Formats.TYPES).filter((type) => support[type]).map((type) => Formats.TYPES[type].name));
-    const [readable, writable] = await Promise.all([Support.readable(), Support.writable()]);
-    Dom.setText(Dom.$('can-open'), names(readable));
-    Dom.setText(Dom.$('can-save'), names(writable));
   }
 
   return { start };
