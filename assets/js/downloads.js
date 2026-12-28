@@ -76,6 +76,7 @@ const Downloads = (() => {
     });
 
     const all = (queue) => guard(async () => {
+      queue.wantAll();
       const wasStopped = queue.progress().isStopped;
       await finish(queue);
       // Whoever cancels the work doesn't wait for the file any more.

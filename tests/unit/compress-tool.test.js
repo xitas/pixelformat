@@ -92,18 +92,6 @@ test('totals say what was saved and what was kept', () => {
   assert.equal(CompressTool.totals([{ state: 'working', before: 9 }]), '0 of 1 done');
 });
 
-test('says when hidden information is still in a file', () => {
-  const nothing = { isChecked: true, hasLocation: false, make: null, model: null, date: null, software: null };
-  const text = (type, metadata, isCleaned = false) => CompressTool.leftInside({ isCleaned, metadata: { ...nothing, ...metadata }, original: { type } });
-  assert.equal(text('jpeg', { hasLocation: true }, true), null);
-  assert.equal(text('tiff', {}), null, 'nothing was found');
-  assert.match(text('tiff', { hasLocation: true, make: 'x' }), /TIFF files that are kept\. This one still has its location and camera\.$/);
-  assert.match(text('tiff', { hasXmp: true }), /This one still has some\.$/);
-  assert.equal(text('tiff', { hasIcc: true }), null);
-  assert.match(text('avif', { isChecked: false }), /AVIF files that are kept\. This one may still have some\.$/);
-  assert.match(text('jpeg', {}), /damaged/);
-});
-
 test('names results, and makes those that a setting doesn’t change only once', async () => {
   Support.writable = async () => ALL;
   let asked = [];

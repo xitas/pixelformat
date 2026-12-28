@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="dark light">
   <title>PixelStudio</title>
   <!-- The files this page was made for. Written by tools/sw-version.js. -->
-  <meta name="pixelstudio-version" content="aab164c3ca84">
+  <meta name="pixelstudio-version" content="e9ad59ac635c">
   <meta name="description" content="Convert images and make them smaller in your browser. The app never uploads them.">
   <!-- theme.js keeps these in step with the chosen theme. -->
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f2" data-bg="#f2f2f2">
@@ -36,6 +36,8 @@
   <link rel="preload" as="script" href="assets/js/fit.js">
   <link rel="preload" as="script" href="assets/js/colors.js">
   <link rel="preload" as="script" href="assets/js/compress.js">
+  <link rel="preload" as="script" href="assets/js/crop.js">
+  <link rel="preload" as="script" href="assets/js/cut.js">
   <link rel="preload" as="script" href="assets/js/pool.js">
   <link rel="preload" as="script" href="assets/js/engine.js">
   <link rel="preload" as="script" href="assets/js/dom.js">
@@ -47,6 +49,8 @@
   <link rel="preload" as="script" href="assets/js/views.js">
   <link rel="preload" as="script" href="assets/js/convert-tool.js">
   <link rel="preload" as="script" href="assets/js/compress-tool.js">
+  <link rel="preload" as="script" href="assets/js/crop-view.js">
+  <link rel="preload" as="script" href="assets/js/resize-tool.js">
   <link rel="preload" as="script" href="assets/js/strip.js">
   <link rel="preload" as="script" href="assets/js/compare.js">
   <link rel="preload" as="script" href="assets/js/downloads.js">
@@ -157,6 +161,7 @@
             <div class="compare-divider"></div>
             <div class="compare-handle" role="slider" tabindex="0" aria-label="Divider between original and result" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div>
           </div>
+          <div class="stage" id="stage" hidden></div>
         </section>
 
         <section class="strip" aria-label="All images">
@@ -223,6 +228,8 @@
   <script src="assets/js/fit.js"></script>
   <script src="assets/js/colors.js"></script>
   <script src="assets/js/compress.js"></script>
+  <script src="assets/js/crop.js"></script>
+  <script src="assets/js/cut.js"></script>
   <script src="assets/js/pool.js"></script>
   <script src="assets/js/engine.js"></script>
   <script src="assets/js/dom.js"></script>
@@ -234,6 +241,8 @@
   <script src="assets/js/views.js"></script>
   <script src="assets/js/convert-tool.js"></script>
   <script src="assets/js/compress-tool.js"></script>
+  <script src="assets/js/crop-view.js"></script>
+  <script src="assets/js/resize-tool.js"></script>
   <script src="assets/js/strip.js"></script>
   <script src="assets/js/compare.js"></script>
   <script src="assets/js/downloads.js"></script>

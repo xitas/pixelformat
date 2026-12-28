@@ -71,16 +71,6 @@ const CompressTool = (() => {
     formats: ({ readable, writable }) => [['Makes smaller', Object.keys(Formats.TYPES).filter((type) => readable[type] && !whyNot(type, writable))]],
   };
 
-  // What a file still has, as only its picture could be kept as it was; or null.
-  function leftInside({ isCleaned, metadata, original }) {
-    if (isCleaned) return null;
-    const { name } = Formats.TYPES[original.type];
-    if (metadata.isChecked && original.type !== 'tiff') return 'This file is damaged, so hidden information can’t be removed from it. It may still have some.';
-    if (!metadata.isChecked) return `Hidden information can’t be removed from ${name} files that are kept. This one may still have some.`;
-    const found = Labels.information(Metadata.kinds(metadata));
-    return !found ? null : `Hidden information can’t be removed from ${name} files that are kept. This one still has ${found === 'hidden information' ? 'some' : `its ${found}`}.`;
-  }
-
   // The last results of files that take long, with the options they were made with, as
   // many settings don't change them.
   const lasting = new WeakMap();
@@ -92,7 +82,7 @@ const CompressTool = (() => {
     const key = JSON.stringify(options);
     if (lasting.get(image.file)?.key === key) return lasting.get(image.file).result;
     const made = await Engine.compress(image.file, { ...options, suffix: '-compressed', thumbnail: image.thumbnail ? 0 : THUMBNAIL, signal });
-    const inside = leftInside(made);
+    const inside = Labels.leftInside(made);
     const notes = inside ? [...made.notes, { code: 'information-left', text: inside }] : made.notes;
     const result = { ...made, notes, limit: options.limit ?? null, nameInZip: image.name, view: viewOf(image, made) };
     if (LOSSLESS.includes(made.original.type)) lasting.set(image.file, { key, result });
@@ -246,7 +236,7 @@ const CompressTool = (() => {
     convert.addEventListener('click', () => (window.location.hash = '#convert')); // The image stays chosen.
 
     function show(image, result, error, isPaused) {
-      if (result) Dom.setText(summary, leftInside(result) ?? Labels.removed(result));
+      if (result) Dom.setText(summary, Labels.leftInside(result) ?? Labels.removed(result));
       else Dom.setText(summary, error || isPaused || !image ? '' : 'Looking at this image…');
       summary.hidden = !summary.textContent;
       Dom.setText(advice, (result && adviceFor(result, choice)) ?? '');
@@ -263,7 +253,7 @@ const CompressTool = (() => {
 
   return {
     id: 'compress', name: 'Compress', busyText: 'Compressing…', intro, zoomNote: 'check quality', elsewhere: 'convert',
-    settingsPanel, process, describeResult, totals, clean, limitOf, settingsOf, optionsFor, adviceFor, whyNot, leftInside,
+    settingsPanel, process, describeResult, totals, clean, limitOf, settingsOf, optionsFor, adviceFor, whyNot,
   };
 })();
 

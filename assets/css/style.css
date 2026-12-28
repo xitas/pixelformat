@@ -658,6 +658,14 @@ button.menu-item:hover {
   border-width: 1px 0;
 }
 
+/* The view of a tool that has one of its own, in the place of the comparison. */
+.stage {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+}
+
 .compare-scroll {
   position: absolute;
   inset: 0;
@@ -770,6 +778,167 @@ button.menu-item:hover {
 
 .compare-message p {
   margin: 0;
+}
+
+/* ===== A picture with a frame to crop it ===== */
+.crop {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.crop-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 1.25rem 0.5rem;
+}
+
+.crop-tools > :nth-child(4) {
+  margin-left: auto;
+}
+
+.button[aria-pressed="true"] {
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}
+
+.crop-area {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--seg-bg);
+  border: solid var(--line);
+  border-width: 1px 0;
+}
+
+.crop-sheet {
+  position: relative;
+}
+
+.crop-picture canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.crop-picture canvas.is-enlarged {
+  image-rendering: pixelated;
+}
+
+:is(.crop-sheet, .crop-result).is-clear {
+  background: repeating-conic-gradient(var(--checker-2) 0 25%, var(--checker-1) 0 50%) 0 0 / 1.25rem 1.25rem;
+}
+
+.crop-result canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Everything outside of the frame, as the shadow of the hole. */
+.crop-dim {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.crop-hole {
+  position: absolute;
+  box-shadow: 0 0 0 200vmax var(--outside);
+}
+
+/* A light line in a dark one, to be seen on any image. */
+.crop-frame {
+  position: absolute;
+  outline: 1px solid var(--outline-edge);
+  box-shadow: 0 0 0 2px var(--outline);
+  cursor: move;
+  touch-action: none;
+}
+
+.crop-frame:focus-visible {
+  outline: 2px solid var(--outline-edge);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--outline);
+}
+
+.crop-thirds {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.crop-thirds::before,
+.crop-thirds::after {
+  position: absolute;
+  border: solid var(--outline-edge);
+  box-shadow: 0 0 0 1px var(--grid-line), inset 0 0 0 1px var(--grid-line);
+  content: "";
+  opacity: 0.6;
+}
+
+.crop-thirds::before {
+  inset: 0 33.333%;
+  border-width: 0 1px;
+}
+
+.crop-thirds::after {
+  inset: 33.333% 0;
+  border-width: 1px 0;
+}
+
+/* The mark is smaller than what can be held. crop-view.js places both. */
+.crop-handle {
+  position: absolute;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.crop-handle::after {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--outline-edge);
+  border: 2px solid var(--outline);
+  border-radius: 0.125rem;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.crop-handle:is([data-handle="nw"], [data-handle="se"]) {
+  cursor: nwse-resize;
+}
+
+.crop-handle:is([data-handle="ne"], [data-handle="sw"]) {
+  cursor: nesw-resize;
+}
+
+.crop-handle:is([data-handle="n"], [data-handle="s"]) {
+  cursor: ns-resize;
+}
+
+.crop-handle:is([data-handle="e"], [data-handle="w"]) {
+  cursor: ew-resize;
+}
+
+.crop-line {
+  min-height: 2.25rem;
+  margin: 0;
+  padding: 0.375rem 1.25rem;
+  text-align: center;
+}
+
+.crop-busy {
+  position: absolute;
 }
 
 /* ===== The row of small pictures ===== */
@@ -1154,6 +1323,65 @@ button.menu-item:hover {
   margin-top: 0.5rem;
 }
 
+/* Eight choices in two rows. */
+.segmented.shapes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.shapes span {
+  padding: 0 0.125rem;
+}
+
+.shapes ~ .button {
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.shapes ~ .button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Two numbers beside each other. */
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.field {
+  flex: 1 1 6rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.125rem;
+  font-size: 0.875rem;
+}
+
+.part > .field {
+  margin-top: 0.5rem;
+}
+
+.lock {
+  min-height: 2.5rem;
+  border-color: var(--control-border);
+}
+
+.part .part-head input[type="number"] {
+  flex: 0 1 5.5rem;
+}
+
+.part summary {
+  display: list-item;
+  min-height: 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* What the two ends of a slider mean. */
 .range-ends {
   display: flex;
@@ -1446,6 +1674,31 @@ kbd {
     font-size: 0.75rem;
   }
 
+  .crop-area {
+    height: 38vh;
+    height: 38dvh;
+    min-height: 13rem;
+  }
+
+  .crop-tools {
+    padding: 0 0.75rem 0.25rem;
+  }
+
+  .crop-handle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .crop-line {
+    min-height: 0;
+    font-size: 0.875rem;
+  }
+
+  .part summary {
+    min-height: 2.75rem;
+    line-height: 2.75rem;
+  }
+
   .strip {
     flex: none;
     padding: 0.25rem 0.75rem;
@@ -1517,6 +1770,7 @@ kbd {
   .segment,
   .part .check,
   .part input[type="range"],
+  .lock,
   .part input[type="color"],
   .part input[type="number"] {
     min-height: 2.75rem;
@@ -1545,6 +1799,7 @@ kbd {
 @media (forced-colors: active) {
   .theme-switch button[aria-pressed="true"],
   .segmented input:checked + span,
+  .button[aria-pressed="true"],
   .compare-handle {
     forced-color-adjust: none;
     background: Highlight;
@@ -1553,6 +1808,7 @@ kbd {
 
   .compare-sheet,
   .compare-divider,
+  .crop-area,
   .progress-bar div {
     forced-color-adjust: none;
   }

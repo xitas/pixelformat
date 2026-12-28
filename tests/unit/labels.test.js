@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const { Labels } = loadScripts(['Labels']);
+const { Labels } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Labels']);
 
 test('writes sizes with one unit, never "1000 KB"', () => {
   const sizes = { 0: '0 bytes', 1: '1 byte', 999: '999 bytes', 1000: '1.0 KB', 9949: '9.9 KB', 9950: '10 KB', 486_200: '486 KB', 999_499: '999 KB', 999_500: '1.0 MB', 5_200_000: '5.2 MB', 999_949_999: '999.9 MB', 999_950_000: '1.0 GB' };
@@ -41,4 +41,16 @@ test('sums up what was removed', () => {
 
 test('lists words', () => {
   assert.deepEqual([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(Labels.list), ['', 'a', 'a and b', 'a, b and c']);
+});
+
+test('says when hidden information is still in a file', () => {
+  const nothing = { isChecked: true, hasLocation: false, make: null, model: null, date: null, software: null };
+  const text = (type, metadata, isCleaned = false) => Labels.leftInside({ isCleaned, metadata: { ...nothing, ...metadata }, original: { type } });
+  assert.equal(text('jpeg', { hasLocation: true }, true), null);
+  assert.equal(text('tiff', {}), null, 'nothing was found');
+  assert.match(text('tiff', { hasLocation: true, make: 'x' }), /TIFF files that are kept\. This one still has its location and camera\.$/);
+  assert.match(text('tiff', { hasXmp: true }), /This one still has some\.$/);
+  assert.equal(text('tiff', { hasIcc: true }), null);
+  assert.match(text('avif', { isChecked: false }), /AVIF files that are kept\. This one may still have some\.$/);
+  assert.match(text('jpeg', {}), /damaged/);
 });

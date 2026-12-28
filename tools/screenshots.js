@@ -2,7 +2,7 @@
 
 // Saves the page in both themes at desktop and phone size to screenshots/: empty,
 // with images, during a batch, after cancelling it, with the list of shortcuts, with
-// the offer to install and a new version, and Compress. Also the icon in several sizes. The
+// the offer to install and a new version, Compress, and Resize & Crop. Also the icon in several sizes. The
 // images are drawn here.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -180,6 +180,28 @@ async function main() {
         await after.filter({ hasText: /^PNG/ }).waitFor();
         if (size === 'phone') await page.getByRole('button', { name: 'More settings' }).click();
         await shootDone('compress-png');
+        // Resize & Crop: whole, in a shape, straightened with all settings, and the result.
+        await page.goto(`${url}#resize`);
+        await page.reload();
+        await page.locator('#can-open').filter({ hasText: 'PNG' }).waitFor();
+        await shoot('resize-empty');
+        await page.evaluate(drop, await page.evaluateHandle(drawPhotos, { count: 3, width: 2400, height: 1800, names: ['evening.jpg', 'meadow.jpg', 'dusk.jpg'] }));
+        const isMade = () => page.locator('.crop-line').filter({ hasText: / [KM]B$/ }).waitFor();
+        await isMade();
+        await shoot('resize');
+        await pick('1:1');
+        await isMade();
+        await shoot('resize-square');
+        if (size === 'phone') await page.getByRole('button', { name: 'More settings' }).click();
+        await page.getByLabel('Straighten, in degrees').fill('-6.5');
+        await pick('Pixels');
+        await page.getByText('Exact', { exact: true }).click();
+        await isMade();
+        await shoot('resize-settings');
+        if (size === 'phone') await page.getByRole('button', { name: 'Fewer settings' }).click();
+        await shoot('resize-straightened');
+        await page.getByRole('button', { name: 'Preview' }).click();
+        await shoot('resize-preview');
         await page.close();
       }),
     );

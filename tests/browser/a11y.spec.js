@@ -162,13 +162,51 @@ async function compressScreens(page, check, { isPhone }) {
   await check('compressed images out of date');
 }
 
+// Those of Resize & Crop that the others don't have.
+async function resizeScreens(page, check, { isPhone }) {
+  const { add, button, choose, hold, inState, progress } = parts(page);
+  const field = (name) => page.getByRole('spinbutton', { name, exact: true });
+  await expect(page.locator('#can-open')).toContainText('PNG');
+  await check('empty page of Resize & Crop');
+  await add(grainyPicture(), fixture('alpha.png'), fixture('photo.jpg'));
+  await expect(inState('done')).toHaveCount(1);
+  await check('Resize & Crop');
+  await choose('Other');
+  if (isPhone) await button('More settings').click();
+  await page.getByText('Exact', { exact: true }).click();
+  await choose('Pixels');
+  await field('Width').fill('2000');
+  await expect(page.getByText(/^The crop is smaller than/)).toBeVisible();
+  await check('all settings, and a size that is too large');
+  await field('Width').fill('0');
+  await expect(field('Width')).toHaveAttribute('aria-invalid', 'true');
+  await check('a size that makes no sense');
+  await choose('Percent');
+  await field('Straighten, in degrees').fill('-9');
+  if (isPhone) await button('Fewer settings').click();
+  await button('Turn right').click();
+  await check('straightened');
+  await button('Preview').click();
+  await expect(page.getByRole('img', { name: 'Result' })).toBeVisible();
+  await check('preview');
+  await button('Preview').click();
+  await expect(page.locator('.crop-line')).toHaveText(/ · PNG · /); // Nothing is about to be made.
+  await hold(1, 'crop');
+  await button(isPhone ? 'Save all (.zip)' : 'Download all (.zip)').click();
+  await expect(progress).toHaveText('2 of 3 done');
+  await check('making the others');
+  await button('Cancel').click();
+  await expect(button('Continue')).toBeVisible();
+  await check('stopped while making the others');
+}
+
 for (const theme of ['dark', 'light']) {
   for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
     test(`axe: every screen ${name}, ${theme}`, async ({ page }) => {
       const problems = [];
       await page.addInitScript((choice) => localStorage.setItem('pixelstudio.theme', JSON.stringify(choice)), theme);
       await page.setViewportSize(size);
-      await page.goto('#resize'); // Also a message, as this tool is not there yet.
+      await page.goto('#inspect'); // Also a message, as this tool is not there yet.
       await expect(page.locator('#toast')).toBeVisible();
       await eachScreen(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);
@@ -180,6 +218,17 @@ for (const theme of ['dark', 'light']) {
       await page.setViewportSize(size);
       await page.goto('#compress');
       await compressScreens(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
+    test(`axe: Resize & Crop ${name}, ${theme}`, async ({ page }) => {
+      const problems = [];
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize(size);
+      await page.goto('#resize');
+      await resizeScreens(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);
     });
   }
@@ -305,6 +354,56 @@ test('works with only the keyboard: compress into a file size, open the rest in 
   await expect(page.locator('#strip :focus')).toHaveAccessibleName(/^animated\.gif/);
 });
 
+test('works with only the keyboard: crop, turn, straighten, resize and download', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  page.on('filechooser', () => {});
+  await page.goto('');
+  const { button, format } = parts(page);
+  const line = page.locator('.crop-line');
+  const field = (name) => page.getByRole('spinbutton', { name, exact: true });
+  await expect(page.locator('#can-save')).toContainText('PNG');
+  const tabTo = tabber(page);
+  await tabTo(page.getByRole('link', { name: 'Resize & Crop' }));
+  await page.keyboard.press('Enter');
+  await tabTo(button('choose files'));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  await chooser.setFiles([grainyPicture(), fixture('photo.jpg')]);
+  await expect(line).toHaveText(/^Crop 800 × 600, kept as it was · PNG/);
+  const frame = page.getByRole('application', { name: 'Crop frame' });
+  await tabTo(button('Turn right'));
+  await page.keyboard.press('Enter');
+  await expect(line).toHaveText(/^Crop 600 × 800, saved as 600 × 800/);
+  await tabTo(frame);
+  await expect(frame).toHaveAccessibleDescription(/^Arrow keys move it by 1 pixel/);
+  for (const key of ['Alt+Shift+ArrowLeft', 'Alt+ArrowUp', 'ArrowRight']) await page.keyboard.press(key);
+  await expect(line).toHaveText(/^Crop 590 × 799, saved as 590 × 799 · PNG/);
+  await tabTo(format('Free'));
+  await page.keyboard.press('ArrowRight');
+  await expect(format('Original')).toBeChecked();
+  await tabTo(button('Swap wide and tall'));
+  await page.keyboard.press('Enter');
+  await tabTo(field('Straighten, in degrees'));
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('3.5');
+  await tabTo(page.getByRole('slider', { name: 'Straighten' }));
+  await page.keyboard.press('ArrowRight');
+  await expect(field('Straighten, in degrees')).toHaveValue('3.6');
+  await tabTo(format('Keep'));
+  await page.keyboard.press('ArrowRight');
+  await tabTo(field('Width'));
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('200');
+  await expect(line).toHaveText(/saved as 200 × 150 · PNG/);
+  await tabTo(page.getByText('Exact', { exact: true }));
+  await page.keyboard.press('Enter');
+  await tabTo(field('X'));
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('100');
+  await tabTo(button('Download this image'));
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  expect(file.suggestedFilename()).toBe('grainy-200x150.png');
+});
+
 test('gives the focus back after every dialog, menu and message', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto('');
@@ -342,7 +441,7 @@ test('gives the focus back after every dialog, menu and message', async ({ page 
   await expect(button('choose files')).toBeFocused();
 });
 
-for (const [tool, screens] of [['convert', eachScreen], ['compress', compressScreens]]) test(`at 200% zoom nothing is cut off, ${tool}`, async ({ page }) => {
+for (const [tool, screens] of [['convert', eachScreen], ['compress', compressScreens], ['resize', resizeScreens]]) test(`at 200% zoom nothing is cut off, ${tool}`, async ({ page }) => {
   // What a window of 1280 by 800 has left at that zoom.
   await page.setViewportSize({ width: 640, height: 400 });
   await page.goto(`#${tool}`);

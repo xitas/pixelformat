@@ -213,3 +213,61 @@ test('tries an image again on its own after a crash, once', async () => {
   queue.want([2, 3]);
   assert.deepEqual(states(), ['done', 'working', 'waiting', 'working']);
 });
+
+test('a lazy queue works on the chosen image only, until the others are wanted', async () => {
+  const { queue, end, states, started } = start({ isLazy: true, slots: 2 });
+  assert.deepEqual([started(), queue.open()], [['1/1'], [1]]);
+  await end();
+  assert.deepEqual([states(), queue.isPaused(2)], [['done', 'waiting', 'waiting'], false]);
+  assert.deepEqual(queue.progress(), { total: 1, waiting: 2, working: 0, done: 1, failed: 0, outdated: 0, isStopped: false, isBusy: false });
+  queue.setImages([1, 2, 3].map(image), 3);
+  assert.deepEqual(started(), ['1/1', '3/1']);
+  queue.setSettings({ q: 2 }); // Also for those that were made.
+  assert.deepEqual([states(), started().at(-1)], [['waiting', 'waiting', 'working'], '3/2']);
+  queue.wantAll();
+  assert.deepEqual([queue.open(), queue.progress().total], [[1, 2, 3], 3]);
+  for (const name of ['3/2', '1/2', '2/2']) await end('resolve', name);
+  assert.deepEqual([states(), queue.progress().isBusy], [['done', 'done', 'done'], false]);
+});
+
+test('a lazy queue goes on after a stop with what it was at, and new settings end that', async () => {
+  const { queue, end, states } = start({ isLazy: true, ids: [1, 2, 3] });
+  await end();
+  queue.wantAll();
+  queue.stop();
+  assert.deepEqual([states(), queue.isPaused(2), queue.progress().isStopped, queue.progress().total], [['done', 'waiting', 'waiting'], true, true, 3]);
+  queue.setImages([1, 2, 3].map(image), 2);
+  assert.deepEqual(states(), ['done', 'waiting', 'waiting'], 'choosing it does not go on');
+  queue.resume();
+  await end();
+  await end();
+  assert.deepEqual([states(), queue.progress().isStopped], [['done', 'done', 'done'], false]);
+  queue.setSettings({ q: 2 });
+  queue.wantAll();
+  queue.stop();
+  queue.setSettings({ q: 3 });
+  assert.deepEqual([states(), queue.progress().isStopped, queue.open()], [['waiting', 'working', 'waiting'], false, [2]]);
+});
+
+test('makes the result of one image again', async () => {
+  for (const isLazy of [false, true]) {
+    const { queue, end, states, jobs, started } = start({ isLazy, ids: [1, 2] });
+    queue.renew(1); // While it is worked on.
+    assert.deepEqual([started(), jobs[0].signal.aborted], [['1/1', '1/1'], true]);
+    await end();
+    if (!isLazy) await end();
+    queue.renew(1);
+    assert.deepEqual([states(), queue.entry(1).result, queue.entry(1).isOutdated], [['working', isLazy ? 'waiting' : 'done'], null, true]);
+    await end('resolve', '1/1');
+    if (isLazy) {
+      queue.renew(2); // Not chosen, so nobody waits for it.
+      assert.deepEqual(states(), ['done', 'waiting']);
+    }
+    queue.renew(9);
+  }
+  // After a stop as well.
+  const { queue, states } = start();
+  queue.stop();
+  queue.renew(1);
+  assert.deepEqual(states(), ['working', 'waiting', 'waiting']);
+});

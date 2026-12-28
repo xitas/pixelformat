@@ -14,6 +14,9 @@
 //   compress(file, options)          the same with a smaller file of the same format,
 //     and what else Compress.save says about it, such as `isKept`. `options`
 //     are those of Compress.save, with `suffix`, `thumbnail` and `isUrgent`
+//   crop(file, options)              the same with a part of the picture, turned and in
+//     another size, and what else Cut.save says about it, such as its `format`.
+//     `options` are `edit`, `shape` and `wanted` of Cut.save, and the last ones above
 //   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
   const START_MS = 10_000;
@@ -27,7 +30,8 @@ const Engine = (function build() {
 
   // `isRedrawn`: the pixels went through a canvas.
   async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn, notes: made = [] }) {
-    const notes = [...found];
+    // What was left out of the picture matters only when it was saved again.
+    const notes = found.filter(({ code }) => isRedrawn || code !== 'pages');
     if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: `This image is animated. ${isRedrawn ? 'Only its first picture was converted' : 'All its pictures are kept'}.` });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
     notes.push(...made);
@@ -64,18 +68,20 @@ const Engine = (function build() {
   }
 
   // job: { file, type } or, for an image the page has opened, also `image`.
-  async function run({ file, type, image, format, isCompressing = false, options = {} }) {
+  async function run({ file, type, image, format, isCompressing = false, isCropping = false, options = {} }) {
     const bytes = await bytesOf(file);
     if (isCompressing) Compress.check(bytes, type); // Before the work of opening it.
     const metadata = Metadata.read(bytes, type);
     const source = image ? { image, width: image.width, height: image.height, close: () => image.close() } : await Decode.open(file, bytes, type, metadata.orientation);
     try {
+      const isClear = hasTransparency(source, type);
       let result;
-      if (isCompressing) result = { width: source.width, height: source.height, ...(await Compress.save(source, bytes, type, options)) };
+      if (isCropping) result = await Cut.save(source, bytes, type, { ...options, orientation: metadata.orientation, hasAlpha: isClear });
+      else if (isCompressing) result = { width: source.width, height: source.height, ...(await Compress.save(source, bytes, type, options)) };
       else result = { isCleaned: true, isRedrawn: true, ...(await Encode.encode(source, format, Resize.size(source.width, source.height, options.resize), options)) };
       return {
         ...result,
-        original: { type, width: source.width, height: source.height, size: file.size, hasTransparency: hasTransparency(source, type) },
+        original: { type, width: source.width, height: source.height, size: file.size, hasTransparency: isClear },
         thumbnail: options.thumbnail ? await thumbnailOf(source, options.thumbnail) : null,
         metadata,
         // The kinds of hidden information that the result no longer has.
@@ -122,7 +128,7 @@ const Engine = (function build() {
   // ===== The page =====
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Fit, Colors, Compress].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Fit, Colors, Compress, Crop, Cut].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
   }
 
@@ -165,7 +171,7 @@ const Engine = (function build() {
     return work;
   }
 
-  // wanted: { format } or { isCompressing }.
+  // wanted: { format }, { isCompressing } or { isCropping }.
   async function work(file, wanted, { signal, isUrgent, ...options }) {
     Decode.checkFile(file.size);
     const type = Formats.identify(await bytesOf(file.slice(0, 65536)));
@@ -185,11 +191,12 @@ const Engine = (function build() {
     }
     const isInWorker = result !== null;
     result ??= await runHere(job, signal);
-    return { ...result, name: Names.output(file.name ?? '', Formats.TYPES[wanted.format ?? type].extension, options), isInWorker };
+    return { ...result, name: Names.output(file.name ?? '', Formats.TYPES[result.format ?? wanted.format ?? type].extension, options), isInWorker };
   }
 
   const convert = (file, format, options = {}) => work(file, { format }, options);
   const compress = (file, options = {}) => work(file, { isCompressing: true }, options);
+  const crop = (file, options = {}) => work(file, { isCropping: true }, options);
 
-  return { convert, compress, serve, workerCode };
+  return { convert, compress, crop, serve, workerCode };
 })();

@@ -9,8 +9,8 @@
 //                            there is none, or only the 72 that cameras write when
 //                            they have nothing to say
 //   exif({ orientation, resolution })   the least EXIF data that says these
-//   add(bytes, type, resolution)   the bytes of a JPEG or WebP file that a browser has
-//                            saved, with it. WebP has no place of its own for it, so
+//   add(bytes, type, resolution)   the bytes of a JPEG, PNG or WebP file that a browser
+//                            has saved, with it. WebP has no place of its own for it, so
 //                            it gets EXIF data, which few programs look at
 const Resolution = (function build() {
   const [MOST, UNSAID] = [30_000, 72];
@@ -44,6 +44,13 @@ const Resolution = (function build() {
         const unit = end - start >= 14 ? bytes[start + 7] : 0;
         const view = viewOf(bytes);
         const own = unit === 1 || unit === 2 ? make(view.getUint16(start + 8), view.getUint16(start + 10), unit === 2, false) : null;
+        if (own) return own;
+      }
+      if (type === 'png') {
+        const { start, end } = Formats.parts(bytes, type).find(({ id }) => id === 'pHYs') ?? {};
+        const view = viewOf(bytes);
+        // For each meter. The other unit there is says nothing.
+        const own = end - start >= 9 && bytes[start + 8] === 1 ? make(view.getUint32(start) / 100, view.getUint32(start + 4) / 100, true, false) : null;
         if (own) return own;
       }
       const found = Metadata.exifNumbers(bytes, type, [TAG.x, TAG.y, TAG.unit]);
@@ -94,6 +101,20 @@ const Resolution = (function build() {
     return join(bytes.subarray(0, 2), header, bytes.subarray(isFirst ? parts[0].end : 2));
   }
 
+  // PNG has a chunk for it, which goes after the first one.
+  function addToPng(bytes, { x, y, isMetric }) {
+    const parts = Formats.parts(bytes, 'png');
+    if (parts.some(({ id }) => id === 'pHYs')) return bytes;
+    const chunk = new Uint8Array(21);
+    const view = viewOf(chunk);
+    chunk.set([0, 0, 0, 9, 0x70, 0x48, 0x59, 0x73]);
+    [x, y].forEach((value, i) => view.setUint32(8 + i * 4, Math.round(isMetric ? value * 100 : value / 0.0254)));
+    chunk[16] = 1;
+    view.setUint32(17, Zip.crc32(chunk.subarray(4, 17)));
+    const end = 8 + 12 + 13;
+    return join(bytes.subarray(0, end), chunk, bytes.subarray(end));
+  }
+
   function addToWebp(bytes, resolution) {
     const [first, ...others] = Formats.parts(bytes, 'webp');
     if (others.some(({ id }) => id === 'EXIF')) return bytes;
@@ -119,6 +140,7 @@ const Resolution = (function build() {
   function add(bytes, type, resolution) {
     if (!resolution) return bytes;
     if (type === 'jpeg') return addToJpeg(bytes, resolution);
+    if (type === 'png') return addToPng(bytes, resolution);
     return type === 'webp' ? addToWebp(bytes, resolution) : bytes;
   }
 

@@ -18,6 +18,9 @@ const Encode = (function build() {
   const FORMATS = ['png', 'jpeg', 'webp', 'avif', 'bmp', 'ico', 'tiff'];
   const ICON_SIZES = [16, 32, 48, 64, 128, 256];
 
+  // What the format can hold. Some browsers cut off the rest without an error.
+  const MOST_WEBP_SIDE = 16_383;
+
   const isOpaque = (format, options) => format === 'jpeg' || (format === 'bmp' && !options.hasAlpha);
 
   async function paint(source, width, height, background = null) {
@@ -45,7 +48,13 @@ const Encode = (function build() {
     return lossless ? 1 : Math.min(quality, 0.99);
   }
 
+  function checkSize(format, { width, height }) {
+    if (format !== 'webp' || Math.max(width, height) <= MOST_WEBP_SIDE) return;
+    throw new Formats.ImageError('too-many-pixels', `An image of ${width} × ${height} pixels is too large for WebP, which allows ${MOST_WEBP_SIDE} pixels on a side. Choose a smaller size or another format.`);
+  }
+
   async function open(source, format, { width, height }) {
+    checkSize(format, { width, height });
     const canvas = await paint(source, width, height, isOpaque(format, {}) ? '#fff' : null);
     return { save: (quality) => bytesOf(canvas, format, format === 'webp' ? webpQuality({ quality }) : quality) };
   }
@@ -80,9 +89,10 @@ const Encode = (function build() {
 
   // Returns { blob, width, height }. options: quality from 0 to 1 (JPEG, WebP, AVIF),
   // lossless (WebP), background (a CSS color, for formats without transparency),
-  // hasAlpha (BMP), sizes (ICO), compress (TIFF).
+  // hasAlpha (BMP), sizes (ICO), compress and resolution (TIFF; the latter as of
+  // Resolution.read).
   async function encode(source, format, size, given = {}) {
-    const options = { quality: 0.85, lossless: false, background: '#fff', hasAlpha: false, sizes: [16, 32, 48, 256], compress: true, ...given };
+    const options = { quality: 0.85, lossless: false, background: '#fff', hasAlpha: false, sizes: [16, 32, 48, 256], compress: true, resolution: null, ...given };
     if (!FORMATS.includes(format)) throw new Formats.ImageError('unsupported', 'Images can’t be saved in this format.');
     if (!(options.quality >= 0 && options.quality <= 1)) throw new RangeError('The quality goes from 0 to 1');
     const { mime } = Formats.TYPES[format];
@@ -92,13 +102,14 @@ const Encode = (function build() {
     }
     if (format === 'webp' && options.lossless && !(await Support.writable()).webpLossless) throw new Formats.ImageError('unsupported', 'This browser can’t save WebP images without loss.');
 
+    checkSize(format, size);
     const { width, height } = size;
     const canvas = await paint(source, width, height, isOpaque(format, options) ? options.background : null);
     if (format === 'bmp' || format === 'tiff') {
       const pixels = canvas.getContext('2d').getImageData(0, 0, width, height);
       let bytes;
       if (format === 'bmp') bytes = Writers.bmp(pixels, options);
-      else bytes = Writers.tiff(pixels, options.compress && typeof CompressionStream !== 'undefined' ? await deflate(pixels.data) : null);
+      else bytes = Writers.tiff(pixels, options.compress && typeof CompressionStream !== 'undefined' ? await deflate(pixels.data) : null, { resolution: options.resolution });
       return { blob: new Blob([bytes], { type: mime }), width, height };
     }
     return { blob: await bytesOf(canvas, format, format === 'webp' ? webpQuality(options) : options.quality), width, height };

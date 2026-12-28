@@ -91,6 +91,41 @@ test('compresses, keeps what is small already, and leaves out the rest', async (
   await expect(inState('done')).toHaveCount(4);
 });
 
+test('crops, turns, straightens and resizes', async ({ page }) => {
+  await page.goto('#resize');
+  const { add, button, choose, download, tiles } = parts(page);
+  const line = page.locator('.crop-line');
+  await add(grainyPicture(), fixture('photo.jpg'), fixture('animated.gif'));
+  await expect(line).toHaveText(/^Crop 800 × 600, kept as it was · PNG · /);
+  const frame = page.getByRole('application', { name: 'Crop frame' });
+  const corner = await page.locator('[data-handle="se"]').boundingBox();
+  const { width } = await frame.boundingBox();
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.width / 2 - width / 2, corner.y + corner.height / 2 - width / 4, { steps: 4 });
+  await page.mouse.up();
+  await expect(line).toHaveText(/^Crop (399|40\d) × (399|40\d), saved as .* · PNG · /);
+  const wide = parseInt((await line.textContent()).slice(5), 10);
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(line).toHaveText(new RegExp(`^Crop ${wide + 1} × \\d+, saved as ${wide + 1} × .* · PNG · `));
+  await button('Turn right').click();
+  await page.getByRole('slider', { name: 'Straighten' }).fill('10');
+  await choose('1:1');
+  await choose('Pixels');
+  await page.getByRole('spinbutton', { name: 'Width', exact: true }).fill('100');
+  await expect(line).toHaveText(/^Crop \d+ × \d+, saved as 100 × 100 · PNG · /);
+  const { name, bytes } = await download('Download this image');
+  expect([name, Formats.dimensions(bytes, 'png')]).toEqual(['grainy-100x100.png', { width: 100, height: 100 }]);
+  await button('Preview').click();
+  await expect.poll(async () => (await page.locator('.crop-result').boundingBox()).width).toBe(100);
+  await button('Preview').click();
+  await tiles.nth(1).click();
+  await expect(line).toHaveText(/^Crop 16 × 16, saved as 16 × 16 · JPEG · /);
+  const zip = await download('Download all (.zip)');
+  expect(readZip(zip.bytes).map((file) => file.name)).toEqual(['grainy.png', 'photo.jpg', 'animated.png']);
+});
+
 test('opens TIFF files', async ({ page }) => {
   await page.goto('');
   const { add, tiles, inState } = parts(page);

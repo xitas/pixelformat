@@ -15,7 +15,11 @@ const Queue = (() => {
   // allows by costOf(image), but always one. An image whose cost is null can't be
   // begun yet. Where canRetry(error) is true, an image gets a second try while
   // nothing else is worked on.
-  function create({ process, onChange = () => {}, slots = 1, budget = Infinity, costOf = () => 0, canRetry = () => false }) {
+  //
+  // A queue that `isLazy` works only on the chosen image and on those that are wanted.
+  // The others wait without being unfinished work. After a stop it goes on with those
+  // it was at, but new settings end that, as nothing is of use any more.
+  function create({ process, onChange = () => {}, slots = 1, budget = Infinity, costOf = () => 0, canRetry = () => false, isLazy = false }) {
     const entries = new Map(); // By the id of the image.
     const running = new Map(); // The same, of { entry, controller, cost }.
     let images = [];
@@ -26,13 +30,19 @@ const Queue = (() => {
     let isStopped = false;
     let waiters = [];
 
-    const fresh = () => ({ state: 'waiting', result: null, error: null, isOutdated: false, isAlone: false, isWanted: false });
+    const fresh = () => ({ state: 'waiting', result: null, error: null, isOutdated: false, isAlone: false, isWanted: false, isPaused: false });
     const renewed = ({ state, isOutdated }) => ({ ...fresh(), isOutdated: isOutdated || state === 'done' });
     const isUnfinished = () => [...entries.values()].some(({ state }) => state === 'waiting' || state === 'working');
     // Whether it will be worked on without anyone doing anything.
     const isOpen = (id) => {
       const entry = entries.get(id);
-      return entry?.state === 'working' || (entry?.state === 'waiting' && (!isStopped || entry.isWanted));
+      if (entry?.state !== 'waiting') return entry?.state === 'working';
+      return entry.isWanted || (isLazy ? id === chosenId && !entry.isPaused : !isStopped);
+    };
+    // Whether it waits for resume().
+    const isPaused = (id) => {
+      const entry = entries.get(id);
+      return entry?.state === 'waiting' && (isLazy ? entry.isPaused : !isOpen(id));
     };
 
     function next() {
@@ -119,9 +129,21 @@ const Queue = (() => {
       fill();
     }
 
+    // Lets go of the result of one image, to make it again.
+    function renew(id) {
+      const entry = entries.get(id);
+      if (!entry) return;
+      drop(id);
+      Object.assign(entry, renewed(entry), { isWanted: entry.isWanted || isStopped });
+      onChange();
+      tellWaiters();
+      fill();
+    }
+
     // Ends all work at once. What is finished stays.
     function stop() {
-      isStopped = isUnfinished();
+      if (isLazy) for (const [id, entry] of entries) entry.isPaused ||= isOpen(id);
+      else isStopped = isUnfinished();
       for (const id of [...running.keys()]) drop(id);
       for (const entry of entries.values()) {
         if (entry.state === 'working') entry.state = 'waiting';
@@ -133,6 +155,7 @@ const Queue = (() => {
 
     function resume() {
       isStopped = false;
+      for (const entry of entries.values()) if (entry.isPaused) Object.assign(entry, { isWanted: true, isPaused: false });
       onChange();
       fill();
     }
@@ -143,10 +166,15 @@ const Queue = (() => {
       for (const id of ids) {
         const entry = entries.get(id);
         if (entry?.state === 'failed') Object.assign(entry, fresh());
-        if (entry?.state === 'waiting') entry.isWanted = true;
+        if (entry?.state === 'waiting') Object.assign(entry, { isWanted: true, isPaused: false });
       }
       onChange();
       fill();
+    }
+
+    // Before all results are used: those that a lazy queue has not made yet.
+    function wantAll() {
+      if (isLazy) want([...entries.keys()].filter((id) => entries.get(id).state === 'waiting'));
     }
 
     // The finished work, for restore() after images were removed.
@@ -172,11 +200,15 @@ const Queue = (() => {
 
     // How many images there are in each state, and how many of those that wait for
     // resume() are outdated. `isStopped` only while there is something to go on with.
+    // `total` leaves out those that a lazy queue has nothing to do with.
     function progress() {
       const count = { total: entries.size, waiting: 0, working: 0, done: 0, failed: 0 };
       for (const { state } of entries.values()) count[state]++;
-      const outdated = [...entries].filter(([id, { isOutdated }]) => isOutdated && !isOpen(id)).length;
-      return { ...count, outdated, isStopped: isStopped && count.waiting > 0, isBusy: [...entries.keys()].some(isOpen) };
+      const ids = [...entries.keys()];
+      const paused = ids.filter(isPaused);
+      const outdated = paused.filter((id) => entries.get(id).isOutdated).length;
+      if (isLazy) count.total -= ids.filter((id) => entries.get(id).state === 'waiting' && !isOpen(id) && !isPaused(id)).length;
+      return { ...count, outdated, isStopped: paused.length > 0, isBusy: [...entries.keys()].some(isOpen) };
     }
 
     // Until none of these images is being worked on or about to be.
@@ -187,7 +219,7 @@ const Queue = (() => {
       });
     }
 
-    return { setImages, setSettings, setActive, save, restore, stop, resume, want, open, progress, whenDone, entry: (id) => entries.get(id) ?? null };
+    return { setImages, setSettings, setActive, save, restore, renew, stop, resume, want, wantAll, open, isPaused, progress, whenDone, entry: (id) => entries.get(id) ?? null };
   }
 
   return { create };

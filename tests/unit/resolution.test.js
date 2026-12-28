@@ -58,6 +58,21 @@ test('is added to JPEG and WebP files, and nothing else is', () => {
   assert.equal(Resolution.add(plain, 'jpeg', null), plain);
 });
 
+test('PNG files say it for each meter, in a chunk of their own', () => {
+  const plain = new Uint8Array(png(picture(2, 2)));
+  const said = (unit) => png(picture(2, 2), chunk('pHYs', Buffer.from([0, 0, 0x2e, 0x23, 0, 0, 0x17, 0x12, unit])), chunk('eXIf', exifWith([600, 1], [600, 1], 2)));
+  assert.deepEqual(read(said(1), 'png'), dots(118.11, 59.06, true, false));
+  assert.deepEqual(read(said(0), 'png'), dots(600), 'only a ratio');
+  for (const [given, expected] of [[dots(300, 150), dots(118.11, 59.06, true, false)], [dots(118.11, 40, true), dots(118.11, 40, true, false)]]) {
+    const bytes = Resolution.add(plain, 'png', given);
+    assert.deepEqual(read(bytes, 'png'), expected);
+    assert.deepEqual(Cleaner.clean(bytes, 'png'), bytes, 'a valid file with nothing to remove');
+    assert.equal(Resolution.add(bytes, 'png', dots(72)), bytes);
+  }
+  // As a JPEG file it is a whole number again.
+  assert.deepEqual(read(Resolution.add(new Uint8Array(jpeg(picture())), 'jpeg', read(said(1), 'png')), 'jpeg'), dots(300, 150, false, false));
+});
+
 test('what is written here is no hidden information, but anything beside it is', () => {
   const inWebp = (exif) => Metadata.read(new Uint8Array(webpWithExif(picture(), Buffer.from(exif))), 'webp');
   for (const orientation of [1, 6]) {

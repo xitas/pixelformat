@@ -10,7 +10,7 @@ const { chunk, png, picture, tiffFile, ASCII, SHORT, LONG } = require('../../too
 
 const ROOT = path.join(__dirname, '..', '..');
 const FILE_URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
-const { Formats, Metadata } = loadScripts(['SvgFile', 'Formats', 'Metadata']);
+const { Formats, Metadata, Resolution } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution']);
 const fixture = (name) => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', name)).toString('base64');
 
 const [RED, GREEN, BLUE, YELLOW, CLEAR, WHITE] = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 0, 255], [0, 0, 0, 0], [255, 255, 255, 255]];
@@ -287,4 +287,93 @@ test('works from a file, on the page without a worker, and with no network in it
   const onPage = await convert(page, 'photo.jpg', 'jpeg', { quality: 1 });
   expect(onPage).toMatchObject({ isInWorker: false, width: 16, height: 32 });
   expectColors(onPage.quarters, [BLUE, RED, YELLOW, GREEN], 6, 'on the page');
+});
+
+test('saves no WebP file that would lose a part of the image', async ({ page }) => {
+  await page.goto('');
+  const wide = (width, format) => convert(page, 'alpha.png', format, { resize: { width, height: 4, keepRatio: false, upscale: true } });
+  expect(await wide(16_383, 'webp')).toMatchObject({ width: 16_383, type: 'image/webp' });
+  expect(await wide(16_384, 'webp')).toMatchObject({ code: 'too-many-pixels', message: expect.stringMatching(/^An image of 16384 × 4 pixels is too large for WebP, .* smaller size or another format\.$/) });
+  expect(await wide(16_384, 'jpeg')).toMatchObject({ width: 16_384, type: 'image/jpeg' });
+});
+
+// The same helpers, with an edit made of calls such as ['turn', 1].
+const crop = (page, base64, name, { edits = [], frame = null, shape = null, wanted = null } = {}) => page.evaluate(async ([base64, name, edits, frame, shape, wanted]) => {
+  const file = fileOf(base64, name);
+  const { original: picture } = await Engine.convert(file, 'png');
+  let edit = edits.reduce((all, [change, value]) => Crop[change](picture, all, value), Crop.START);
+  if (frame) edit = Crop.withFrame(picture, edit, null, frame);
+  const { blob, ...result } = await Engine.crop(file, { edit, shape, wanted });
+  return { ...result, type: blob.type, quarters: blob.type === 'image/tiff' ? null : quartersOf(await createImageBitmap(blob)), base64: await base64Of(blob) };
+}, [base64, name, edits, frame, shape, wanted]);
+
+test('cuts, turns, mirrors and resizes in the worker, and keeps the format', async ({ page }) => {
+  await page.goto('');
+  const upright = [BLUE, RED, YELLOW, GREEN]; // photo.jpg, 16 by 32 pixels, which has to be turned.
+  const turned = ([a, b, c, d]) => [c, a, d, b];
+  const mirrored = ([a, b, c, d]) => [b, a, d, c];
+  for (const [name, edits, size, colors, format] of [
+    ['photo.jpg', [['turn', 1]], [32, 16], turned(upright), 'jpeg'],
+    ['photo.jpg', [['flip']], [16, 32], mirrored(upright), 'jpeg'],
+    ['photo.jpg', [['turn', 1], ['flip']], [32, 16], mirrored(turned(upright)), 'jpeg'],
+    ['alpha.png', [['flip'], ['turn', -1]], [16, 32], turned(turned(turned(mirrored([RED, GREEN, BLUE, CLEAR])))), 'png'],
+    ['lossless.webp', [['turn', 2]], [32, 16], [CLEAR, BLUE, GREEN, RED], 'webp'],
+    ['32-bit.bmp', [['turn', 2]], [32, 16], [CLEAR, BLUE, GREEN, RED], 'bmp'],
+    ['animated.gif', [['turn', 2]], [32, 16], [YELLOW, BLUE, GREEN, RED], 'png'],
+    ['sized.svg', [['turn', 2]], [32, 16], [YELLOW, BLUE, GREEN, RED], 'png'],
+  ]) {
+    const about = `${name} ${JSON.stringify(edits)}`;
+    const result = await crop(page, fixture(name), name, { edits });
+    expect([result.width, result.height, result.format, result.type, result.isInWorker, result.isRedrawn], about).toEqual([...size, format, `image/${format}`, true, true]);
+    expectColors(result.quarters, colors, 12, about);
+    expect(result.notes.map(({ code }) => code), about).toEqual({ 'animated.gif': ['animated', 'format'], 'sized.svg': ['format'] }[name] ?? []);
+  }
+
+  // One quarter of a picture, in another size.
+  const quarter = await crop(page, fixture('photo.jpg'), 'photo.jpg', { frame: { x: 8, y: 0, width: 8, height: 16 }, wanted: { width: 4 } });
+  expect([quarter.width, quarter.height, quarter.removed.includes('location')]).toEqual([4, 8, true]);
+  expectColors(quarter.quarters, [RED, RED, RED, RED], 12, 'the quarter at the top right');
+  const large = await crop(page, fixture('alpha.png'), 'alpha.png', { shape: { width: 1, height: 1 }, wanted: { percent: 200, mayEnlarge: true } });
+  expect([large.width, large.height]).toEqual([32, 32]);
+
+  const tiff = await crop(page, fixture('picture.tif'), 'picture.tif', { edits: [['turn', 1]] });
+  const { width, height } = readTiff(Buffer.from(tiff.base64, 'base64'));
+  expect([width, height, tiff.format]).toEqual([16, 32, 'tiff']);
+
+  // Nothing to change: the same file, with its orientation still in it.
+  const same = await crop(page, fixture('photo.jpg'), 'photo.jpg', { edits: [['turn', 1], ['turn', -1]], wanted: { width: 9000 } });
+  expect(same).toMatchObject({ isKept: true, isCleaned: true, isRedrawn: false, format: 'jpeg', width: 16, height: 32 });
+  expect(Metadata.read(new Uint8Array(Buffer.from(same.base64, 'base64')), 'jpeg').orientation).toBe(6);
+});
+
+test('straightens without empty corners and without dark edges, and keeps the resolution', async ({ page }) => {
+  await page.goto('');
+  // Half red, half clear, with black in what is clear.
+  const [width, height] = [120, 80];
+  const resolution = chunk('pHYs', Buffer.from([0, 0, 0x2e, 0x23, 0, 0, 0x17, 0x12, 1]));
+  for (const isClear of [false, true]) {
+    const file = png({ width, height, at: (x) => (isClear && x >= 60 ? CLEAR : RED) }, resolution).toString('base64');
+    for (const angle of [12.3, -45]) {
+      const result = await crop(page, file, 'red.png', { edits: [['turn', 1], ['straighten', angle]] });
+      const seen = await page.evaluate(async (base64) => {
+        const image = await createImageBitmap(fileOf(base64));
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(0, 0, image.width, image.height);
+        let [leastAlpha, leastRed, clear] = [255, 255, 0];
+        for (let i = 0; i < data.length; i += 4) {
+          leastAlpha = Math.min(leastAlpha, data[i + 3]);
+          if (data[i + 3] > 16) leastRed = Math.min(leastRed, data[i]);
+          else clear++;
+        }
+        return { size: [image.width, image.height], leastAlpha, leastRed, clear: clear / (data.length / 4) };
+      }, result.base64);
+      expect(seen.size).toEqual([result.width, result.height]);
+      expect(seen.leastRed, `${isClear} ${angle}`).toBeGreaterThan(235);
+      if (isClear) expect(Math.abs(seen.clear - 0.5)).toBeLessThan(0.05);
+      else expect(seen.leastAlpha, `${angle}`).toBe(255);
+      // For a picture on its side the two numbers change places.
+      expect(Resolution.read(new Uint8Array(Buffer.from(result.base64, 'base64')), 'png')).toMatchObject({ x: 59.06, y: 118.11 });
+    }
+  }
 });
