@@ -112,10 +112,6 @@ const PngPack = (function build() {
     return result;
   }
 
-  async function deflate(data) {
-    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
-  }
-
   // The file with other pixel data in the place of the old.
   function withData(bytes, parts, packed) {
     const [first, last] = [parts.find(({ id }) => id === 'IDAT'), parts.findLast(({ id }) => id === 'IDAT')];
@@ -150,13 +146,13 @@ const PngPack = (function build() {
     }
     if (!data) return null;
     // With the filters it has, with none, and with those that suit each row.
-    let best = await deflate(data);
+    let best = await Encode.deflate(data);
     if (!undoFilters(data, layout)) return null;
     const consider = (packed) => {
       if (packed.length < best.length) best = packed;
     };
-    consider(await deflate(data));
-    if (!layout.isSimple) consider(await deflate(chooseFilters(data, layout)));
+    consider(await Encode.deflate(data));
+    if (!layout.isSimple) consider(await Encode.deflate(chooseFilters(data, layout)));
     const result = withData(bytes, parts, best);
     return result.length < bytes.length ? result : null;
   }

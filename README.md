@@ -235,6 +235,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── decode.js          # Engine: opens images, upright (global: Decode)
 │       ├── resize.js          # Engine: sizes and drawing (global: Resize)
 │       ├── encode.js          # Engine: saves pixels in a format (global: Encode)
+│       ├── compress.js        # Engine: makes files smaller in their own format (global: Compress)
 │       ├── pool.js            # Engine: several workers (global: Pool)
 │       ├── engine.js          # Engine: converts files, in workers where it can (global: Engine)
 │       ├── settings.js        # Saved settings (global: Settings)

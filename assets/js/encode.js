@@ -5,6 +5,8 @@
 //
 //   encode(source, format, { width, height }, options)   a promise of { blob, width,
 //                                                        height }
+//   deflate(bytes)                                       a promise of them as a zlib
+//                                                        stream
 //   ICON_SIZES                                           what an icon can hold
 const Encode = (function build() {
   const FORMATS = ['png', 'jpeg', 'webp', 'avif', 'bmp', 'ico', 'tiff'];
@@ -82,5 +84,5 @@ const Encode = (function build() {
     return { blob: await bytesOf(canvas, format, format === 'webp' ? webpQuality(options) : options.quality), width, height };
   }
 
-  return { encode, ICON_SIZES, source: `const Encode = (${build})();` };
+  return { encode, deflate, ICON_SIZES, source: `const Encode = (${build})();` };
 })();

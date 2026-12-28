@@ -6,7 +6,7 @@ const zlib = require('node:zlib');
 const { loadScripts, readFixture } = require('./helpers.js');
 const { chunk } = require('../../tools/make-fixtures.js');
 
-const { PngPack, Formats } = loadScripts(['SvgFile', 'Formats', 'Zip', 'PngPack']);
+const { PngPack, Formats } = loadScripts(['SvgFile', 'Formats', 'Zip', 'PngPack', 'Encode']);
 const SIGNATURE = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1');
 
 // A file with this data, unpacked, as it is.

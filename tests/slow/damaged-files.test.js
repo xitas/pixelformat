@@ -9,7 +9,7 @@ const zlib = require('node:zlib');
 const { ROOT, loadScripts, readFixture } = require('../unit/helpers.js');
 const { chunk, jpeg, makeTiffs, picture, png, riff, riffChunk, tiffFile, webpWithExif, PHOTO } = require('../../tools/make-fixtures.js');
 
-const { Cleaner, SvgFile, Formats, Metadata, Names, PngPack, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Cleaner', 'PngPack', 'TiffRead']);
+const { Cleaner, SvgFile, Formats, Metadata, Names, PngPack, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Cleaner', 'PngPack', 'TiffRead', 'Encode']);
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
 const ROUNDS = 20_000;
 
