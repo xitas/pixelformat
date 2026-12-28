@@ -4,7 +4,7 @@
 // walk with only the keyboard, the focus after dialogs, and 200% zoom.
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { fixture, photos, largePicture, parts } = require('./parts.js');
+const { fixture, grainyPicture, photos, largePicture, parts } = require('./parts.js');
 const { readZip } = require('../read-images.js');
 
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -120,7 +120,7 @@ async function eachScreen(page, check, { isPhone }) {
 // Those of Compress that Convert doesn't have.
 async function compressScreens(page, check, { isPhone }) {
   const { add, button, choose, inState, tiles } = parts(page);
-  await add(largePicture(), fixture('photo.jpg'), fixture('animated.gif'), TEXT);
+  await add(grainyPicture(), fixture('photo.jpg'), fixture('animated.gif'), TEXT);
   await expect(inState('done')).toHaveCount(2);
   await expect(inState('left-out')).toHaveCount(1);
   await check('Compress');

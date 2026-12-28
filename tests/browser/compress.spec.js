@@ -313,7 +313,7 @@ test('has the phone layout', async ({ browser, browserName, baseURL }) => {
   const problems = watch(page);
   await page.goto('#compress');
   const { add, choose, inState, button } = parts(page);
-  await add(largePicture(), fixture('photo.jpg'), fixture('animated.gif'));
+  await add(grainyPicture(), fixture('photo.jpg'), fixture('animated.gif'));
   await expect(inState('done')).toHaveCount(2);
   await expect(page.getByText('Better picture')).toBeVisible();
   await checkSizes(page);
