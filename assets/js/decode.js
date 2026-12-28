@@ -4,7 +4,7 @@
 // in a worker, except for what needs an <img>, which only the page has.
 //
 //   open(blob, bytes, type, orientation)   a promise of { image, width, height,
-//                                          close, isTurned }, or fails with a
+//                                          close, isTurned, notes }, or fails with a
 //                                          Formats.ImageError
 //   turn(image, width, height, orientation)   a canvas with the image upright
 //   checkFile(size, type)                  fails when a file is too large
@@ -60,10 +60,14 @@ const Decode = (function build() {
     return new Blob([header, content], { type: Formats.TYPES.ico.mime });
   }
 
+  // iPhones save photos in this format, so many people have such files.
+  const NO_HEIC = 'This browser can’t open HEIC photos. Open this page in Safari 17 or later, or export the photo as JPEG first. '
+    + 'On an iPhone, Settings > Camera > Formats > Most Compatible makes new photos JPEG.';
+
   async function explain(type) {
     const { name } = Formats.TYPES[type];
     const isKnown = type in Support.SAMPLES && (await Support.canOpen(type));
-    if (['heic', 'jxl', 'tiff', 'avif', 'webp'].includes(type) && !isKnown) return new Formats.ImageError('unsupported', `This browser can’t open ${name} images.`);
+    if (['heic', 'jxl', 'avif', 'webp'].includes(type) && !isKnown) return new Formats.ImageError('unsupported', type === 'heic' ? NO_HEIC : `This browser can’t open ${name} images.`);
     return new Formats.ImageError('damaged', `This ${name} file is damaged and can’t be opened.`);
   }
 
@@ -72,6 +76,7 @@ const Decode = (function build() {
   // needs an <img> fails with the code "needs-page".
   async function open(blob, bytes, type, orientation = 1) {
     if (type === 'svg') return openSvg(bytes);
+    if (type === 'tiff') return openTiff(bytes);
     const claimed = Formats.dimensions(bytes, type);
     if (claimed && claimed.width * claimed.height > MAX_PIXELS) {
       throw new Formats.ImageError('too-many-pixels', `This image has ${claimed.width} × ${claimed.height} pixels, which is too large to open.`);
@@ -99,6 +104,19 @@ const Decode = (function build() {
     const turned = turn(image, width, height, orientation);
     close();
     return { image: turned, width: turned.width, height: turned.height, isTurned: true, close() {} };
+  }
+
+  // In every browser with the same code, as most can't open these.
+  async function openTiff(bytes) {
+    const { width, height, data, orientation, page, pages, isDamaged } = TiffRead.read(bytes);
+    const notes = [];
+    if (pages > 1) notes.push({ code: 'pages', text: `Page ${page} of ${pages}. The other pages were not converted.` });
+    if (isDamaged) notes.push({ code: 'damaged-parts', text: 'This file is damaged, so parts of the image are missing.' });
+    const image = await createImageBitmap(new ImageData(data, width, height));
+    if (orientation === 1) return { image, width, height, notes, close: () => image.close() };
+    const turned = turn(image, width, height, orientation);
+    image.close();
+    return { image: turned, width: turned.width, height: turned.height, notes, close() {} };
   }
 
   async function openSvg(bytes) {

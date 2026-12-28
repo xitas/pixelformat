@@ -8,13 +8,27 @@ const Images = (() => {
   const HEAD = 65536;
   const AT_ONCE = 16;
 
+  // TIFF files often have their directory at the end. Returns a file with only that.
+  async function directoryOf(file, bytes) {
+    const isLittle = bytes[0] === 0x49;
+    const view = new DataView(bytes.buffer);
+    const start = view.getUint32(4, isLittle);
+    const directory = new Uint8Array(await file.slice(start, start + HEAD).arrayBuffer());
+    const all = new Uint8Array(8 + directory.length);
+    all.set(bytes.subarray(0, 8));
+    all.set(directory, 8);
+    new DataView(all.buffer).setUint32(4, 8, isLittle);
+    return all;
+  }
+
   // What the first bytes tell, promised as { type, pixels }: one of Formats.TYPES or
   // null, and how many pixels the file has, or may have where only its size can
   // tell.
   async function look(file) {
     try {
-      const bytes = new Uint8Array(await file.slice(0, HEAD).arrayBuffer());
+      let bytes = new Uint8Array(await file.slice(0, HEAD).arrayBuffer());
       const { type } = Formats.detect(bytes);
+      if (type === 'tiff' && file.size > HEAD) bytes = await directoryOf(file, bytes);
       if (!type) return { type, pixels: 0 };
       const size = Formats.dimensions(bytes, type);
       return { type, pixels: size ? size.width * size.height : file.size * 4 };

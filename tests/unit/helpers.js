@@ -31,6 +31,7 @@ const FILES = {
   Support: 'support.js',
   SvgFile: 'svg-file.js',
   Theme: 'theme.js',
+  TiffRead: 'tiff-read.js',
   Tools: 'tools.js',
   Undo: 'undo.js',
   Views: 'views.js',
@@ -39,7 +40,7 @@ const FILES = {
 };
 
 // Those that know nothing of the page or the app, in the order they load.
-const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Writers', 'Support', 'Decode', 'Resize', 'Encode', 'Pool', 'Engine'];
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Pool', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.

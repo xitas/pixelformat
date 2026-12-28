@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
 const { readBmp, readTiff, readIco } = require('../read-images.js');
 const { loadScripts } = require('../unit/helpers.js');
-const { chunk, png, picture } = require('../../tools/make-fixtures.js');
+const { chunk, png, picture, tiffFile, ASCII, SHORT, LONG } = require('../../tools/make-fixtures.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FILE_URL = pathToFileURL(path.join(ROOT, 'index.html')).href;
@@ -93,8 +93,15 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
   expect(other.notes?.map(({ code }) => code)).toEqual(['color-profile']);
 
   const tiff = await convert(page, 'picture.tif', 'png');
-  if (readable.tiff) expectColors(tiff.quarters, QUARTERS, 0, 'TIFF');
-  else expect(tiff).toEqual({ code: 'unsupported', message: 'This browser can’t open TIFF images.' });
+  expectColors(tiff.quarters, QUARTERS, 0, 'TIFF');
+  expect(tiff).toMatchObject({ isInWorker: true, notes: [], original: { type: 'tiff', width: 32, height: 16, hasTransparency: false } });
+  const pages = await convert(page, 'tiff-pages.tif', 'png');
+  expect(pages.notes).toEqual([{ code: 'pages', text: 'Page 1 of 5. The other pages were not converted.' }]);
+  expect(await convert(page, 'tiff-turned.tif', 'png')).toMatchObject({ width: 21, height: 35, notes: [], isInWorker: true });
+  expect(await convert(page, 'tiff-rgba-deflate.tif', 'png')).toMatchObject({ original: { hasTransparency: true } });
+  const main = [[256, SHORT, [1]], [257, SHORT, [1]], [258, SHORT, [8]], [262, SHORT, [1]], [273, LONG, [0]], [279, LONG, [1]], [0x8773, ASCII, 'Some colors']];
+  const profiled = await page.evaluate((base64) => convert(base64, 'png'), tiffFile({ main }, { pixelData: Buffer.from([90]) }).toString('base64'));
+  expect(profiled.notes).toEqual([{ code: 'color-profile', text: 'This image had a color profile, which can’t be used yet. Its colors may look different.' }]);
   const cut = await convert(page, 'truncated.jpg', 'png');
   if (cut.code) expect(cut).toEqual({ code: 'damaged', message: 'This JPEG file is damaged and can’t be opened.' });
   else expect(cut.notes.map(({ code }) => code)).toEqual(['cut-off']);
@@ -106,6 +113,33 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
     expect(notes.map(({ code }) => code), type).toEqual(type === 'webp' ? ['orientation'] : []);
     if (type === 'webp') expect(metadata.orientation).toBe(6);
   }
+});
+
+test('opens HEIC where the browser can, and says what to do elsewhere', async ({ page }) => {
+  await page.goto('');
+  const convertSample = () => page.evaluate(() => convert(Support.SAMPLES.heic, 'png', {}, 'IMG_1.HEIC'));
+  const opened = { type: 'image/png', name: 'IMG_1.png', width: 64, height: 64, original: { type: 'heic' }, notes: [] };
+  if (await page.evaluate(() => Support.canOpen('heic'))) {
+    expect(await convertSample()).toMatchObject(opened);
+    return;
+  }
+  expect(await convertSample()).toEqual({
+    code: 'unsupported',
+    message: 'This browser can’t open HEIC photos. Open this page in Safari 17 or later, or export the photo as JPEG first. On an iPhone, Settings > Camera > Formats > Most Compatible makes new photos JPEG.',
+  });
+  await expect(page.locator('#can-open')).toContainText('PNG');
+  await expect(page.locator('#can-open')).not.toContainText('HEIC');
+
+  // As in a browser that can, but only on the page and with an <img>.
+  await page.addInitScript(() => {
+    const picture = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+    const png = new Blob([Uint8Array.from(atob(picture.toDataURL().split(',')[1]), (char) => char.charCodeAt(0))], { type: 'image/png' });
+    const create = URL.createObjectURL;
+    URL.createObjectURL = (blob) => create.call(URL, blob.type === 'image/heic' ? png : blob);
+  });
+  await page.reload();
+  await expect(page.locator('#can-open')).toContainText('HEIC');
+  expect(await convertSample()).toMatchObject({ ...opened, isInWorker: false });
 });
 
 test('saves every format, without hidden information', async ({ page }) => {

@@ -22,6 +22,8 @@ const Support = (function build() {
     tiff: 'SUkqAAgAAAAJAAABAwABAAAAAgAAAAEBAwABAAAAAQAAAAIBAwADAAAAegAAAAMBAwABAAAAAQAAAAYBAwABAAAAAgAAABEBBAABAAAAgAAAABUBAwABAAAAAwAAABYBAwABAAAAAQAAABcBBAABAAAABgAAAAAAAAAIAAgACAD/AAAA/wA=',
     avif: 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADybWV0YQAAAAAAAAAoaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAGxpYmF2aWYAAAAADnBpdG0AAAAAAAEAAAAeaWxvYwAAAABEAAABAAEAAAABAAABGgAAAB0AAAAoaWluZgAAAAAAAQAAABppbmZlAgAAAAABAABhdjAxQ29sb3IAAAAAamlwcnAAAABLaXBjbwAAABRpc3BlAAAAAAAAAAIAAAACAAAAEHBpeGkAAAAAAwgICAAAAAxhdjFDgQ0MAAAAABNjb2xybmNseAACAAIAAYAAAAAXaXBtYQAAAAAAAAABAAEEAQKDBAAAACVtZGF0EgAKCBgANogQEAwgMg8f8D///8WfhwB8+ErK42A=',
     jxl: '/woIELASCAgQAFwASxLFgkWAHL0xqnCBCV0qDp901Te/5QM=',
+    // 64 by 64 pixels, made with libheif.
+    heic: 'AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAVZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAABegABAAAAAAAAABwAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAA5waXRtAAAAAAABAAAA1mlwcnAAAAC3aXBjbwAAAHhodmNDAQNwAAAAkAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAAAAMAAAMAHroCQGEAAQArQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbqSSmubgIaDAgAAAMAyAAAAwAIQGIAAQAHRAHBcrAiQAAAABNjb2xybmNseAABAA0ABoAAAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAXaXBtYQAAAAAAAAABAAEEgQIDBAAAACRtZGF0AAAAGCgBrxOA5TPAn//l4o//qxzw+zICtUPU+A==',
   };
   const SIDES = [65535, 32767, 16384, 8192, 4096];
   const SAFE = { side: 4096, area: 4096 * 4096 }; // Every browser has these.
@@ -121,19 +123,23 @@ const Support = (function build() {
 
   // ===== What it can read and save =====
 
+  // On the page also with an <img>, as Decode does.
   const canOpen = (type) => once(`open ${type}`, async () => {
-    try {
-      (await openBitmap(sample(type))).close();
-      return true;
-    } catch {
-      return false;
+    for (const open of typeof document === 'undefined' ? [openBitmap] : [openBitmap, openImage]) {
+      try {
+        (await open(sample(type))).close?.();
+        return true;
+      } catch {
+        // The next one may do it.
+      }
     }
+    return false;
   });
 
-  // null means that only trying it with a file will tell.
+  // TIFF files are read by TiffRead.
   async function readable() {
-    const [webp, avif, tiff, jxl] = await Promise.all(['webp', 'avif', 'tiff', 'jxl'].map(canOpen));
-    return { png: true, jpeg: true, gif: true, bmp: true, ico: true, svg: true, webp, avif, tiff, jxl, heic: null };
+    const [webp, avif, jxl, heic] = await Promise.all(['webp', 'avif', 'jxl', 'heic'].map(canOpen));
+    return { png: true, jpeg: true, gif: true, bmp: true, ico: true, svg: true, tiff: true, webp, avif, jxl, heic };
   }
 
   const saved = (type, quality) => once(`save ${type} ${quality}`, async () => {

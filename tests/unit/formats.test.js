@@ -10,7 +10,7 @@ const ascii = (text) => new Uint8Array(Buffer.from(text, 'latin1'));
 const FIXTURES = {
   'alpha.png': ['png', 32, 16], 'photo.jpg': ['jpeg', 32, 16], 'progressive.jpg': ['jpeg', 32, 16], 'truncated.jpg': ['jpeg', 32, 16],
   'hostile-exif.jpg': ['jpeg', 32, 16], 'animated.gif': ['gif', 32, 16], 'lossy.webp': ['webp', 32, 16], 'lossless.webp': ['webp', 32, 16],
-  '24-bit.bmp': ['bmp', 32, 16], '32-bit.bmp': ['bmp', 32, 16], 'sizes.ico': ['ico', 48, 48], 'picture.tif': ['tiff'], 'sized.svg': ['svg'], 'unsized.svg': ['svg'],
+  '24-bit.bmp': ['bmp', 32, 16], '32-bit.bmp': ['bmp', 32, 16], 'sizes.ico': ['ico', 48, 48], 'picture.tif': ['tiff', 32, 16], 'tiff-rgb-lzw.tif': ['tiff', 35, 21], 'sized.svg': ['svg'], 'unsized.svg': ['svg'],
 };
 
 test('knows every fixture and its size by its bytes', () => {
@@ -26,6 +26,8 @@ test('knows the formats without a fixture', () => {
   assert.equal(Formats.detect(sample('avif')).type, 'avif');
   assert.deepEqual(Formats.dimensions(sample('avif'), 'avif'), { width: 2, height: 2 });
   assert.equal(Formats.detect(sample('jxl')).type, 'jxl');
+  assert.equal(Formats.detect(sample('heic')).type, 'heic');
+  assert.deepEqual(Formats.dimensions(sample('heic'), 'heic'), { width: 64, height: 64 });
   assert.equal(Formats.detect(ascii('\0\0\0\x0cJXL \r\n\x87\n')).type, 'jxl');
   const boxes = (...brands) => ascii(`\0\0\0${String.fromCharCode(12 + brands.length * 4)}ftyp${brands[0]}\0\0\0\0${brands.slice(1).join('')}`);
   assert.equal(Formats.detect(boxes('heic', 'mif1')).type, 'heic');

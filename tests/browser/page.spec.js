@@ -5,6 +5,10 @@ const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
 const { checkSizes } = require('./parts.js');
 
+// Recording a trace fetches the blob: images from the page. The policy blocks that,
+// which would count as an error of the page.
+test.use({ trace: 'off' });
+
 const FILE_URL = pathToFileURL(path.join(__dirname, '..', '..', 'index.html')).href;
 const DARK = 'rgb(28, 28, 28)';
 const LIGHT = 'rgb(242, 242, 242)';
@@ -73,7 +77,8 @@ async function checkPage(context, url, networkUrl) {
     const home = new URL('.', page.url()).href;
     // Firefox does not report file: loads, only network requests.
     if (url === networkUrl) expect(requests).toContain(`${home}assets/js/app.js`);
-    expect(requests.filter((request) => !request.startsWith(home))).toEqual([]);
+    // A blob: address is a file in the page's own memory.
+    expect(requests.filter((request) => !request.startsWith(home) && !request.startsWith('blob:'))).toEqual([]);
     expect(problems).toEqual([]);
   });
 

@@ -463,11 +463,10 @@ const Shell = (() => {
 
   // What this browser can open and save, on the empty page.
   async function showFormats() {
-    const names = (support, value) => Object.keys(Formats.TYPES).filter((type) => support[type] === value).map((type) => Formats.TYPES[type].name);
+    const names = (support) => Labels.list(Object.keys(Formats.TYPES).filter((type) => support[type]).map((type) => Formats.TYPES[type].name));
     const [readable, writable] = await Promise.all([Support.readable(), Support.writable()]);
-    const maybe = names(readable, null);
-    Dom.setText(Dom.$('can-open'), Labels.list(names(readable, true)) + (maybe.length ? `. ${Labels.list(maybe)} in some browsers` : ''));
-    Dom.setText(Dom.$('can-save'), Labels.list(names(writable, true)));
+    Dom.setText(Dom.$('can-open'), names(readable));
+    Dom.setText(Dom.$('can-save'), names(writable));
   }
 
   return { start };

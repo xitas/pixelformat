@@ -74,6 +74,7 @@ function unzip(bytes) {
 test('adds images by picker, drop and paste, and compares them', async ({ page }) => {
   await page.goto('');
   await expect(page.locator('#can-open')).toContainText('PNG, JPEG, WebP');
+  await expect(page.locator('#can-open')).toContainText('TIFF');
   await expect(page.locator('#can-save')).toContainText('PNG, JPEG');
 
   await test.step('three ways in', async () => {
@@ -370,7 +371,7 @@ test('shows originals as they are converted, and says what was special', async (
     new MutationObserver(() => said.push(document.getElementById('announce').textContent)).observe(document.getElementById('announce'), { childList: true, characterData: true, subtree: true });
   });
   // Browsers show this one on its side.
-  await add(page, { name: 'turned.webp', mimeType: '', buffer: Buffer.from(Support.SAMPLES.webp, 'base64') }, fixture('animated.gif'), fixture('truncated.jpg'), fixture('unsized.svg'), fixture('sizes.ico'));
+  await add(page, { name: 'turned.webp', mimeType: '', buffer: Buffer.from(Support.SAMPLES.webp, 'base64') }, fixture('animated.gif'), fixture('truncated.jpg'), fixture('unsized.svg'), fixture('sizes.ico'), fixture('tiff-pages.tif'));
   await expect(page.locator('#image-notes')).toHaveText(/orientation tag/);
   for (const side of ['before', 'after']) await expect.poll(() => naturalSize(page, side), side).toEqual([1, 2]);
   await tiles(page).nth(1).click();
@@ -382,6 +383,9 @@ test('shows originals as they are converted, and says what was special', async (
   await expect(page.locator('#image-about')).toContainText(/^1024 × 512 pixels/);
   await tiles(page).nth(4).click();
   await expect.poll(() => naturalSize(page, 'before')).toEqual([48, 48]);
+  await tiles(page).nth(5).click();
+  await expect(page.locator('#image-notes')).toHaveText('Page 1 of 5. The other pages were not converted.');
+  for (const side of ['before', 'after']) await expect.poll(() => naturalSize(page, side), side).toEqual([35, 21]);
   await expect.poll(() => page.evaluate(() => said.some((text) => /^turned\.webp converted, \d+ bytes, /.test(text)))).toBe(true);
 });
 

@@ -35,6 +35,7 @@ const join = (...parts) => Buffer.concat(parts);
 const [ASCII, SHORT, LONG, RATIONAL] = [2, 3, 4, 5];
 
 // directories: { main, exif, gps } of [tag, type, values] in the order of tags.
+// pixelData: the strips or tiles, one or a list.
 function tiffFile({ main, exif, gps }, { isLittle = true, pixelData = null } = {}) {
   const [n16, n32] = isLittle ? [le16, le32] : [be16, be32];
   const encode = (type, values) => {
@@ -55,7 +56,12 @@ function tiffFile({ main, exif, gps }, { isLittle = true, pixelData = null } = {
   };
   point(0x8769, starts[1]);
   point(0x8825, starts[2]);
-  if (pixelData) point(273, end);
+  const blocks = pixelData ? [pixelData].flat() : [];
+  if (blocks.length) {
+    let next = end;
+    const offsets = blocks.map(({ length }) => (next += length) - length);
+    for (const entry of encoded[0]) if (entry.tag === 273 || entry.tag === 324) entry.data = n32(...offsets);
+  }
   const written = encoded.flatMap((list, i) => {
     if (!list) return [];
     let free = starts[i] + 6 + list.length * 12;
@@ -71,7 +77,7 @@ function tiffFile({ main, exif, gps }, { isLittle = true, pixelData = null } = {
     });
     return [n16(list.length), ...entries, n32(0), ...extra];
   });
-  return join(text(isLittle ? 'II' : 'MM'), n16(42), n32(8), ...written, pixelData ?? Buffer.alloc(0));
+  return join(text(isLittle ? 'II' : 'MM'), n16(42), n32(8), ...written, ...blocks);
 }
 
 const PHOTO = {
@@ -276,6 +282,157 @@ function tiff(image, isLittle) {
   return tiffFile({ main }, { isLittle, pixelData });
 }
 
+// ===== More kinds of TIFF =====
+
+const chunksOf = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+function packBits(data) {
+  const parts = [];
+  for (let at = 0; at < data.length; ) {
+    let same = 1;
+    while (same < 128 && data[at + same] === data[at]) same++;
+    if (same > 1) parts.push(u8(257 - same, data[at]));
+    else {
+      while (same < 128 && at + same < data.length && data[at + same] !== data[at + same - 1]) same++;
+      parts.push(u8(same - 1), data.subarray(at, at + same));
+    }
+    at += same;
+  }
+  return join(...parts);
+}
+
+function lzw(data) {
+  const bits = new Bits();
+  let codes = new Map();
+  let size = 9;
+  let last = '';
+  const codeOf = (part) => (part.length === 1 ? part.charCodeAt(0) : codes.get(part));
+  bits.put(256, size);
+  for (const char of data.toString('latin1')) {
+    if (codeOf(last + char) !== undefined) {
+      last += char;
+      continue;
+    }
+    bits.put(codeOf(last), size);
+    codes.set(last + char, 258 + codes.size);
+    last = char;
+    if (codes.size + 258 === 4094) {
+      bits.put(256, size);
+      codes = new Map();
+      size = 9;
+    } else if (codes.size + 258 >= 2 ** size) size++;
+  }
+  bits.put(codeOf(last), size);
+  if (codes.size + 259 >= 2 ** size) size++;
+  bits.put(257, size);
+  return Buffer.from(bits.held.padEnd(Math.ceil(bits.held.length / 8) * 8, '0').match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+}
+
+const [NONE, LZW, DEFLATE, PACKBITS] = [1, 5, 8, 32773];
+const PACK = { [NONE]: (data) => data, [LZW]: lzw, [DEFLATE]: (data) => zlib.deflateSync(data, { level: 0 }), [PACKBITS]: packBits };
+
+// at(x, y) gives the channels as they are stored. `tile` is the side of the tiles;
+// without it there are strips of `rows` rows.
+function tiffOf({ width, height, at, bits, photometric, samples, compression = NONE, isPredicted = false, isPlanar = false, tile = 0, rows = 8, isLittle = true, extra = null, palette = null, orientation = 1 }) {
+  const [across, down] = tile ? [tile, tile] : [width, rows];
+  const step = isPlanar ? 1 : samples;
+  const limit = 2 ** bits;
+  const block = (left, top, plane) => {
+    const count = tile ? tile : Math.min(rows, height - top);
+    return PACK[compression](join(...Array.from({ length: count }, (_, y) => {
+      const row = Array.from({ length: across }, (__, x) => {
+        const all = left + x < width && top + y < height ? at(left + x, top + y) : Array(samples).fill(0);
+        return isPlanar ? [all[plane]] : all;
+      }).flat();
+      const values = isPredicted ? row.map((value, i) => (i < step ? value : (value - row[i - step] + limit) % limit)) : row;
+      if (bits === 16) return (isLittle ? le16 : be16)(...values);
+      if (bits === 8) return u8(...values);
+      const digits = values.map((value) => value.toString(2).padStart(bits, '0')).join('');
+      return u8(...digits.padEnd(Math.ceil(digits.length / 8) * 8, '0').match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+    })));
+  };
+  const blocks = [];
+  for (let plane = 0; plane < (isPlanar ? samples : 1); plane++) for (let y = 0; y < height; y += down) for (let x = 0; x < width; x += across) blocks.push(block(x, y, plane));
+  const none = blocks.map(() => 0);
+  const counts = blocks.map(({ length }) => length);
+  const main = [
+    [256, SHORT, [width]], [257, SHORT, [height]], [258, SHORT, Array(samples).fill(bits)], [259, SHORT, [compression]], [262, SHORT, [photometric]],
+    !tile && [273, LONG, none], [274, SHORT, [orientation]], [277, SHORT, [samples]], !tile && [278, SHORT, [rows]], !tile && [279, LONG, counts],
+    [284, SHORT, [isPlanar ? 2 : 1]], isPredicted && [317, SHORT, [2]], palette && [320, SHORT, palette],
+    tile && [322, SHORT, [tile]], tile && [323, SHORT, [tile]], tile && [324, LONG, none], tile && [325, LONG, counts], extra !== null && [338, SHORT, [extra]],
+  ].filter(Boolean);
+  return tiffFile({ main }, { isLittle, pixelData: blocks });
+}
+
+// The same page again and again, for a file that begins with "II". A smaller copy
+// comes last, which is no page.
+function withPages(file, count) {
+  const first = file.readUInt32LE(4);
+  const size = 2 + file.readUInt16LE(first) * 12;
+  const page = file.subarray(first + 2, first + size);
+  const pages = Array.from({ length: count }, (_, i) => join(file.subarray(first, first + 2), page, le32(file.length + (i + 1) * (size + 4))));
+  const copy = join(le16(2), le16(254, LONG), le32(1, 1), le16(256, SHORT), le32(1, 1), le32(0));
+  const all = join(file, ...pages, copy);
+  all.writeUInt32LE(file.length, 4);
+  return all;
+}
+
+// Each with { bytes, width, height, at(x, y) }, where at() gives the color that is
+// meant as [r, g, b, a]. No two pixels beside each other are the same.
+function makeTiffs() {
+  const [width, height] = [35, 21];
+  const made = {};
+  const add = (name, options, meaning) => (made[`tiff-${name}.tif`] = { bytes: tiffOf({ width, height, ...options }), width, height, at: meaning });
+  const color = (x, y) => [x * 7, y * 12, (x * y * 5) % 256];
+  const gray = (x, y) => (x * 7 + y * 3) % 256;
+  const opacity = (x, y) => (x * 7 + y) % 256;
+  const same = (value, a = 255) => [value, value, value, a];
+  const wide = (value) => value * 257;
+
+  // Black and white, and gray.
+  const isDark = (x, y) => (x * y) % 3 === 0;
+  add('1-bit-white-is-0', { bits: 1, photometric: 0, samples: 1, at: (x, y) => [isDark(x, y) ? 1 : 0] }, (x, y) => same(isDark(x, y) ? 0 : 255));
+  add('1-bit-packbits', { bits: 1, photometric: 1, samples: 1, compression: PACKBITS, at: (x, y) => [isDark(x, y) ? 0 : 1] }, (x, y) => same(isDark(x, y) ? 0 : 255));
+  add('gray-4-bit-deflate', { bits: 4, photometric: 1, samples: 1, compression: DEFLATE, at: (x, y) => [(x + y) % 16] }, (x, y) => same(((x + y) % 16) * 17));
+  add('gray-8-bit-white-is-0', { bits: 8, photometric: 0, samples: 1, compression: PACKBITS, at: (x, y) => [gray(x, y)] }, (x, y) => same(255 - gray(x, y)));
+  add('gray-16-bit-lzw-predictor', { bits: 16, photometric: 1, samples: 1, compression: LZW, isPredicted: true, isLittle: false, at: (x, y) => [wide(gray(x, y)) - (gray(x, y) ? 100 : 0)] }, (x, y) => same(gray(x, y)));
+  add('gray-opacity', { bits: 8, photometric: 1, samples: 2, extra: 2, at: (x, y) => [gray(x, y), opacity(x, y)] }, (x, y) => same(gray(x, y), opacity(x, y)));
+
+  // Colors by number.
+  const paletteOf = (size) => [0, 1, 2].flatMap((part) => Array.from({ length: size }, (_, i) => wide([i * (255 / (size - 1)), 255 - i * (255 / (size - 1)), (i * 85) % 256][part])));
+  const colored = (size, i) => [...[0, 1, 2].map((part) => paletteOf(size)[part * size + i] / 257), 255];
+  add('palette-1-bit', { bits: 1, photometric: 3, samples: 1, palette: paletteOf(2), at: (x, y) => [(x + y) % 2] }, (x, y) => colored(2, (x + y) % 2));
+  add('palette-4-bit-packbits', { bits: 4, photometric: 3, samples: 1, compression: PACKBITS, palette: paletteOf(16), at: (x, y) => [(x + y) % 16] }, (x, y) => colored(16, (x + y) % 16));
+  add('palette-8-bit-lzw-tiles', { bits: 8, photometric: 3, samples: 1, compression: LZW, tile: 16, palette: paletteOf(256), at: (x, y) => [gray(x, y)] }, (x, y) => colored(256, gray(x, y)));
+
+  // Red, green and blue.
+  const rgb = { bits: 8, photometric: 2, samples: 3, at: color };
+  const opaque = (x, y) => [...color(x, y), 255];
+  add('rgb', rgb, opaque);
+  add('rgb-lzw-predictor', { ...rgb, compression: LZW, isPredicted: true }, opaque);
+  add('rgb-lzw', { ...rgb, compression: LZW, rows: height }, opaque);
+  add('rgb-deflate-predictor-tiles', { ...rgb, compression: DEFLATE, isPredicted: true, tile: 16, isLittle: false }, opaque);
+  add('rgb-planar-packbits', { ...rgb, compression: PACKBITS, isPlanar: true }, opaque);
+  const rgb16 = { ...rgb, bits: 16, at: (x, y) => color(x, y).map(wide) };
+  add('rgb-16-bit', { ...rgb16, isLittle: false }, opaque);
+  add('rgb-16-bit-deflate-predictor', { ...rgb16, compression: DEFLATE, isPredicted: true }, opaque);
+  add('rgb-16-bit-planar-lzw-predictor-tiles', { ...rgb16, compression: LZW, isPredicted: true, isPlanar: true, tile: 16, isLittle: false }, opaque);
+
+  // With opacity. Where it is multiplied into the colors, some of them is lost.
+  const clear = (x, y) => [...color(x, y), opacity(x, y)];
+  const multiplied = (x, y) => [...color(x, y).map((value) => Math.round((value * opacity(x, y)) / 255)), opacity(x, y)];
+  const divided = (x, y) => multiplied(x, y).map((value, i) => (i < 3 && opacity(x, y) ? Math.min(255, Math.round((value * 255) / opacity(x, y))) : value));
+  add('rgba-deflate', { ...rgb, samples: 4, extra: 2, compression: DEFLATE, at: clear }, clear);
+  add('rgba-multiplied-lzw', { ...rgb, samples: 4, extra: 1, compression: LZW, at: multiplied }, divided);
+  add('rgba-16-bit-multiplied', { ...rgb16, samples: 4, extra: 1, at: (x, y) => multiplied(x, y).map(wide) }, divided);
+  add('rgbx', { ...rgb, samples: 4, extra: 0, at: clear }, opaque);
+
+  add('turned', { ...rgb, orientation: 6 }, opaque);
+  add('pages', { ...rgb, compression: PACKBITS }, opaque);
+  made['tiff-pages.tif'].bytes = withPages(made['tiff-pages.tif'].bytes, 5);
+  return made;
+}
+
 // ===== SVG =====
 
 const svg = (attributes) => `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>
@@ -305,6 +462,7 @@ function makeAll() {
       { size: 32, data: iconBitmap(picture(32, 32, [GREEN, GREEN, GREEN, GREEN])) },
     ),
     'picture.tif': tiff(image, false),
+    ...Object.fromEntries(Object.entries(makeTiffs()).map(([name, { bytes }]) => [name, bytes])),
     'sized.svg': Buffer.from(svg('width="32" height="16"')),
     'unsized.svg': Buffer.from(svg('viewBox="0 0 32 16"')),
   };
@@ -320,7 +478,7 @@ function samples() {
   };
 }
 
-module.exports = { makeAll, samples, tiffFile, chunk, png, jpeg, webpWithExif, riff, riffChunk, picture, PHOTO, ASCII, SHORT, LONG, RATIONAL };
+module.exports = { makeAll, makeTiffs, tiffOf, samples, tiffFile, chunk, png, jpeg, webpWithExif, riff, riffChunk, picture, PHOTO, ASCII, SHORT, LONG, RATIONAL };
 
 async function main() {
   if (process.argv.includes('--samples')) {
