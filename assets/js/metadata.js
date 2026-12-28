@@ -6,6 +6,8 @@
 //
 //   read(bytes, type)            { isChecked, orientation, make, model, date,
 //                                software, hasLocation, position, hasExif, … }
+//                                `hasExif` is false when that says no more than how to
+//                                show the picture: its orientation and resolution
 //   exifNumbers(bytes, type, tags)   the first number of each of these tags of the
 //                                main directory, or null for each that is missing
 //   kinds(metadata)              the kinds there are: ['location', 'camera', …]
@@ -20,6 +22,10 @@ const Metadata = (function build() {
     make: 0x10f, model: 0x110, orientation: 0x112, software: 0x131, changed: 0x132, xmp: 0x2bc,
     iptc: 0x83bb, icc: 0x8773, exif: 0x8769, gps: 0x8825, taken: 0x9003,
   };
+
+  // How to show a picture, with the type each has: orientation, resolution and its unit.
+  const [SHORT, RATIONAL] = [3, 5];
+  const DISPLAY = new Map([[0x112, SHORT], [0x11a, RATIONAL], [0x11b, RATIONAL], [0x128, SHORT]]);
 
   const latin = (bytes) => new TextDecoder('latin1').decode(bytes);
 
@@ -70,7 +76,25 @@ const Metadata = (function build() {
       return all.split('\0')[0].replace(/\p{Cc}/gu, ' ').trim() || null;
     }
 
-    return { first: view.getUint32(4, isLittle), directory, number, text };
+    // Whether there is nothing at all but this directory with how to show the picture:
+    // no other entry or directory, and no byte that is not part of these.
+    function isDisplayOnly(entries) {
+      const count = view.getUint16(8, isLittle);
+      const listEnd = 10 + count * 12;
+      if (view.getUint32(4, isLittle) !== 8 || entries.size !== count) return false;
+      // Some end here, without the offset of a next directory.
+      const end = bytes.length === listEnd ? listEnd : listEnd + 4;
+      if (end > bytes.length || (end > listEnd && view.getUint32(listEnd, isLittle) !== 0)) return false;
+      const values = new Set();
+      for (const [tag, { type, length, start, end: after }] of entries) {
+        if (DISPLAY.get(tag) !== type || length !== 1) return false;
+        if (type === RATIONAL) values.add(start);
+        else if (view.getUint16(after)) return false; // The rest of its four bytes.
+      }
+      return bytes.length === end + values.size * 8 && [...values].every((start) => start >= end && (start - end) % 8 === 0);
+    }
+
+    return { first: view.getUint32(4, isLittle), directory, number, text, isDisplayOnly };
   }
 
   // "2024:05:06 07:08:09" as "2024-05-06 07:08:09". Cameras without a clock write zeros.
@@ -109,6 +133,7 @@ const Metadata = (function build() {
     // Any of them, as a position that can't be read may still say something.
     if ([1, 2, 3, 4].some((tag) => gps.has(tag))) result.hasLocation = true;
     result.position = readPosition(tiff, gps);
+    result.hasExif = !tiff.isDisplayOnly(main);
     return main;
   }
 
@@ -118,10 +143,11 @@ const Metadata = (function build() {
   }
 
   function readInto(result, bytes, type) {
+    let isRead = false;
     const exif = (part) => {
-      if (result.hasExif) return;
       result.hasExif = true;
-      readExif(part, result);
+      if (!isRead) readExif(part, result);
+      isRead = true;
     };
     const begins = (part, text) => latin(part.subarray(0, text.length)) === text;
 

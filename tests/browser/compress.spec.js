@@ -4,9 +4,9 @@ const { test, expect } = require('@playwright/test');
 const { checkSizes, fixture, grainyPicture, largePicture, parts, watch } = require('./parts.js');
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
-const { chunk, picture, png, riff, riffChunk, tiffOf } = require('../../tools/make-fixtures.js');
+const { chunk, picture, png, riff, riffChunk, tiffFile, tiffOf, ASCII, RATIONAL, SHORT } = require('../../tools/make-fixtures.js');
 
-const { Formats, Metadata, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'TiffRead']);
+const { Formats, Metadata, Resolution, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'TiffRead']);
 const file = (name, bytes) => ({ name, mimeType: '', buffer: Buffer.from(bytes) });
 const LARGE_TIFF = tiffOf({ width: 400, height: 300, bits: 8, photometric: 2, samples: 3, at: (x, y) => [x & 255, y & 255, (x * y) & 31] });
 const ANIMATED_WEBP = riff(riffChunk('VP8X', Buffer.from([2, 0, 0, 0, 15, 0, 0, 7, 0, 0])), riffChunk('ANIM', Buffer.alloc(6)), riffChunk('ANMF', Buffer.alloc(24)));
@@ -98,12 +98,36 @@ test('keeps a file that is small already: the same pixels, upright, and no locat
   for (const side of ['before', 'after']) await expect.poll(() => page.locator(`.compare-${side}`).evaluate((node) => [node.naturalWidth, node.naturalHeight])).toEqual([16, 32]);
   const { name, bytes } = await download('Download this image');
   expect(name).toBe('photo-compressed.jpg');
-  expect(Metadata.kinds(Metadata.read(bytes, 'jpeg'))).toEqual(['exif']);
+  expect(Metadata.kinds(Metadata.read(bytes, 'jpeg'))).toEqual([]);
   expect(Metadata.read(bytes, 'jpeg')).toMatchObject({ orientation: 6, hasLocation: false, make: null, date: null });
   expect(Buffer.from(bytes).includes('Fixture')).toBe(false);
   const shown = await decode(page, bytes);
   expect(shown).toEqual(await decode(page, original.buffer));
   expect([shown.width, shown.height]).toEqual([16, 32]);
+});
+
+test('finds no hidden information in its own files, though they have a resolution', async ({ page }) => {
+  await page.goto('#compress');
+  const { add, button, inState, download } = parts(page);
+  const exif = tiffFile({ main: [[0x10f, ASCII, 'SECRET'], [0x11a, RATIONAL, [[300, 1]]], [0x11b, RATIONAL, [[300, 1]]], [0x128, SHORT, [2]]] });
+  const original = await photo(page, 'webp');
+  const { start } = Formats.parts(new Uint8Array(original), 'webp')[0];
+  // As a file with one more chunk; browsers do not mind the missing flag.
+  const own = Buffer.concat([original, riffChunk('EXIF', exif)]);
+  own.writeUInt32LE(own.length - 8, 4);
+  expect(start).toBe(20);
+  await add(file('a.webp', own));
+  await expect(label(page)).toHaveText(/^WebP · .*%$/);
+  await expect(page.locator('#compress-removed')).toHaveText('Camera removed');
+  const { bytes } = await download('Download this image');
+  expect(Resolution.read(bytes, 'webp')).toEqual({ x: 300, y: 300, isMetric: false, isExif: true });
+
+  await button('Clear all').click();
+  await add(file('again.webp', bytes));
+  await expect(inState('done')).toHaveCount(1);
+  await expect(page.locator('#compress-removed')).toHaveText('No hidden information found');
+  await openTool(page, 'Convert');
+  await expect(page.getByText('No hidden information found')).toBeVisible();
 });
 
 test('says when a kept TIFF still has its information', async ({ page }) => {

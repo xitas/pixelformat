@@ -153,8 +153,7 @@ test(`removing information from damaged files refuses them or is thorough (SEED=
     assert.ok(result.length <= bytes.length, about);
     assert.deepEqual(Formats.dimensions(result, type), Formats.dimensions(bytes, type), about);
     const metadata = Metadata.read(result, type);
-    assert.deepEqual(Metadata.kinds(metadata).filter((kind) => !['exif', 'icc'].includes(kind)), [], about);
-    assert.equal(metadata.hasExif && metadata.orientation === 1 && !Resolution.read(result, type), false, about);
+    assert.deepEqual(Metadata.kinds(metadata).filter((kind) => kind !== 'icc'), [], about);
     assert.deepEqual(Cleaner.clean(result, type), result, `${about} is not done`);
     if (type === 'png' && round % 4 === 0) {
       const packed = await PngPack.pack(result);

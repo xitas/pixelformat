@@ -51,11 +51,41 @@ test('is added to JPEG and WebP files, and nothing else is', () => {
     const after = Resolution.add(before, 'webp', dots(300));
     assert.deepEqual(read(after, 'webp'), dots(300), name);
     assert.deepEqual(Formats.dimensions(after, 'webp'), Formats.dimensions(before, 'webp'));
-    assert.deepEqual(Metadata.kinds(Metadata.read(after, 'webp')).filter((kind) => kind !== 'icc'), ['exif']);
+    assert.deepEqual(Metadata.kinds(Metadata.read(after, 'webp')).filter((kind) => kind !== 'icc'), []);
     assert.deepEqual(Cleaner.clean(after, 'webp'), after, 'a valid file with nothing to remove');
     assert.equal(after.length - before.length < 110, true);
   }
   assert.equal(Resolution.add(plain, 'jpeg', null), plain);
+});
+
+test('what is written here is no hidden information, but anything beside it is', () => {
+  const inWebp = (exif) => Metadata.read(new Uint8Array(webpWithExif(picture(), Buffer.from(exif))), 'webp');
+  for (const orientation of [1, 6]) {
+    for (const resolution of [null, dots(300), dots(118.11, 236.22, true)]) {
+      if (orientation === 1 && !resolution) continue;
+      const exif = Resolution.exif({ orientation, resolution });
+      assert.deepEqual([Metadata.kinds(inWebp(exif)), inWebp(exif).orientation], [[], orientation]);
+      assert.deepEqual(Metadata.kinds(inWebp(Buffer.concat([exif, Buffer.from('SECRET')]))), ['exif'], 'more bytes');
+      for (let at = 0; at < exif.length; at++) {
+        const found = inWebp(exif.subarray(0, at));
+        // All is said without the last four bytes, which say that nothing follows.
+        assert.equal(found.hasExif, Boolean(resolution) || at !== exif.length - 4, `cut off at ${at}`);
+      }
+      // Where a value has room to spare, the next directory, and a tag of a camera.
+      const count = exif[9];
+      const last = 10 + (count - 1) * 12;
+      for (const [at, value] of [[last + 10, 1], [last + 11, 1], [10 + count * 12 + 3, 8], [11, 0x0f], [last + 7, 2]]) {
+        const changed = exif.slice();
+        changed[at] = value;
+        assert.equal(inWebp(changed).hasExif, true, `${value} at ${at}`);
+      }
+    }
+  }
+  // A second one that nothing shows.
+  const twice = riff(riffChunk('EXIF', Buffer.from(Resolution.exif({ resolution: dots(300) }))), riffChunk('EXIF', tiffFile({ main: [[0x10f, ASCII, 'SECRET']] })));
+  assert.equal(Metadata.read(new Uint8Array(twice), 'webp').hasExif, true);
+  // Files of others with a camera or a place.
+  assert.equal(inWebp(exifWith([300, 1], [300, 1], 2)).hasExif, true);
 });
 
 test('TIFF files get it as it was', () => {
@@ -74,7 +104,7 @@ test('stays when hidden information is removed, and brings none of it back', () 
     for (const [type, bytes] of [['jpeg', jpeg(picture(), { exif })], ['png', png(picture(2, 2), chunk('eXIf', exif))], ['webp', webpWithExif(picture(), exif)]]) {
       const cleaned = Cleaner.clean(new Uint8Array(bytes), type);
       const metadata = Metadata.read(cleaned, type);
-      assert.deepEqual([read(cleaned, type), metadata.orientation, Metadata.kinds(metadata)], [dots(300), orientation, ['exif']], type);
+      assert.deepEqual([read(cleaned, type), metadata.orientation, Metadata.kinds(metadata)], [dots(300), orientation, []], type);
       assert.ok(!Buffer.from(cleaned).includes('SECRET') && cleaned.length < bytes.length);
       assert.deepEqual(Cleaner.clean(cleaned, type), cleaned);
     }

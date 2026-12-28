@@ -21,7 +21,7 @@ function check(bytes, type, { orientation = 1, icc = false } = {}) {
   for (const text of [SECRET, 'Fixture', 'Camera 1', '2023', 'GPS']) assert.ok(!has(result, text), `still has ${text}`);
   const metadata = Metadata.read(result, type);
   assert.equal(metadata.orientation, orientation);
-  assert.deepEqual(Metadata.kinds(metadata), [...(orientation === 1 ? [] : ['exif']), ...(icc ? ['icc'] : [])]);
+  assert.deepEqual(Metadata.kinds(metadata), icc ? ['icc'] : []);
   assert.deepEqual(Formats.dimensions(result, type), Formats.dimensions(new Uint8Array(bytes), type));
   assert.deepEqual(clean(result, type), result, 'nothing is left to do');
   return result;
