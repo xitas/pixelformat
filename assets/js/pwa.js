@@ -56,11 +56,40 @@ const Pwa = (() => {
         if (reloading) window.location.reload();
       });
       if (serviceWorker.controller) onOffline();
-      // Without a service worker only the offline use is missing.
-      serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(watchWorker, () => {});
+      ensureWorker();
       // Not earlier: the worker keeps shared images from being sent to the server, so
       // nobody should install the app without it.
       serviceWorker.ready.then(linkManifest);
+      if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) keepData();
+    }
+
+    // At every start: registers the worker again if it is missing, as after the
+    // site's data was cleared, and sees that it becomes active. Without it the app
+    // doesn't work offline, and the browser may send a shared image to the server.
+    async function ensureWorker() {
+      const tryAgain = () => window.addEventListener('online', ensureWorker, { once: true });
+      try {
+        const registration = await serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
+        const { installing } = registration;
+        watchWorker(registration);
+        if (registration.active) return;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'redundant' && !registration.active) tryAgain();
+        });
+      } catch {
+        tryAgain();
+      }
+    }
+
+    // Asks the browser not to delete the worker and the saved app when space runs low.
+    // It may say no, which changes nothing else.
+    async function keepData() {
+      try {
+        const { storage } = window.navigator;
+        if (!(await storage.persisted())) await storage.persist();
+      } catch {
+        // Not every browser can be asked.
+      }
     }
 
     nodes.updateReload.addEventListener('click', () => {
