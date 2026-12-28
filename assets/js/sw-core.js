@@ -4,13 +4,14 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '7e2d2e9ea759';
+  const VERSION = '8fd2029cdc71';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
     'assets/css/style.css',
     'assets/css/tokens.css',
     'assets/js/app.js',
+    'assets/js/cleaner.js',
     'assets/js/compare.js',
     'assets/js/convert-tool.js',
     'assets/js/decode.js',

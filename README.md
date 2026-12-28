@@ -227,6 +227,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── metadata.js        # Engine: hidden information and color profiles (global: Metadata)
 │       ├── names.js           # Engine: safe names for results (global: Names)
 │       ├── zip.js             # Engine: writes ZIP files (global: Zip)
+│       ├── cleaner.js         # Engine: removes hidden information, and leaves the picture data (global: Cleaner)
 │       ├── writers.js         # Engine: writes BMP, ICO and TIFF (global: Writers)
 │       ├── tiff-read.js       # Engine: reads TIFF (global: TiffRead)
 │       ├── support.js         # Engine: what the browser can do (global: Support)
