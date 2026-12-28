@@ -3,8 +3,8 @@
 // Removes hidden information from an image file without saving its picture again:
 // EXIF, XMP, IPTC, comments, small previews, and whatever follows the picture. The
 // picture data is copied byte for byte. What decides how it is shown stays: the
-// color profile, transparency, resolution, animation, and of EXIF the orientation
-// alone. Files can be damaged or made to do harm, so every length is checked. Pure.
+// color profile, transparency, print resolution, animation, and of EXIF only the
+// orientation, and the resolution where nothing else says it. Files can be damaged or made to do harm, so every length is checked. Pure.
 //
 //   clean(bytes, type)   the bytes of the clean file, never more than before, or null
 //                        when the format is another than JPEG, PNG and WebP, or when
@@ -32,11 +32,23 @@ const Cleaner = (function build() {
     return all;
   }
 
-  // EXIF data that says only how the photo is turned. Data that is no longer than that
-  // has room for nothing else, and stays.
-  function onlyOrientation(exif, orientation) {
-    const least = Uint8Array.of(0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0);
-    return exif.length <= least.length ? exif : least;
+  // What of EXIF data has to stay: { orientation, resolution }, or null for nothing.
+  function wanted(bytes, type) {
+    const { orientation } = Metadata.read(bytes, type);
+    const resolution = Resolution.read(bytes, type);
+    const isNeeded = resolution?.isExif && !(type === 'png' && Formats.parts(bytes, type).some(({ id }) => id === 'pHYs'));
+    return orientation !== 1 || isNeeded ? { orientation, resolution: isNeeded ? resolution : null } : null;
+  }
+
+  // EXIF data that says only that. Never more than there was: data that is no longer
+  // than the orientation alone has room for nothing else, and stays. Null for none.
+  function least(exif, kept) {
+    if (!kept) return null;
+    const all = Resolution.exif(kept);
+    if (all.length <= exif.length) return all;
+    if (kept.orientation === 1) return null;
+    const turned = Resolution.exif({ orientation: kept.orientation });
+    return exif.length <= turned.length ? exif : turned;
   }
 
   // ===== JPEG =====
@@ -46,15 +58,18 @@ const Cleaner = (function build() {
     return join([Uint8Array.of(0xff, id, length >> 8, length & 255), content]);
   }
 
-  // Of the application segments: those with colors, and the orientation.
-  function applicationSegment(id, content, orientation) {
+  // Of the application segments: those with colors, and what is kept of EXIF.
+  function applicationSegment(id, content, kept) {
     const begins = (text) => textAt(content, 0, text.length) === text;
     if (id === 0xe0 && begins('JFIF\0') && content.length >= 14) {
       const header = content.slice(0, 14);
       header.fill(0, 12); // The size of a preview, which is left out.
       return segment(id, header);
     }
-    if (id === 0xe1 && begins('Exif\0') && orientation !== 1) return segment(id, join([content.subarray(0, 6), onlyOrientation(content.subarray(6), orientation)]));
+    if (id === 0xe1 && begins('Exif\0')) {
+      const exif = least(content.subarray(6), kept);
+      return exif && segment(id, join([content.subarray(0, 6), exif]));
+    }
     if (id === 0xe2 && begins('ICC_PROFILE\0')) return segment(id, content);
     if (id === 0xee && begins('Adobe') && content.length >= 12) return segment(id, content.subarray(0, 12));
     return null;
@@ -70,7 +85,7 @@ const Cleaner = (function build() {
     return bytes.length;
   }
 
-  function cleanJpeg(bytes, orientation) {
+  function cleanJpeg(bytes, wantedExif) {
     const view = viewOf(bytes);
     const pieces = [bytes.subarray(0, 2)];
     let [hasFrame, hasPixels, hasExif] = [false, false, false];
@@ -91,7 +106,7 @@ const Cleaner = (function build() {
         const content = bytes.subarray(at + 4, end);
         const isExif = id === 0xe1 && textAt(content, 0, 5) === 'Exif\0';
         // Only the first one counts, and only before the pixels.
-        const kept = isExif && (hasExif || hasPixels) ? null : applicationSegment(id, content, orientation);
+        const kept = isExif && (hasExif || hasPixels) ? null : applicationSegment(id, content, wantedExif);
         hasExif ||= isExif;
         if (kept) pieces.push(kept);
         at = end;
@@ -122,7 +137,7 @@ const Cleaner = (function build() {
     return bytes;
   }
 
-  function cleanPng(bytes, orientation) {
+  function cleanPng(bytes, wantedExif) {
     const view = viewOf(bytes);
     const pieces = [bytes.subarray(0, 8)];
     let [hasPixels, hasExif] = [false, false];
@@ -137,7 +152,8 @@ const Cleaner = (function build() {
       if (PNG_KEPT.has(id)) pieces.push(bytes.subarray(at, end));
       if (id === 'eXIf' && !hasExif) {
         hasExif = true;
-        if (orientation !== 1) pieces.push(pngChunk(id, onlyOrientation(bytes.subarray(at + 8, end - 4), orientation)));
+        const exif = least(bytes.subarray(at + 8, end - 4), wantedExif);
+        if (exif) pieces.push(pngChunk(id, exif));
       }
       if (id === 'IDAT') hasPixels = true;
       if (id === 'IEND') return hasPixels ? join(pieces) : null;
@@ -180,7 +196,7 @@ const Cleaner = (function build() {
     return { id, content: join([content.subarray(0, 16), ...kept.map(webpChunk)]) };
   }
 
-  function cleanWebp(bytes, orientation) {
+  function cleanWebp(bytes, wantedExif) {
     if (bytes.length < 20) return null;
     const end = viewOf(bytes).getUint32(4, true) + 8;
     const chunks = end <= bytes.length ? webpChunks(bytes, 12, end) : null;
@@ -209,9 +225,9 @@ const Cleaner = (function build() {
         hasPicture = true;
       } else if (id === 'EXIF' && !hasSeenExif) {
         hasSeenExif = true;
-        if (orientation === 1) continue;
-        kept.push({ id, content: onlyOrientation(content.subarray(textAt(content, 0, 6) === 'Exif\0\0' ? 6 : 0), orientation) });
-        hasExif = true;
+        const exif = least(content.subarray(textAt(content, 0, 6) === 'Exif\0\0' ? 6 : 0), wantedExif);
+        if (exif) kept.push({ id, content: exif });
+        hasExif = exif !== null;
       }
     }
     if (!hasPicture) return null;
@@ -229,7 +245,7 @@ const Cleaner = (function build() {
 
   function clean(bytes, type) {
     if (!Object.hasOwn(CLEAN, type) || Formats.detect(bytes).type !== type) return null;
-    return CLEAN[type](bytes, Metadata.read(bytes, type).orientation);
+    return CLEAN[type](bytes, wanted(bytes, type));
   }
 
   return { clean, source: `const Cleaner = (${build})();` };

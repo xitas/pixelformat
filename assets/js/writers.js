@@ -5,7 +5,7 @@
 //
 //   bmp(pixels, { hasAlpha })   the bytes of the file; pixels: { width, height, data }
 //   ico([{ size, png }])        the same, of PNG files
-//   tiff(pixels, deflated, { samples, isPredicted, orientation, icc })
+//   tiff(pixels, deflated, { samples, isPredicted, orientation, icc, resolution })
 //                               the same; `deflated` holds the packed pixels, or null.
 //                               Those can have 1 to 4 `samples` for each pixel (gray or
 //                               RGB, an even number with opacity) and be differences
@@ -69,7 +69,8 @@ const Writers = (function build() {
   }
 
   // Baseline TIFF. `deflated` has the pixels as a zlib stream.
-  function tiff({ width, height, data }, deflated = null, { samples = 4, isPredicted = false, orientation = 1, icc = null } = {}) {
+  function tiff({ width, height, data }, deflated = null, { samples = 4, isPredicted = false, orientation = 1, icc = null, resolution = null } = {}) {
+    const { x, y, isMetric } = resolution ?? { x: 72, y: 72, isMetric: false };
     const pixels = deflated ?? data;
     const [SHORT, LONG, RATIONAL, UNDEFINED] = [3, 4, 5, 7];
     const entries = [
@@ -83,16 +84,16 @@ const Writers = (function build() {
       [277, SHORT, 1, samples],
       [278, LONG, 1, height],
       [279, LONG, 1, pixels.length],
-      [282, RATIONAL, 1, 'resolution'],
-      [283, RATIONAL, 1, 'resolution'],
+      [282, RATIONAL, 1, 'across'],
+      [283, RATIONAL, 1, 'down'],
       [284, SHORT, 1, 1],
-      [296, SHORT, 1, 2], // Per inch.
+      [296, SHORT, 1, isMetric ? 3 : 2], // Per centimeter or inch.
       isPredicted && [317, SHORT, 1, 2],
       samples % 2 === 0 && [338, SHORT, 1, 2], // The last sample is opacity, colors are as they are.
       icc && [34675, UNDEFINED, icc.length, 'icc'],
     ].filter(Boolean);
     const bits = 8 + 2 + entries.length * 12 + 4;
-    const offsets = { bits, resolution: bits + 8, icc: bits + 16, pixels: bits + 16 + Math.ceil((icc?.length ?? 0) / 2) * 2 };
+    const offsets = { bits, across: bits + 8, down: bits + 16, icc: bits + 24, pixels: bits + 24 + Math.ceil((icc?.length ?? 0) / 2) * 2 };
     const bytes = new Uint8Array(offsets.pixels + pixels.length);
     const view = new DataView(bytes.buffer);
     bytes.set([0x49, 0x49, 42]);
@@ -107,8 +108,10 @@ const Writers = (function build() {
     });
     if (icc) bytes.set(icc, offsets.icc);
     for (let i = 0; i < 4; i++) view.setUint16(bits + i * 2, 8, true);
-    view.setUint32(offsets.resolution, 72, true);
-    view.setUint32(offsets.resolution + 4, 1, true);
+    for (const [at, value] of [[offsets.across, x], [offsets.down, y]]) {
+      view.setUint32(at, Math.round(value * 1000), true);
+      view.setUint32(at + 4, 1000, true);
+    }
     bytes.set(pixels, offsets.pixels);
     return bytes;
   }

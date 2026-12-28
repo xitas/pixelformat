@@ -9,7 +9,7 @@ const zlib = require('node:zlib');
 const { ROOT, loadScripts, readFixture } = require('../unit/helpers.js');
 const { chunk, jpeg, makeTiffs, picture, png, riff, riffChunk, tiffFile, webpWithExif, PHOTO } = require('../../tools/make-fixtures.js');
 
-const { Cleaner, SvgFile, Formats, Metadata, Names, PngPack, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Cleaner', 'PngPack', 'TiffRead', 'Encode']);
+const { Cleaner, SvgFile, Formats, Metadata, Names, PngPack, Resolution, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'TiffRead', 'Encode']);
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
 const ROUNDS = 20_000;
 
@@ -119,10 +119,10 @@ test(`damaged color profiles are never a problem (SEED=${SEED})`, async (t) => {
 });
 
 // Either a file is refused, or what comes out is no larger, still a file of the same
-// size in pixels, and has only the orientation left.
+// size in pixels, and has only the orientation and the resolution left.
 test(`removing information from damaged files refuses them or is thorough (SEED=${SEED})`, async (t) => {
   t.diagnostic(`SEED=${SEED}`);
-  const exif = tiffFile(PHOTO);
+  const exif = tiffFile({ ...PHOTO, main: [[0x10f, 2, 'Fixture'], [0x112, 3, [6]], [0x11a, 5, [[300, 1]]], [0x11b, 5, [[600, 2]]], [0x128, 3, [2]]] });
   const text = Buffer.from('XML:com.adobe.xmp\0\0\0\0\0GPSLatitude');
   const photo = jpeg(picture(), { exif });
   const lossless = Buffer.from(readFixture('lossless.webp')).subarray(12);
@@ -154,7 +154,7 @@ test(`removing information from damaged files refuses them or is thorough (SEED=
     assert.deepEqual(Formats.dimensions(result, type), Formats.dimensions(bytes, type), about);
     const metadata = Metadata.read(result, type);
     assert.deepEqual(Metadata.kinds(metadata).filter((kind) => !['exif', 'icc'].includes(kind)), [], about);
-    assert.equal(metadata.hasExif && metadata.orientation === 1, false, about);
+    assert.equal(metadata.hasExif && metadata.orientation === 1 && !Resolution.read(result, type), false, about);
     assert.deepEqual(Cleaner.clean(result, type), result, `${about} is not done`);
     if (type === 'png' && round % 4 === 0) {
       const packed = await PngPack.pack(result);

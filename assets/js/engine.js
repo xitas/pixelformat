@@ -12,8 +12,8 @@
 //     `thumbnail`, the longest side of a small PNG picture of the original, and
 //     `signal` and `isUrgent` as in Pool.run.
 //   compress(file, options)          the same with a smaller file of the same format,
-//     and `isKept`, `isCleaned` and `isRedrawn` as Compress.save gives them. `options`
-//     are `quality`, `suffix`, `thumbnail`, `signal` and `isUrgent`
+//     and what else Compress.save says about it, such as `isKept`. `options`
+//     are those of Compress.save, with `suffix`, `thumbnail` and `isUrgent`
 //   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
   const START_MS = 10_000;
@@ -26,10 +26,11 @@ const Engine = (function build() {
   // ===== One file, on the page or in the worker =====
 
   // `isRedrawn`: the pixels went through a canvas.
-  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn }) {
+  async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn, notes: made = [] }) {
     const notes = [...found];
     if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: `This image is animated. ${isRedrawn ? 'Only its first picture was converted' : 'All its pictures are kept'}.` });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
+    notes.push(...made);
     if (!isRedrawn) return notes;
     if (isTurned) notes.push({ code: 'orientation', text: 'This photo has an orientation tag that browsers ignore; it’s saved upright.' });
     if (metadata.hasIcc && !(await Metadata.hasSrgbProfile(bytes, type))) notes.push({ code: 'color-profile', text: type === 'tiff' ? 'This image had a color profile, which can’t be used yet. Its colors may look different.' : 'This image had a color profile. Its colors were converted to sRGB.' });
@@ -121,7 +122,7 @@ const Engine = (function build() {
   // ===== The page =====
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Metadata, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Compress].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Fit, Colors, Compress].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
   }
 
@@ -158,7 +159,7 @@ const Engine = (function build() {
   function runHere(job, signal) {
     const work = pageWork.then(() => {
       if (signal?.aborted) throw new Formats.ImageError('stopped', 'The work on this image was stopped.');
-      return run(job);
+      return run({ ...job, options: { ...job.options, signal } });
     });
     pageWork = work.catch(() => {});
     return work;

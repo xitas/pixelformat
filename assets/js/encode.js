@@ -5,6 +5,12 @@
 //
 //   encode(source, format, { width, height }, options)   a promise of { blob, width,
 //                                                        height }
+//   open(source, format, { width, height })              for saving one image several
+//                                                        times: a promise of { save },
+//                                                        and save(quality) promises a
+//                                                        Blob. JPEG, WebP and AVIF
+//   shrink({ width, height, data }, { width, height })   a promise of RGBA pixels in a
+//                                                        smaller size, the same way
 //   deflate(bytes)                                       a promise of them as a zlib
 //                                                        stream
 //   ICON_SIZES                                           what an icon can hold
@@ -37,6 +43,20 @@ const Encode = (function build() {
   // Browsers save WebP without loss at the quality 1, and only then.
   function webpQuality({ quality, lossless }) {
     return lossless ? 1 : Math.min(quality, 0.99);
+  }
+
+  async function open(source, format, { width, height }) {
+    const canvas = await paint(source, width, height, isOpaque(format, {}) ? '#fff' : null);
+    return { save: (quality) => bytesOf(canvas, format, format === 'webp' ? webpQuality({ quality }) : quality) };
+  }
+
+  async function shrink({ width, height, data }, size) {
+    Support.checkCanvas(width, height);
+    const image = Support.makeCanvas(width, height);
+    image.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), width, height), 0, 0);
+    const canvas = await paint({ image, width, height }, size.width, size.height);
+    const pixels = canvas.getContext('2d').getImageData(0, 0, size.width, size.height).data;
+    return { ...size, data: new Uint8Array(pixels.buffer) };
   }
 
   async function icon(source, sizes) {
@@ -84,5 +104,5 @@ const Encode = (function build() {
     return { blob: await bytesOf(canvas, format, format === 'webp' ? webpQuality(options) : options.quality), width, height };
   }
 
-  return { encode, deflate, ICON_SIZES, source: `const Encode = (${build})();` };
+  return { encode, open, shrink, deflate, ICON_SIZES, source: `const Encode = (${build})();` };
 })();

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { loadScripts, readFixture } = require('./helpers.js');
 const { chunk, jpeg, picture, png, riff, riffChunk, tiffFile, webpWithExif, PHOTO, SHORT } = require('../../tools/make-fixtures.js');
 
-const { Cleaner, Formats, Metadata } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Zip', 'Cleaner']);
+const { Cleaner, Formats, Metadata } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Zip', 'Cleaner']);
 const SECRET = 'SECRET';
 const join = (...pieces) => Buffer.concat(pieces.map((piece) => (typeof piece === 'string' ? Buffer.from(piece, 'latin1') : Buffer.from(piece))));
 const segment = (id, content) => join([0xff, id, (content.length + 2) >> 8, (content.length + 2) & 255], content);

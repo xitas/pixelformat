@@ -4,7 +4,7 @@
 // walk with only the keyboard, the focus after dialogs, and 200% zoom.
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { fixture, photos, largePicture, parts } = require('./parts.js');
+const { fixture, grainyPicture, photos, largePicture, parts } = require('./parts.js');
 const { readZip } = require('../read-images.js');
 
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -120,7 +120,7 @@ async function eachScreen(page, check, { isPhone }) {
 // Those of Compress that Convert doesn't have.
 async function compressScreens(page, check, { isPhone }) {
   const { add, button, choose, inState, tiles } = parts(page);
-  await add(largePicture(), fixture('photo.jpg'), fixture('animated.gif'), TEXT);
+  await add(grainyPicture(), fixture('photo.jpg'), fixture('animated.gif'), TEXT);
   await expect(inState('done')).toHaveCount(2);
   await expect(inState('left-out')).toHaveCount(1);
   await check('Compress');
@@ -131,6 +131,16 @@ async function compressScreens(page, check, { isPhone }) {
     await check('sheet of Compress');
     await button('Fewer settings').click();
   }
+  await choose('File size');
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('1');
+  await expect(page.getByText(/^Smallest possible/).last()).toBeVisible();
+  await check('a file size that can’t be met');
+  if (isPhone) await button('More settings').click();
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('0');
+  await expect(page.getByText(/^Enter a size/)).toBeVisible();
+  await check('a file size that makes no sense');
+  if (isPhone) await button('Fewer settings').click();
+  await choose('Quality');
   await tiles.nth(1).click();
   await expect(page.locator('.label-after')).toHaveText(/^Already small/);
   await check('a kept image');

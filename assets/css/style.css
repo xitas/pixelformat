@@ -1110,6 +1110,50 @@ button.menu-item:hover {
   cursor: pointer;
 }
 
+/* A number and its unit. */
+.size-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.size-row .segmented {
+  flex: none;
+}
+
+.size-row .segmented span {
+  min-width: 2.75rem;
+}
+
+.part input[type="number"] {
+  flex: 1;
+  width: 100%;
+  min-width: 4rem;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: 0.375rem;
+  font: inherit;
+}
+
+.part input[aria-invalid="true"] {
+  border-width: 2px;
+}
+
+.part .note:empty {
+  display: none;
+}
+
+.over {
+  margin-top: 0.5rem;
+}
+
+.over .button {
+  margin-top: 0.5rem;
+}
+
 /* What the two ends of a slider mean. */
 .range-ends {
   display: flex;
@@ -1132,6 +1176,7 @@ button.menu-item:hover {
   cursor: default;
 }
 
+.part > .note + .check,
 .part > div + .check {
   margin-top: 0.5rem;
 }
@@ -1377,6 +1422,12 @@ kbd {
     min-height: 13rem;
   }
 
+  /* With one more row of settings below it. */
+  .workspace:has(#compress-quality) .compare {
+    height: 39vh;
+    height: 39dvh;
+  }
+
   /* Over the image, as the line above has no room. */
   #zoom {
     grid-area: 2 / 1;
@@ -1452,7 +1503,8 @@ kbd {
     overflow: visible;
   }
 
-  .panel:not(.is-open) .part legend {
+  .panel:not(.is-open) .part legend,
+  .panel:not(.is-open) .size-head {
     position: absolute;
     clip-path: inset(50%);
   }
@@ -1465,7 +1517,8 @@ kbd {
   .segment,
   .part .check,
   .part input[type="range"],
-  .part input[type="color"] {
+  .part input[type="color"],
+  .part input[type="number"] {
     min-height: 2.75rem;
   }
 

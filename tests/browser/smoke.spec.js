@@ -68,11 +68,16 @@ test('converts to every format it offers, with the chosen quality', async ({ pag
 
 test('compresses, keeps what is small already, and leaves out the rest', async ({ page }) => {
   await page.goto('#compress');
-  const { add, tiles, inState, result, button, download } = parts(page);
+  const { add, choose, tiles, inState, result, button, download } = parts(page);
   await add(largePicture(), fixture('photo.jpg'), fixture('picture.tif'), fixture('animated.gif'));
   await expect(inState('done')).toHaveCount(3);
   await expect(result).toHaveText(/^PNG · [\d.]+ [KM]B · −\d+%$/);
   await expect.poll(() => naturalSize(page, 'after')).toEqual([1600, 1000]);
+  await choose('File size');
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('30');
+  await page.getByRole('checkbox', { name: /smaller in pixels/ }).check();
+  await expect(result).toHaveText(/^PNG · \d+ KB · \d+ colors · \d+ × \d+$/);
+  await choose('Quality');
   await tiles.nth(1).click();
   await expect(result).toHaveText(/^Already small, kept as it was/);
   for (const side of ['before', 'after']) await expect.poll(() => naturalSize(page, side), side).toEqual([16, 32]);
