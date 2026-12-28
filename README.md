@@ -10,12 +10,15 @@ The tools are released one at a time, in this order.
 
 ### Convert (version 1.0)
 
-- **Formats:** PNG, JPEG, WebP, BMP and ICO. AVIF can be opened, and saved where
-  the browser supports it. GIF is only opened, with the first picture of an
-  animation. TIFF is opened in its common kinds, with the first page of a file with
-  several; JPEG inside TIFF, CMYK, Lab, fax, floating-point and BigTIFF are not.
-  HEIC and JPEG XL come later. SVG files are turned into pixels; browsers run no
-  scripts and load nothing from outside for them.
+- **Formats:** PNG, JPEG, WebP, BMP and ICO. AVIF can be opened, and is saved
+  only where the browser can. HEIC (from Safari 17) and JPEG XL open only in
+  browsers that support them. JPEG XL isn’t saved, because no browser that was
+  tested can. GIF is only opened, with the first picture of an animation. TIFF
+  is opened in its common kinds, with the first page of a file with several;
+  JPEG inside TIFF, CMYK, Lab, fax, floating-point and BigTIFF are not. SVG
+  files are turned into pixels; browsers run no scripts and load nothing from
+  outside for them. [HEIC, AVIF and JPEG XL](docs/formats.md) explains why there
+  are no libraries for these.
 - **Batches:** convert up to 1,000 images, several at the same time, in the
   background. Cancel and continue at any time, and download the results together
   as a ZIP file, in parts if there is too much for one.
