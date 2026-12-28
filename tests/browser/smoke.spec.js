@@ -18,7 +18,7 @@ test.use({ trace: 'off' });
 test.beforeEach(({ page }) => {
   page.problems = watch(page);
 });
-test.afterEach(({ page }) => expect(page.problems).toEqual([]));
+test.afterEach(({ page }) => expect(page.problems.filter((text) => !page.allowed?.test(text))).toEqual([]));
 
 const naturalSize = (page, side) => page.locator(`.compare-${side}`).evaluate((node) => [node.naturalWidth, node.naturalHeight]);
 
@@ -182,13 +182,23 @@ test.describe('on an iPhone', () => {
 });
 
 test('works opened from disk', async ({ page }) => {
+  // On a page opened from a file, WebKit lets no worker read a Blob. Each worker finds
+  // that out by trying once, which WebKit logs, and the page does the work instead.
+  page.allowed = /^Cannot load blob:null\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.$/;
   await page.goto(FILE_URL);
   const { add, inState, choose, download } = parts(page);
   await add(fixture('photo.jpg'), fixture('picture.tif'));
   await choose('PNG');
   await expect(inState('done')).toHaveCount(2);
+  await expect.poll(() => naturalSize(page, 'before')).toEqual([16, 32]);
+  await expect.poll(() => naturalSize(page, 'after')).toEqual([16, 32]);
+  await expect.poll(() => page.locator('.thumb img').evaluateAll((all) => all.map(({ naturalWidth }) => naturalWidth > 0))).toEqual([true, true]);
   const { name, bytes } = await download('Download this image');
   expect([name, Formats.detect(bytes).type]).toEqual(['photo.png', 'png']);
+  const zip = await download('Download all (.zip)');
+  expect(readZip(zip.bytes).map((file) => file.name)).toEqual(['photo.png', 'picture.png']);
+  // One for each worker that was tried, and none for the images.
+  expect(page.problems.length).toBeLessThanOrEqual(3);
   await page.reload();
   await add(fixture('alpha.png'));
   await expect(parts(page).format('PNG')).toBeChecked();

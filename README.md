@@ -75,7 +75,7 @@ The app tries out what your browser can do and shows it on the first page. [HEIC
 
 - **Your browser does the work.** It opens each image and draws it, and saves the pixels again. PixelStudio itself reads TIFF, writes BMP, ICO, TIFF and ZIP files, and tells formats apart by their bytes, never by the file name.
 - **Only pixels are carried over.** Nothing else of the original file can get into the result, so its hidden information is gone.
-- **In the background.** Several workers convert at the same time, fewer on phones and devices with little memory. One that crashes is replaced, and its image gets a second try.
+- **In the background.** Several workers convert at the same time, fewer on phones and devices with little memory. One that crashes is replaced, and its image gets a second try. Where a browser allows no workers, or none that can read files, the page converts the images itself.
 - **Files are not trusted.** Headers, sizes and offsets are checked before a browser may decode an image. File names and what a photo says are only ever shown as text. SVG files are drawn as images, where browsers run no scripts and load nothing from outside.
 
 ## Privacy
@@ -127,7 +127,7 @@ Current versions of Chrome, Edge, Firefox and Safari, on computers and phones. B
 | Install app button | Yes | No | No; on iPhone and iPad, use Share, then Add to Home Screen |
 | Open files with the installed app | Yes, on computers | No | No |
 
-Opened from a file on disk, everything works except offline use and installing.
+Opened from a file on disk, everything works except offline use and installing. Safari's engine lets no background worker read files there, so images are converted one after another on the page itself, which can respond slowly meanwhile.
 
 ## Install and offline use
 

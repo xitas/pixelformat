@@ -56,6 +56,8 @@ const Strip = (() => {
       Dom.setText(type, formatOf(image));
       if (tile.url || !image.thumbnail) return;
       tile.url = URL.createObjectURL(image.thumbnail);
+      // Some browsers refuse the address.
+      picture.onerror = () => Views.canvas(image.thumbnail).then((canvas) => picture.replaceWith(canvas), () => {});
       picture.src = tile.url;
       picture.hidden = false;
       type.hidden = true;

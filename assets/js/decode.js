@@ -65,6 +65,7 @@ const Decode = (function build() {
 
   async function explain(type) {
     const { name } = Formats.TYPES[type];
+    if (type === 'svg' && !(await Support.showsImages())) return new Formats.ImageError('unsupported', 'This browser can’t open SVG images on this page.');
     const isKnown = type in Support.SAMPLES && (await Support.canOpen(type));
     if (['heic', 'jxl', 'avif', 'webp'].includes(type) && !isKnown) return new Formats.ImageError('unsupported', type === 'heic' ? NO_HEIC : `This browser can’t open ${name} images.`);
     return new Formats.ImageError('damaged', `This ${name} file is damaged and can’t be opened.`);

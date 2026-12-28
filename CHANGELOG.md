@@ -11,6 +11,7 @@ The first release, with the Convert tool. A careful final pass: no new features.
 - Fixed: the Lossless checkbox is large enough to touch on every phone, also with a narrow font.
 - Fixed: a file with a name such as " .photo.png" is no longer saved as a hidden file.
 - Security: tests with damaged color profiles and random file names, and one that records every request while images are added, converted and downloaded, and finds none outside the app.
+- Fixed: opened from a file on disk, images could not be converted in Safari's engine, where workers can't read files. The page now converts them itself. Where a browser refuses to show pictures from its own memory, they are drawn instead.
 - The app shows its version in the list of keyboard shortcuts.
 
 ## 0.5.0 — 2026-12-28

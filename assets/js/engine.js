@@ -47,9 +47,19 @@ const Engine = (function build() {
     return (await Encode.encode(source, 'png', size)).blob;
   }
 
+  // A worker may not be allowed to read files that the page can read.
+  async function bytesOf(file) {
+    try {
+      return new Uint8Array(await file.arrayBuffer());
+    } catch {
+      if (typeof document === 'undefined') throw new Formats.ImageError('needs-page', 'Only the page can read this file.');
+      throw new Formats.ImageError('unreadable', 'This file can’t be read. It may have been moved or changed, or be too large for this device.');
+    }
+  }
+
   // job: { file, type } or, for an image the page has opened, also `image`.
   async function run({ file, type, image, format, options = {} }) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await bytesOf(file);
     const metadata = Metadata.read(bytes, type);
     const source = image ? { image, width: image.width, height: image.height, close: () => image.close() } : await Decode.open(file, bytes, type, metadata.orientation);
     try {
@@ -78,14 +88,19 @@ const Engine = (function build() {
     }
   }
 
+  // Otherwise the page does the work. When a page is opened from a file, the workers
+  // of WebKit start but can't read any Blob, not even their own.
+  async function canWork() {
+    try {
+      if (typeof createImageBitmap !== 'function' || !new OffscreenCanvas(1, 1).getContext('2d')) return false;
+      return (await new Blob(['x']).arrayBuffer()).byteLength === 1;
+    } catch {
+      return false;
+    }
+  }
+
   function serve(scope) {
     removeNetwork(scope);
-    let canDraw = false;
-    try {
-      canDraw = typeof createImageBitmap === 'function' && Boolean(new OffscreenCanvas(1, 1).getContext('2d'));
-    } catch {
-      // Then the page does the work.
-    }
     scope.onmessage = async ({ data: { id, job } }) => {
       try {
         scope.postMessage({ id, result: await run(job) });
@@ -93,7 +108,7 @@ const Engine = (function build() {
         scope.postMessage({ id, error: { code: error.code, message: error.message, isKnown: error instanceof Formats.ImageError } });
       }
     };
-    scope.postMessage({ canDraw });
+    canWork().then((isUsable) => scope.postMessage({ isUsable }));
   }
 
   // ===== The page =====
@@ -125,7 +140,7 @@ const Engine = (function build() {
         event.preventDefault();
         finish(false);
       };
-      worker.onmessage = ({ data }) => finish(data.canDraw);
+      worker.onmessage = ({ data }) => finish(data.isUsable);
     });
   }
 
@@ -144,21 +159,20 @@ const Engine = (function build() {
 
   async function convert(file, format, { signal, isUrgent, ...options } = {}) {
     Decode.checkFile(file.size);
-    const type = Formats.identify(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));
+    const type = Formats.identify(await bytesOf(file.slice(0, 65536)));
     Decode.checkFile(file.size, type);
     const job = { file, type, format, options };
     pool ??= Pool.create({ makeWorker: startWorker, size: Pool.capacity().workers });
-    if (type === 'svg') {
-      // A worker has no <img>, so it gets the picture.
-      const { image } = await Decode.open(file, new Uint8Array(await file.arrayBuffer()), type);
-      job.image = await createImageBitmap(image);
-    }
+    // A worker has no <img>, so it gets the picture.
+    const draw = async () => createImageBitmap((await Decode.open(file, await bytesOf(file), type)).image);
+    if (type === 'svg') job.image = await draw();
     let result = null;
     try {
       result = await pool.run(job, { transfer: job.image ? [job.image] : [], signal, isUrgent });
     } catch (error) {
       if (error instanceof Formats.ImageError) throw error;
       if (error.code !== 'needs-page') throw error.isKnown ? new Formats.ImageError(error.code, error.message) : new Error(error.message);
+      if (job.image) job.image = await draw(); // The worker took the first one.
     }
     const isInWorker = result !== null;
     result ??= await runHere(job, signal);
