@@ -70,6 +70,8 @@ test('another shape keeps the middle and as much of the area as fits', () => {
     const [width, height] = name.split(':').map(Number);
     assert.deepEqual(Crop.frameOf(PHOTO, START, name === 'original' ? name : { width, height }), expected, name);
   }
+  assert.deepEqual(Crop.frameOf(PHOTO, START, 'swapped'), box(875, 0, 2250, 3000));
+  assert.deepEqual(Crop.frameOf(PHOTO, Crop.turn(PHOTO, START, 1), 'swapped'), box(0, 875, 3000, 2250));
   // With room for all of the area.
   const edit = Crop.withFrame(PHOTO, START, null, box(1000, 1000, 900, 400));
   assert.deepEqual(Crop.frameOf(PHOTO, edit, SQUARE), box(1150, 900, 600, 600));

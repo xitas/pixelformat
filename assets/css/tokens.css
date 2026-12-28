@@ -79,6 +79,9 @@
   --outline: #1c1c1c;
   --outline-edge: #ffffff;
   --grid-line: rgba(128, 128, 128, 0.35);
+
+  /* Only in PixelStudio: over the parts of a picture that are cut off. */
+  --outside: rgba(10, 10, 10, 0.62);
 }
 
 /* ===== Light ===== */
@@ -147,4 +150,7 @@
   --outline: #1c1c1c;
   --outline-edge: #ffffff;
   --grid-line: rgba(128, 128, 128, 0.35);
+
+  /* Only in PixelStudio: over the parts of a picture that are cut off. */
+  --outside: rgba(10, 10, 10, 0.62);
 }

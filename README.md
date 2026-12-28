@@ -302,6 +302,8 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── shell.js           # Page UI: what all tools share (global: Shell)
 │       ├── convert-tool.js    # Page UI: the Convert tool (global: ConvertTool)
 │       ├── compress-tool.js   # Page UI: the Compress tool (global: CompressTool)
+│       ├── crop-view.js       # Page UI: a picture with a frame to crop it (global: CropView)
+│       ├── resize-tool.js     # Page UI: the Resize & Crop tool, so far only on localhost (global: ResizeTool)
 │       ├── shared-images.js   # Images from the Share menu (global: SharedImages)
 │       ├── pwa.js             # Installing, updates, opened and shared files (global: Pwa)
 │       ├── sw-core.js         # What the service worker keeps and how it answers (global: SwCore)

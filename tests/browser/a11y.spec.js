@@ -168,7 +168,7 @@ for (const theme of ['dark', 'light']) {
       const problems = [];
       await page.addInitScript((choice) => localStorage.setItem('pixelstudio.theme', JSON.stringify(choice)), theme);
       await page.setViewportSize(size);
-      await page.goto('#resize'); // Also a message, as this tool is not there yet.
+      await page.goto('#inspect'); // Also a message, as this tool is not there yet.
       await expect(page.locator('#toast')).toBeVisible();
       await eachScreen(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);

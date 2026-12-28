@@ -8,6 +8,12 @@ const Dom = (() => {
     done: 'M5 12.5l4.5 4.5L19 7.5',
     failed: 'M12 7v6M12 16.5v.5',
     'left-out': 'M6 12h12',
+    'turn-left': 'M4 5v5h5M4.6 10A8 8 0 1 1 5 15.5',
+    'turn-right': 'M20 5v5h-5M19.4 10A8 8 0 1 0 19 15.5',
+    flip: 'M12 3v18M8.5 7v10H3zM15.5 7v10H21z',
+    swap: 'M4 9h15l-4-4M20 15H5l4 4',
+    locked: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+    unlocked: 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2',
     outdated: 'M19 12a7 7 0 1 1-2-4.9M19 4v4h-4',
   };
 

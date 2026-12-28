@@ -11,8 +11,11 @@
 //              { frame, angle, shape }, or null for the whole picture.
 // A frame { x, y, width, height } lies in the bounds of the picture as it is then: the
 // box around it, which is the picture itself when it is not straightened. A shape is
-// { width, height } of any size, "original" for that of the picture, or null for any.
+// { width, height } of any size, "original" for that of the picture, "swapped" for that
+// with wide and tall changed, or null for any. Those that take a `turned` picture
+// know no names.
 //
+//   resolve(turned, shape)     { width, height } for a name
 //   START                      the edit of a picture that nobody has touched
 //   MOST_ANGLE
 //   turnedSize(picture, turns), bounds(turned, angle)   { width, height }
@@ -170,7 +173,7 @@ const Crop = (function build() {
     return furthest(turned, angle, (part) => ({ x, y, ...shaped(shape, frame.width + (wanted - frame.width) * part) })) ?? frame;
   }
 
-  const shapeOf = (turned, shape) => (shape === 'original' ? turned : shape);
+  const resolve = (turned, shape) => (shape === 'original' ? turned : shape === 'swapped' ? swapped(turned) : shape);
 
   function baseOf(picture, { turns, base }) {
     const turned = turnedSize(picture, turns);
@@ -183,7 +186,7 @@ const Crop = (function build() {
     const turned = turnedSize(picture, edit.turns);
     const angle = angleOf(picture, edit);
     const { frame, angle: before, shape: old } = baseOf(picture, edit);
-    const shape = shapeOf(turned, wantedShape);
+    const shape = resolve(turned, wantedShape);
     if (angle === before && (!shape || isSame(shape, old))) return frame;
     const to = shape && !isSame(shape, old) ? shape : old ?? frame;
     // The same place of the picture stays in the middle.
@@ -198,7 +201,7 @@ const Crop = (function build() {
   }
 
   function withFrame(picture, edit, wantedShape, frame) {
-    const shape = shapeOf(turnedSize(picture, edit.turns), wantedShape);
+    const shape = resolve(turnedSize(picture, edit.turns), wantedShape);
     return { ...edit, base: { frame, angle: angleOf(picture, edit), shape: shape ? { width: shape.width, height: shape.height } : null } };
   }
 
@@ -257,7 +260,7 @@ const Crop = (function build() {
     const turned = turnedSize(picture, edit.turns);
     const angle = angleOf(picture, edit);
     const frame = frameOf(picture, edit, wantedShape);
-    const result = size(frame, shapeOf(turned, wantedShape), wanted);
+    const result = size(frame, resolve(turned, wantedShape), wanted);
     const isWhole = frame.width === turned.width && frame.height === turned.height;
     return {
       turned, bounds: bounds(turned, angle), angle, frame, size: result, matrix: matrixOf(picture, edit, angle),
@@ -266,7 +269,7 @@ const Crop = (function build() {
   }
 
   return {
-    START, MOST_ANGLE, turnedSize, bounds, canStraighten, fits, frameOf, withFrame, turn, flip, straighten, move, drag, resize, size, plan,
+    START, MOST_ANGLE, turnedSize, bounds, canStraighten, fits, frameOf, withFrame, turn, flip, straighten, move, drag, resize, resolve, size, plan,
     source: `const Crop = (${build})();`,
   };
 })();
