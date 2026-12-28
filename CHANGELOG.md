@@ -2,6 +2,20 @@
 
 All notable changes to PixelStudio. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.1.0 — 2026-12-28
+
+A second tool: Compress makes image files smaller in the format they have.
+
+- Compress JPEG, PNG, WebP and TIFF files with a quality, or into a file size such as 200 KB. The best quality that fits is found for each image, not below 40. If that is not enough, the pictures may also get fewer pixels.
+- PNG files get a palette of up to 256 colors where that looks right, or are packed without any loss.
+- A file never gets bigger. One that is small already is kept as it was, without its hidden information where that can be removed.
+- What Compress can't take, such as GIF and SVG, is left out with the reason, and opens in Convert with one click.
+- Convert and Compress share the images, and each keeps its results.
+- The installed app starts with the tool used last, also for opened files and shared images. The web page starts with Convert.
+- Each tool says on the empty page which formats it takes in your browser.
+- Fixed: a file with only its orientation or print resolution is no longer said to have hidden information.
+- Security: tests with damaged and hostile PNG files, and a limit for small files that unpack to huge pictures.
+
 ## 1.0.0 — 2026-12-28
 
 The first release, with the Convert tool. A careful final pass: no new features.
