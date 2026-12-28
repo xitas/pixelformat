@@ -9,7 +9,7 @@
 //   parts(files, { maxBytes, maxFiles })           the files in as many lists as
 //                                                  they need ZIP files
 //   crc32(bytes, previous)                         the checksum ZIP files use
-const Zip = (() => {
+const Zip = (function build() {
   // From here on a ZIP file needs the ZIP64 form.
   const MAX_FILES = 0xfffe;
   const MAX_BYTES = 0xfffffffe;
@@ -99,5 +99,5 @@ const Zip = (() => {
     return new Blob([...body, ...list, end], { type: 'application/zip' });
   }
 
-  return { create, parts, crc32 };
+  return { create, parts, crc32, source: `const Zip = (${build})();` };
 })();
