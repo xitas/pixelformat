@@ -43,5 +43,5 @@ const Views = (() => {
     }
   }
 
-  return { original, pixels, canvas, forget };
+  return { original, pixels, differs, canvas, forget };
 })();

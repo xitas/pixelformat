@@ -10,6 +10,7 @@ const FILES = {
   Cleaner: 'cleaner.js',
   Compare: 'compare.js',
   Compress: 'compress.js',
+  CompressTool: 'compress-tool.js',
   ConvertTool: 'convert-tool.js',
   Decode: 'decode.js',
   Dom: 'dom.js',

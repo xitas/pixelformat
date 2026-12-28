@@ -1104,6 +1104,13 @@ button.menu-item:hover {
   cursor: pointer;
 }
 
+/* What the two ends of a slider mean. */
+.range-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .part input[type="color"] {
   width: 3.5rem;
   min-height: 2.25rem;
