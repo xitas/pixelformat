@@ -1,6 +1,6 @@
 {
   "name": "pixelstudio",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Image tools that run entirely in the browser",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -18,7 +18,9 @@
     "test:browser:webkit": "playwright test --project=webkit",
     "test:a11y": "playwright test --project=a11y",
     "serve": "node tools/serve.js",
-    "screenshots": "node tools/screenshots.js"
+    "perf": "node tools/perf.js",
+    "screenshots": "node tools/screenshots.js",
+    "readme-media": "node tools/make-readme-media.js"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

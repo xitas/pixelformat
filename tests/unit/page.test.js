@@ -37,7 +37,7 @@ test('the page only points to its own files', () => {
 // If the site's data was cleared, a browser may send a shared photo to the server.
 test('no sentence promises more about privacy than is true', () => {
   const TOO_MUCH = /never (?:leaves?|uploaded)|nothing (?:ever )?leaves|(?:images|photos|files|everything) stays? on (?:this|your) device/i;
-  for (const name of ['index.html', 'README.md', 'manifest.webmanifest', 'package.json', 'assets/js/app.js', 'assets/js/pwa.js']) assert.doesNotMatch(read(name).replace(/\s+/g, ' '), TOO_MUCH, name);
+  for (const name of ['index.html', 'README.md', 'CHANGELOG.md', 'manifest.webmanifest', 'package.json', 'assets/js/app.js', 'assets/js/pwa.js']) assert.doesNotMatch(read(name).replace(/\s+/g, ' '), TOO_MUCH, name);
   const readme = read('README.md').replace(/\s+/g, ' ');
   for (const section of ['Privacy', 'Limitations']) assert.match(readme.split(`## ${section} `)[1].split(' ## ')[0], /browser may send (?:that|the) photo to the web server/, section);
   assert.match(html, /id="menu-sharing" hidden>[^<]*open the app once[^<]*may send the photo to the web server/);
@@ -51,4 +51,13 @@ test('the page loads every script once, those at its end ahead and in the same o
   const ahead = find(head, /<link rel="preload" as="script" href="([^"]+)">/g);
   assert.deepEqual(ahead, find(body, /<script src="([^"]+)"><\/script>/g));
   assert.deepEqual([...find(head, /<script src="([^"]+)"><\/script>/g), ...ahead].sort(), scripts.filter((name) => name !== 'assets/js/sw-core.js').sort(), 'only the service worker loads sw-core.js');
+});
+
+test('the version is the same in the package, the list of shortcuts and the changelog', () => {
+  const { version } = JSON.parse(read('package.json'));
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.deepEqual([lock.version, lock.packages[''].version], [version, version]);
+  assert.ok(html.includes(`<p class="note" id="app-version">PixelStudio ${version}</p>`));
+  assert.equal(read('CHANGELOG.md').match(/^## (\S+)/m)[1], version);
 });
