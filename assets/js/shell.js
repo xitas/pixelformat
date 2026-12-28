@@ -125,7 +125,7 @@ const Shell = (() => {
       $('tools').replaceChildren(...Tools.row().map(({ id, name, isReady, reason }) => {
         if (isReady) return Dom.make('li', {}, Dom.make('a', { href: `#${id}`, class: 'tool', 'aria-current': session?.tool.id === id && 'page' }, name));
         // Can be focused, to hear why it can't be used.
-        const button = Dom.make('button', { type: 'button', class: 'tool', 'aria-disabled': 'true', 'aria-label': `${name}, soon. ${reason}`, 'data-tip': reason }, name, Dom.make('span', { class: 'soon' }, 'soon'));
+        const button = Dom.make('button', { type: 'button', class: 'tool', 'aria-disabled': 'true', 'aria-label': `${name} soon. ${reason}`, 'data-tip': reason }, `${name} `, Dom.make('span', { class: 'soon' }, 'soon'));
         button.addEventListener('click', () => Dom.toast(reason));
         return Dom.make('li', { class: 'not-phone' }, button);
       }));
@@ -151,7 +151,7 @@ const Shell = (() => {
       }
       const isRunning = isBusy && isBusyShown;
       const box = $('progress');
-      const hadFocus = box.contains(document.activeElement);
+      const pressed = box.contains(document.activeElement) ? document.activeElement : null;
       box.hidden = !(isRunning || isStopped || failed);
       const finished = done + failed;
       const text = isRunning || isStopped ? `${finished} of ${total} done${outdated ? `, ${outdated} out of date` : ''}` : `${Labels.count(failed, 'image')} failed`;
@@ -165,8 +165,8 @@ const Shell = (() => {
       bar.setAttribute('aria-valuenow', finished);
       bar.setAttribute('aria-valuetext', text);
       bar.firstElementChild.style.width = `${(finished / total) * 100}%`;
-      // The button that was pressed may be gone.
-      if (hadFocus && !document.activeElement?.checkVisibility()) $('download-all').focus();
+      // It may be gone now, and some browsers have already taken the focus off it.
+      if (pressed && !pressed.checkVisibility()) $('download-all').focus();
     }
 
     // ===== A ZIP file in parts =====
@@ -443,7 +443,8 @@ const Shell = (() => {
     document.addEventListener('pointerdown', ({ target }) => {
       if (!$('more-holder').contains(target)) openMenu(false);
     });
-    $('more-holder').addEventListener('keydown', (event) => {
+    // Wherever the focus is, as Safari gives none to a button that is clicked.
+    document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || $('more-menu').hidden) return;
       openMenu(false);
       $('more').focus();

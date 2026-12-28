@@ -1300,6 +1300,7 @@ kbd {
   .icon-button,
   .menu-item,
   .link,
+  .check,
   .theme-switch button {
     min-width: 2.75rem;
     min-height: 2.75rem;

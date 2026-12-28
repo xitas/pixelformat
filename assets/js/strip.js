@@ -62,7 +62,7 @@ const Strip = (() => {
     }
 
     function update(tile, at, step) {
-      const { image, node, button, mark } = tile;
+      const { image, node, button, type, mark } = tile;
       const isChosen = image.id === chosenId;
       const { state, label } = describe(image);
       if (tile.state !== state) {
@@ -75,7 +75,9 @@ const Strip = (() => {
       // The place in the whole list, as most of it is not in the page.
       node.setAttribute('aria-posinset', at + 1);
       node.setAttribute('aria-setsize', images.length);
-      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+      // All text that is seen is in the name, so that it can be spoken to choose the tile.
+      const name = type.hidden ? label : `${label.replace(/\.$/, '')}, ${type.textContent}`;
+      if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
       button.dataset.tip = ['failed', 'outdated'].includes(state) ? label : image.name;
       button.tabIndex = isChosen ? 0 : -1;
       if (isChosen) button.setAttribute('aria-current', 'true');
