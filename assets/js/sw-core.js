@@ -4,7 +4,7 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '4025d9a4d2c1';
+  const VERSION = 'f8f995b4dc23';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
@@ -33,6 +33,7 @@ const SwCore = (() => {
     'assets/js/pwa.js',
     'assets/js/queue.js',
     'assets/js/resize.js',
+    'assets/js/resolution.js',
     'assets/js/settings.js',
     'assets/js/shared-images.js',
     'assets/js/shell.js',

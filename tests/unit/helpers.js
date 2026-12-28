@@ -29,6 +29,7 @@ const FILES = {
   Pwa: 'pwa.js',
   Queue: 'queue.js',
   Resize: 'resize.js',
+  Resolution: 'resolution.js',
   Settings: 'settings.js',
   SharedImages: 'shared-images.js',
   Shell: 'shell.js',
@@ -47,7 +48,7 @@ const FILES = {
 };
 
 // Those that know nothing of the page or the app, in the order they load.
-const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Compress', 'Pool', 'Engine'];
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Compress', 'Pool', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.

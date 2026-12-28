@@ -6,6 +6,8 @@
 //
 //   read(bytes, type)            { isChecked, orientation, make, model, date,
 //                                software, hasLocation, position, hasExif, … }
+//   exifNumbers(bytes, type, tags)   the first number of each of these tags of the
+//                                main directory, or null for each that is missing
 //   kinds(metadata)              the kinds there are: ['location', 'camera', …]
 //   colorProfile(bytes, type)    a promise of the bytes of its color profile, or null
 //   hasSrgbProfile(bytes, type)  a promise of whether that is sRGB
@@ -166,6 +168,20 @@ const Metadata = (function build() {
     return result;
   }
 
+  function exifNumbers(bytes, type, tags) {
+    let data = type === 'tiff' ? bytes : null;
+    if (!data) {
+      const id = { jpeg: 0xe1, png: 'eXIf', webp: 'EXIF' }[type];
+      const begins = (part) => latin(part.subarray(0, 5)) === 'Exif\0';
+      const part = Formats.parts(bytes, type).map((each) => ({ id: each.id, content: bytes.subarray(each.start, each.end) }))
+        .find((each) => each.id === id && (type !== 'jpeg' || begins(each.content)));
+      if (part) data = begins(part.content) ? part.content.subarray(6) : part.content;
+    }
+    const tiff = data && openTiff(data);
+    const main = tiff?.directory(tiff.first);
+    return tags.map((tag) => (main ? tiff.number(main.get(tag)) : null));
+  }
+
   // Which kinds of information there are, for saying what was removed.
   function kinds(metadata) {
     const { hasLocation, make, model, date, software, hasExif, hasXmp, hasIptc, hasText, hasIcc } = metadata;
@@ -260,5 +276,5 @@ const Metadata = (function build() {
     }
   }
 
-  return { read, kinds, colorProfile, hasSrgbProfile, source: `const Metadata = (${build})();` };
+  return { read, exifNumbers, kinds, colorProfile, hasSrgbProfile, source: `const Metadata = (${build})();` };
 })();

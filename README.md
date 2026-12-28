@@ -225,6 +225,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── svg-file.js        # Engine: the size of SVG files (global: SvgFile)
 │       ├── formats.js         # Engine: tells formats apart by their bytes (global: Formats)
 │       ├── metadata.js        # Engine: hidden information and color profiles (global: Metadata)
+│       ├── resolution.js      # Engine: the print resolution (global: Resolution)
 │       ├── names.js           # Engine: safe names for results (global: Names)
 │       ├── zip.js             # Engine: writes ZIP files (global: Zip)
 │       ├── cleaner.js         # Engine: removes hidden information, and leaves the picture data (global: Cleaner)

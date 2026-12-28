@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto');
 const { loadScripts, readFixture } = require('./helpers.js');
 const { chunk, jpeg, makeTiffs, picture, png, riff, riffChunk, tiffFile, tiffOf, webpWithExif, PHOTO } = require('../../tools/make-fixtures.js');
 
-const { Compress, Encode, Formats, Metadata, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Encode', 'Compress']);
+const { Compress, Encode, Formats, Metadata, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Encode', 'Compress']);
 const exif = tiffFile(PHOTO);
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 

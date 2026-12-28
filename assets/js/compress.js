@@ -10,7 +10,8 @@
 //              isRedrawn }. `source` is of Decode.open. `isKept` says that the picture
 //              data is that of the file, `isCleaned` that no hidden information is
 //              left, and `isRedrawn` that the pixels went through a canvas, which
-//              turns them upright and makes their colors sRGB
+//              turns them upright and makes their colors sRGB. The print resolution
+//              stays either way
 //   check(bytes, type)   fails for a file that would lose more than quality
 //
 // Such files fail with a Formats.ImageError with the code "left-out": nothing is
@@ -62,7 +63,7 @@ const Compress = (function build() {
     const samples = samplesOf(image.data, space !== 'RGB ');
     if (space && space !== (samples > 2 ? 'RGB ' : 'GRAY')) return null;
     const packed = await Encode.deflate(differences(image, samples));
-    return Writers.tiff(image, packed, { samples, isPredicted: true, orientation: image.orientation, icc });
+    return Writers.tiff(image, packed, { samples, isPredicted: true, orientation: image.orientation, icc, resolution: Resolution.read(bytes, 'tiff') });
   }
 
   // Without loss, any gain is worth it.
@@ -75,7 +76,11 @@ const Compress = (function build() {
     let made = null;
     if (type === 'png') made = cleaned && (await PngPack.pack(cleaned));
     else if (type === 'tiff') made = await packTiff(bytes);
-    else made = (await Encode.encode(source, type, source, { quality })).blob;
+    else {
+      made = (await Encode.encode(source, type, source, { quality })).blob;
+      const resolution = Resolution.read(bytes, type);
+      if (resolution) made = Resolution.add(new Uint8Array(await made.arrayBuffer()), type, resolution);
+    }
     const kept = cleaned ?? bytes;
     if (made && isWorthIt(kept.length, made.size ?? made.length, type)) {
       return { blob: made instanceof Blob ? made : new Blob([made], { type: mime }), isKept: false, isCleaned: true, isRedrawn: LOSSY.includes(type) };
