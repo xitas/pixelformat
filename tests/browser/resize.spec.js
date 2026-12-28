@@ -103,7 +103,10 @@ test('crops by mouse, and saves exactly these pixels', async ({ page }) => {
   expect(await frameOf(page)).toEqual([25, 0, 150, 150]);
   await drag(page, handle('nw'), 50, 50);
   expect(await frameOf(page)).toEqual([75, 50, 100, 100]);
+  const widthNow = async () => (await page.locator('.crop-sheet').boundingBox()).width;
+  const widthBefore = await widthNow();
   await page.setViewportSize({ width: 900, height: 600 });
+  await expect.poll(widthNow).toBeLessThan(widthBefore);
   await drag(page, handle('se'), -20, -20);
   expect(await frameOf(page)).toEqual([75, 50, 80, 80]);
   await choose('16:9');
