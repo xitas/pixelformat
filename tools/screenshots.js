@@ -130,6 +130,8 @@ async function main() {
         // Compress, with a photo that gets smaller, one that is kept, and one left out.
         await page.goto(`${url}#compress`);
         await page.reload();
+        await page.locator('#can-open').filter({ hasText: 'PNG' }).waitFor();
+        await shoot('compress-empty');
         const drawn = await page.evaluateHandle(drawPhotos, { count: 2, width: 2400, height: 1800, names: ['evening.jpg', 'meadow.jpg'] });
         await page.evaluate(drop, await page.evaluateHandle(async ([first, second]) => [first, new File([(await Engine.compress(second, { quality: 0.6 })).blob], second.name)], drawn));
         await page.locator('#files').setInputFiles(path.join(FIXTURES, 'animated.gif'));

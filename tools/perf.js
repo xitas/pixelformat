@@ -42,12 +42,16 @@ async function load(browser, url, isSlow) {
   return { usable, bytes, requests };
 }
 
-// From adding the photos until all are converted to WebP, with the usual settings.
-async function convert(browser, url) {
+// From adding the photos until all are done, with the usual settings of a tool and
+// what else is saved in `settings`.
+async function batch(browser, url, tool, settings = {}) {
   // Wide enough to have the tiles of all photos in view.
   const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 2400, height: 900 } });
-  await page.goto(url);
-  await page.locator('#can-save').filter({ hasText: 'PNG' }).waitFor();
+  await page.addInitScript((all) => {
+    for (const [key, value] of Object.entries(all)) localStorage.setItem(`pixelstudio.${key}`, JSON.stringify(value));
+  }, settings);
+  await page.goto(`${url}#${tool}`);
+  await page.locator('#can-open').filter({ hasText: 'PNG' }).waitFor();
   const photos = await page.evaluateHandle(drawPhotos, { count: PHOTOS, width: 4000, height: 3000 });
   const bytes = await photos.evaluate((files) => files.reduce((sum, { size }) => sum + size, 0));
   const times = [];
@@ -81,8 +85,14 @@ async function main() {
           if (!isSlow) console.log(`First load: ${Math.round(bytes / 1000)} KB compressed, ${requests} files`);
           console.log(`Usable after ${seconds(middle(visits.map(({ usable }) => usable)))}, ${isSlow ? 'on Slow 4G with a 4 times slower processor' : 'on this computer'}`);
         }
-        const { time, bytes } = await convert(browser, url);
-        console.log(`${PHOTOS} photos of 12 megapixels (${(bytes / PHOTOS / 1e6).toFixed(1)} MB each) to WebP in ${type.name()}: ${seconds(time)}`);
+        for (const [what, ...options] of [
+          ['to WebP', 'convert'],
+          ['compressed', 'compress'],
+          ['compressed to 500 KB each', 'compress', { 'compress.aim': 'size', 'compress.size': 500 }],
+        ]) {
+          const { time, bytes } = await batch(browser, url, ...options);
+          console.log(`${PHOTOS} photos of 12 megapixels (${(bytes / PHOTOS / 1e6).toFixed(1)} MB each) ${what} in ${type.name()}: ${seconds(time)}`);
+        }
       } finally {
         await browser.close();
       }
