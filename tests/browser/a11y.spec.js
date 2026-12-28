@@ -119,7 +119,9 @@ async function eachScreen(page, check, { isPhone }) {
 
 // Those of Compress that Convert doesn't have.
 async function compressScreens(page, check, { isPhone }) {
-  const { add, button, choose, inState, tiles } = parts(page);
+  const { add, button, choose, hold, inState, progress, tiles } = parts(page);
+  await expect(page.locator('#can-open')).toContainText('PNG');
+  await check('empty page of Compress');
   await add(grainyPicture(), fixture('photo.jpg'), fixture('animated.gif'), TEXT);
   await expect(inState('done')).toHaveCount(2);
   await expect(inState('left-out')).toHaveCount(1);
@@ -147,6 +149,17 @@ async function compressScreens(page, check, { isPhone }) {
   await tiles.nth(2).click();
   await expect(button('Open in Convert')).toBeVisible();
   await check('an image that is left out');
+
+  await hold(1, 'compress');
+  await add(...photos(6));
+  await expect(progress).toHaveText('5 of 10 done');
+  await check('compressing');
+  await button('Cancel').click();
+  await expect(button('Continue')).toBeVisible();
+  await check('compressing stopped');
+  await page.getByRole('slider', { name: 'Quality' }).fill('30');
+  await expect(inState('outdated')).not.toHaveCount(0);
+  await check('compressed images out of date');
 }
 
 for (const theme of ['dark', 'light']) {
@@ -182,20 +195,22 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
+// Presses Tab until something has the focus.
+const tabber = (page) => async (target, key = 'Tab') => {
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press(key);
+    if (await target.evaluateAll((nodes) => nodes.includes(document.activeElement))) return;
+  }
+  throw new Error(`Tab does not reach ${target}`);
+};
+
 test('works with only the keyboard: add, compare, change the format, cancel, continue and download', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   page.on('filechooser', () => {}); // Asks for them now, as a key is faster than that.
   await page.goto('');
   const { button, format, hold, inState, progress, result } = parts(page);
   await expect(page.locator('#can-save')).toContainText('PNG');
-  // Presses Tab until something has the focus.
-  const tabTo = async (target, key = 'Tab') => {
-    for (let i = 0; i < 60; i++) {
-      await page.keyboard.press(key);
-      if (await target.evaluateAll((nodes) => nodes.includes(document.activeElement))) return;
-    }
-    throw new Error(`Tab does not reach ${target}`);
-  };
+  const tabTo = tabber(page);
   const pickBy = async (key, files) => {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(key)]);
     await chooser.setFiles(files);
@@ -239,6 +254,55 @@ test('works with only the keyboard: add, compare, change the format, cancel, con
   await expect(button('Download all (.zip)')).toBeFocused();
   const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   expect(readZip(new Uint8Array(fs.readFileSync(await file.path()))).map(({ name }) => name)).toEqual(['large.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg']);
+});
+
+test('works with only the keyboard: compress into a file size, open the rest in Convert', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  page.on('filechooser', () => {});
+  await page.goto('');
+  const { button, format, inState, result } = parts(page);
+  await expect(page.locator('#can-save')).toContainText('PNG');
+  const tabTo = tabber(page);
+  await tabTo(page.getByRole('link', { name: 'Compress' }));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#can-open')).toHaveText(/^PNG, JPEG/);
+  await tabTo(button('choose files'));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  await chooser.setFiles([grainyPicture(), fixture('animated.gif')]);
+  await expect(result).toHaveText(/^PNG · .* colors$/);
+
+  await tabTo(format('Quality'));
+  await page.keyboard.press('ArrowRight');
+  await expect(format('File size')).toBeChecked();
+  await tabTo(page.getByRole('spinbutton', { name: 'At most, for each image' }));
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('130');
+  await expect(result).toHaveText(/^PNG · 1[0-3]\d KB · \d+ colors$/);
+  await tabTo(format('KB'));
+  await page.keyboard.press('ArrowRight');
+  await expect(format('MB')).toBeChecked();
+  await page.keyboard.press('ArrowLeft');
+  await tabTo(page.getByRole('checkbox', { name: /smaller in pixels/ }));
+  await page.keyboard.press('Space');
+  await tabTo(format('Reduce colors'));
+  await page.keyboard.press('ArrowRight');
+  await expect(result).toHaveText(/^PNG · 1[0-3]\d KB · \d+ × \d+$/);
+  await page.keyboard.press('ArrowLeft');
+  await tabTo(page.getByRole('checkbox', { name: 'Dithering, for smooth slopes' }));
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: 'Dithering, for smooth slopes' })).not.toBeChecked();
+  await expect(inState('done')).toHaveCount(1);
+  await tabTo(button('Download this image'));
+  await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+
+  await page.keyboard.press('Shift+Tab');
+  await tabTo(page.locator('#strip button').first(), 'Shift+Tab');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#image-name')).toHaveText('animated.gif');
+  await tabTo(button('Open in Convert'), 'Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#convert$/);
+  await expect(page.locator('#strip :focus')).toHaveAccessibleName(/^animated\.gif/);
 });
 
 test('gives the focus back after every dialog, menu and message', async ({ page }) => {

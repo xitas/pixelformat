@@ -8,8 +8,8 @@
 //                 promise of the bytes of a smaller file, or of null when there is
 //                 none, or when the file makes no sense
 //   read(bytes)   a promise of { width, height, data, isGray }: RGBA with one byte each,
-//                 as the values are in the file. Null for 16 bits, animations and files
-//                 that make no sense
+//                 as the values are in the file. Null for 16 bits, animations, huge ones
+//                 and files that make no sense
 //   index(bytes, { width, height, palette, indices, isThorough })   a promise of the
 //                 file with these pixels in its place: `palette` is RGBA, with 256 colors
 //                 at most. `isThorough` also tries differences between rows, which take
@@ -219,7 +219,8 @@ const PngPack = (function build() {
 
   async function read(bytes) {
     const opened = await open(bytes);
-    if (!opened || opened.layout.depth > 8 || Formats.isAnimated(bytes, 'png')) return null;
+    // A small file can have huge areas of one color.
+    if (!opened || opened.layout.width * opened.layout.height * 4 > MAX_BYTES || opened.layout.depth > 8 || Formats.isAnimated(bytes, 'png')) return null;
     const { parts, layout, data } = opened;
     const { width, height, depth, color, passes } = layout;
     const contentOf = (id) => {

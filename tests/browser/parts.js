@@ -29,19 +29,20 @@ const parts = (page) => ({
   progress: page.locator('#progress-text'),
   // Lets the engine finish only the first images. release() lets it do the others,
   // also those it has begun.
-  hold: (count) => page.evaluate((first) => {
-    const { convert } = Engine;
+  hold: (count, name = 'convert') => page.evaluate(([first, method]) => {
+    const work = Engine[method];
     let left = first;
     const held = [];
     window.release = () => {
-      Engine.convert = convert;
+      Engine[method] = work;
       for (const goOn of held) goOn();
     };
-    Engine.convert = (file, format, options) => (left-- > 0 ? convert(file, format, options) : new Promise((resolve, reject) => {
-      held.push(() => !options.signal.aborted && convert(file, format, options).then(resolve, reject));
-      options.signal.addEventListener('abort', () => reject(new Error('stopped')));
+    Engine[method] = (...all) => (left-- > 0 ? work(...all) : new Promise((resolve, reject) => {
+      const { signal } = all.at(-1);
+      held.push(() => !signal.aborted && work(...all).then(resolve, reject));
+      signal.addEventListener('abort', () => reject(new Error('stopped')));
     }));
-  }, count),
+  }, [count, name]),
   async download(name) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()]);
     return { name: file.suggestedFilename(), bytes: new Uint8Array(fs.readFileSync(await file.path())) };

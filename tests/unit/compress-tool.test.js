@@ -5,24 +5,8 @@ const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
 const NAMES = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Pool', 'Engine', 'Labels', 'Views', 'Tools', 'CompressTool'];
-const load = (hostname) => loadScripts(NAMES, { window: { location: { hostname } } });
-const { CompressTool, Engine, Formats, Support } = load('127.0.0.1');
+const { CompressTool, Engine, Formats, Support } = loadScripts(NAMES);
 const ALL = { webp: true, avif: true };
-
-test('is there only on this computer until it is released', () => {
-  for (const hostname of ['localhost', '127.0.0.1']) {
-    const { Tools, CompressTool: tool } = load(hostname);
-    assert.equal(Tools.get('compress'), tool, hostname);
-    assert.equal(Tools.resolve('#compress').id, 'compress');
-  }
-  // A page opened from a file has no host.
-  for (const hostname of ['xitas.github.io', '', 'localhost.example.com', '127.0.0.1.example.com', 'example.com', '192.168.1.5']) {
-    const { Tools } = load(hostname);
-    assert.equal(Tools.get('compress'), null, hostname);
-    const { missing } = Tools.resolve('#compress');
-    assert.match(missing.reason, /^Compress is not available yet/);
-  }
-});
 
 test('says for each format whether and why it is left out', () => {
   const left = (writable) => Object.keys(Formats.TYPES).filter((type) => CompressTool.whyNot(type, writable));
@@ -30,6 +14,13 @@ test('says for each format whether and why it is left out', () => {
   assert.deepEqual(left({}), ['webp', 'avif', 'gif', 'bmp', 'ico', 'svg', 'heic', 'jxl']);
   for (const type of left({})) assert.match(CompressTool.whyNot(type, {}), new RegExp(`${Formats.TYPES[type].name} .+\\.$`));
   assert.equal(CompressTool.whyNot(null, ALL), null, 'the engine tells what an unknown file is');
+});
+
+test('the page without images names what gets smaller in this browser', () => {
+  const readable = Object.fromEntries(Object.keys(Formats.TYPES).map((type) => [type, type !== 'heic']));
+  const taken = (writable) => CompressTool.intro.formats({ readable, writable }).map(([name, types]) => [name, types.toSorted()]);
+  assert.deepEqual(taken(ALL), [['Makes smaller', ['avif', 'jpeg', 'png', 'tiff', 'webp']]]);
+  assert.deepEqual(taken({}), [['Makes smaller', ['jpeg', 'png', 'tiff']]]);
 });
 
 const DEFAULTS = { aim: 'quality', quality: 75, size: 200, unit: 'KB', mayShrink: false, colors: 'reduce', isDithered: true };

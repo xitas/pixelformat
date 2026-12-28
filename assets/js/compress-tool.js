@@ -10,8 +10,6 @@ const CompressTool = (() => {
   const UNITS = { KB: 1000, MB: 1_000_000 };
   const [LEAST_LIMIT, MOST_LIMIT] = [1000, 1_000_000_000];
   const THUMBNAIL = 160;
-  // Until the tool is released, only on the computer of whoever works on it.
-  const HOSTS = ['localhost', '127.0.0.1'];
 
   const LOSSLESS = ['png', 'tiff'];
   const NEEDS_BROWSER = ['webp', 'avif'];
@@ -27,8 +25,6 @@ const CompressTool = (() => {
   const FITS = 'Already fits, kept as it was';
 
   // ===== Without the page =====
-
-  const isOffered = (hostname) => HOSTS.includes(hostname);
 
   // "200" and "KB" as bytes, or null when that makes no sense.
   function limitOf({ size, unit }) {
@@ -69,6 +65,11 @@ const CompressTool = (() => {
     if (NEEDS_BROWSER.includes(type) && !writable[type]) return `This browser can’t save ${Formats.TYPES[type].name} images, so this one can’t be compressed.`;
     return REASONS[type] ?? null;
   }
+
+  const intro = {
+    note: 'Images get smaller on this device and keep their format. The app never uploads them.',
+    formats: ({ readable, writable }) => [['Makes smaller', Object.keys(Formats.TYPES).filter((type) => readable[type] && !whyNot(type, writable))]],
+  };
 
   // What a file still has, as only its picture could be kept as it was; or null.
   function leftInside({ isCleaned, metadata, original }) {
@@ -261,9 +262,9 @@ const CompressTool = (() => {
   }
 
   return {
-    id: 'compress', name: 'Compress', busyText: 'Compressing…', zoomNote: 'check quality', elsewhere: 'convert',
-    settingsPanel, process, describeResult, totals, isOffered, clean, limitOf, settingsOf, optionsFor, adviceFor, whyNot, leftInside,
+    id: 'compress', name: 'Compress', busyText: 'Compressing…', intro, zoomNote: 'check quality', elsewhere: 'convert',
+    settingsPanel, process, describeResult, totals, clean, limitOf, settingsOf, optionsFor, adviceFor, whyNot, leftInside,
   };
 })();
 
-if (CompressTool.isOffered(window.location?.hostname)) Tools.register(CompressTool);
+Tools.register(CompressTool);

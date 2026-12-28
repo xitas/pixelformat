@@ -4,9 +4,11 @@
 //
 //   media/hero-light.png, media/hero-dark.png     a picture beside its converted copy
 //   media/batch-light.png, media/batch-dark.png   a batch while it works
+//   media/compress-light.png, media/compress-dark.png   photos that fit a file size
 //   media/phone-light.png, media/phone-dark.png   the same as the first on a phone
 //   media/demo.gif   images are dropped → the divider is dragged → another format
-//                    and quality are chosen → the ZIP file is downloaded
+//                    and quality are chosen → in Compress, all are made to fit a
+//                    file size → the ZIP file is downloaded
 //
 // The photos are drawn by tools/pictures.js. The same on every run: reduced motion
 // and no service worker. The pictures are for the README only; the app never loads
@@ -23,6 +25,7 @@ const { createServer, listen } = require('./serve.js');
 const OUTPUT = path.join(__dirname, '..', 'media');
 const DEMO_WIDTH = 720;
 const NAMES = ['evening-lake.jpg', 'green-hills.jpg', 'sunset.png', 'meadow.jpg', 'night.png', 'first-light.jpg', 'valley.jpg', 'red-sky.png'];
+const JPEGS = NAMES.map((name) => name.replace('.png', '.jpg'));
 
 // Screenshots don't show the real pointer.
 function addPointer() {
@@ -65,11 +68,11 @@ async function openPage(browser, url, options, scripts = []) {
   for (const script of scripts) await context.addInitScript(script);
   const page = await context.newPage();
   await page.goto(url);
-  await page.locator('#can-save').filter({ hasText: 'PNG' }).waitFor();
+  await page.locator('#can-open').filter({ hasText: 'PNG' }).waitFor();
   return page;
 }
 
-const draw = (page, count) => page.evaluateHandle(drawPhotos, { count, width: 1600, height: 1000, names: NAMES, grain: 0 });
+const draw = (page, count, { grain = 0, names = NAMES } = {}) => page.evaluateHandle(drawPhotos, { count, width: 1600, height: 1000, names, grain });
 const allDone = (page, count) => page.locator('.strip-side .totals').filter({ hasText: `${count} images · ` }).waitFor({ state: 'attached' });
 const choose = (page, name) => page.locator('label', { has: page.getByRole('radio', { name, exact: true }) });
 
@@ -97,7 +100,18 @@ function savePictures(browser, url) {
       await page.evaluate(drag, ['drop', await draw(page, 14)]);
       await page.locator('#progress-text').filter({ hasText: '5 of 14 done' }).waitFor();
       await page.locator('.thumb').nth(1).click();
+      await page.locator('.compare-sheet').waitFor(); // The zoom keeps its middle.
       await choose(page, '200%').click();
+      await page.locator('.compare-after').waitFor();
+    }),
+    savePicture(browser, `${url}#compress`, 'compress', theme, desktop, async (page) => {
+      await page.evaluate(drag, ['drop', await draw(page, 8, { grain: 1, names: JPEGS })]);
+      await allDone(page, 8);
+      await choose(page, 'File size').click();
+      await page.getByRole('spinbutton').fill('50');
+      await page.locator('.label-after').filter({ hasText: /quality \d+$/ }).waitFor();
+      await allDone(page, 8);
+      await page.locator(':focus').blur();
       await page.locator('.compare-after').waitFor();
     }),
     savePicture(browser, url, 'phone', theme, phone, async (page) => {
@@ -110,7 +124,7 @@ function savePictures(browser, url) {
 
 async function saveDemo(browser, url) {
   const page = await openPage(browser, url, { viewport: { width: 1200, height: 750 }, colorScheme: 'light' }, [addPointer]);
-  const files = await draw(page, 6);
+  const files = await draw(page, 6, { names: JPEGS });
   const frames = [];
   const shoot = async (delay) => {
     // The page draws at the next frame what the pointer did.
@@ -174,6 +188,20 @@ async function saveDemo(browser, url) {
   await page.mouse.up();
   await allDone(page, 6);
   await shoot(1400);
+
+  await click(page.getByRole('link', { name: 'Compress' }), async () => {
+    await result(/^Already small|^JPEG · /)();
+    await allDone(page, 6);
+  }, 1300);
+  await click(choose(page, 'File size'), () => allDone(page, 6), 700);
+  await goTo(await middleOf(page.getByRole('spinbutton')), 3);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('40');
+  await result(/ · quality \d+$/)();
+  await allDone(page, 6);
+  await shoot(1900);
 
   const download = page.waitForEvent('download');
   await click(page.locator('#download-all'), async () => {

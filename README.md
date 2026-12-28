@@ -2,7 +2,7 @@
 
 <h1 align="center">PixelStudio</h1>
 
-<p align="center">Convert images in your browser: one or a thousand, with the original beside the result, and without uploading anything.</p>
+<p align="center">Convert images and make them smaller in your browser: one or a thousand, with the original beside the result, and without uploading anything.</p>
 
 <p align="center">
   <a href="https://xitas.github.io/pixelstudio/"><strong>Try it live</strong></a>
@@ -20,21 +20,25 @@
 
 ## See it in action
 
-<p align="center"><img src="media/demo.gif" width="720" alt="Dropping six images on the page, dragging the divider between original and result, changing the format to JPEG and lowering the quality, and downloading all as a ZIP file."></p>
+<p align="center"><img src="media/demo.gif" width="720" alt="Dropping six images on the page, dragging the divider between original and result, changing the format to JPEG and lowering the quality, then making all of them fit into 40 KB in Compress, and downloading them as a ZIP file."></p>
 
 ## Features
 
-**Formats.** Save as PNG, JPEG, WebP, BMP, ICO or TIFF. Open these and GIF, SVG, AVIF, JPEG XL and HEIC, as far as your browser can; see [Supported formats](#supported-formats).
+**Two tools, the same images.** Convert saves images in another format. Compress makes their files smaller in the format they have. Switch between them at any time: the images stay, and each tool keeps its results.
+
+**Formats.** In Convert, save as PNG, JPEG, WebP, BMP, ICO or TIFF. Open these and GIF, SVG, AVIF, JPEG XL and HEIC, as far as your browser can; see [Supported formats](#supported-formats).
 
 **Before and after.** Drag a divider between the original and the result, zoom to 100% or 200%, and see both file sizes.
 
-**Settings that fit the format.** Quality for JPEG and WebP, lossless WebP, a background color where a format has no transparency, and the sizes inside an icon.
+**A quality or a file size.** In Compress, choose how good the pictures have to be, or how large each file may be, such as 200 KB. See [Compress](#compress).
 
-**Batches.** Convert up to 1,000 images, several at the same time, in the background. Cancel and continue at any time, and try failed ones again.
+**Settings that fit the format.** In Convert, quality for JPEG and WebP, lossless WebP, a background color where a format has no transparency, and the sizes inside an icon.
+
+**Batches.** Up to 1,000 images, several at the same time, in the background. Cancel and continue at any time, and try failed ones again.
 
 **Folders and ZIP.** Add a folder with everything in it. The ZIP file keeps its subfolders, and comes in parts if there is too much for one.
 
-**Hidden photo information.** Location, camera and date are removed from every result, with a short summary such as "Location removed".
+**Hidden photo information.** Location, camera and date are removed, with a short summary such as "Location removed". Where Compress can't remove them from a file that it keeps, it says so.
 
 **Upright photos.** Photos taken with a turned camera stay upright.
 
@@ -49,6 +53,33 @@
   <img src="media/batch-light.png" alt="A batch of fourteen images while it works: five are done, with a progress bar and a Cancel button, and one of them is compared with its original at 200%.">
 </picture>
 
+## Compress
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/compress-dark.png">
+  <img src="media/compress-light.png" alt="Eight photos in Compress with a file size of at most 50 KB for each: the original on the left of the divider, and on the right the smaller JPEG with the quality that was used for it.">
+</picture>
+
+Each file keeps its format, and its size in pixels unless you allow fewer.
+
+- **Quality:** one setting for all files, 75 at first. It applies to JPEG, WebP and AVIF, and to how much the colors of PNG files may change.
+- **File size:** the most that each file may have. 1 KB is 1,000 bytes. PixelStudio looks for the best quality that fits, but not below 40, where skies get bands and edges get dirty. If that is still too large, it gives you the smallest file and says so. You can allow it to make such pictures smaller in pixels too.
+- **PNG colors:** with **Reduce colors**, a PNG gets a palette of up to 256 colors, which often makes it much smaller. Transparency stays. Images that would look too different keep all their colors. **Dithering** mixes colors in fine dots, for smooth slopes. With **Lossless**, not a pixel changes.
+- **TIFF** is packed better, without any loss, unless a file size needs fewer pixels.
+- **Never bigger:** a file that would hardly get smaller, or already fits, is kept as it was: "Already small, kept as it was". Its hidden information is removed all the same where that is possible: from JPEG, PNG and WebP files that are not damaged.
+
+Some files are left out, with the reason and a button to open them in Convert:
+
+| Left out | Why |
+| --- | --- |
+| GIF | It would lose colors or its animation. Another format can be smaller |
+| SVG | It is made of shapes, not of pixels |
+| BMP, ICO | BMP has no compression worth the name, and ICO files hold only small icons |
+| HEIC, JPEG XL | Browsers can open some of these, but not save them |
+| AVIF, WebP | Only where your browser can't save them |
+| Animated WebP and AVIF | Only the first picture would be left. Animated PNG files stay whole |
+| TIFF with several pages, layers, or more than 8 bits for each color | These would be lost |
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="media/phone-dark.png">
@@ -58,31 +89,34 @@
 
 ## Supported formats
 
-| Format | Open | Save |
-| --- | --- | --- |
-| PNG, JPEG, BMP, ICO | Every browser | Every browser |
-| WebP | Every browser | Chrome, Edge, Firefox, and Safari where its version can |
-| TIFF | Every browser, the common kinds | Every browser |
-| GIF | Every browser, the first picture of an animation | No |
-| SVG | Every browser, turned into pixels | No |
-| AVIF | Chrome, Edge, Firefox, and Safari from version 16 | Only where the browser can; none that was tested can |
-| JPEG XL | Chrome and Edge from version 155, Firefox from 158, Safari from 17 | No |
-| HEIC | Safari from version 17 | No |
+| Format | Open in Convert | Save in Convert | Compress |
+| --- | --- | --- | --- |
+| PNG, JPEG | Every browser | Every browser | Every browser |
+| WebP | Every browser | Chrome, Edge, Firefox, and Safari where its version can | Where the browser can save it |
+| TIFF | Every browser, the common kinds | Every browser | Every browser, with one page and 8 bits |
+| BMP, ICO | Every browser | Every browser | No |
+| GIF | Every browser, the first picture of an animation | No | No |
+| SVG | Every browser, turned into pixels | No | No |
+| AVIF | Chrome, Edge, Firefox, and Safari from version 16 | Only where the browser can; none that was tested can | The same |
+| JPEG XL | Chrome and Edge from version 155, Firefox from 158, Safari from 17 | No | No |
+| HEIC | Safari from version 17 | No | No |
 
-The app tries out what your browser can do and shows it on the first page. [HEIC, AVIF and JPEG XL](docs/formats.md) explains why there are no libraries for these.
+The app tries out what your browser can do and shows it on the first page of each tool. [HEIC, AVIF and JPEG XL](docs/formats.md) explains why there are no libraries for these.
 
 ## How it works
 
-- **Your browser does the work.** It opens each image and draws it, and saves the pixels again. PixelStudio itself reads TIFF, writes BMP, ICO, TIFF and ZIP files, and tells formats apart by their bytes, never by the file name.
-- **Only pixels are carried over.** Nothing else of the original file can get into the result, so its hidden information is gone.
-- **In the background.** Several workers convert at the same time, fewer on phones and devices with little memory. One that crashes is replaced, and its image gets a second try. Where a browser allows no workers, or none that can read files, the page converts the images itself.
+- **Your browser does the work.** It opens each image and draws it, and saves the pixels again. PixelStudio itself reads TIFF, writes BMP, ICO, TIFF and ZIP files, chooses the colors of PNG files and packs them, and tells formats apart by their bytes, never by the file name.
+- **Convert carries over only pixels.** Nothing else of the original file can get into the result, so its hidden information is gone.
+- **Compress carries over a little more.** JPEG, WebP and AVIF files are drawn and saved again. The color profile of a PNG or TIFF stays, and so does the print resolution. JPEG, PNG and WebP files that are kept are copied part by part, and only the parts that make the picture are taken along.
+- **A file size is found by trying.** A few versions are made, eight at most in one search, and only one that was really made and really fits is given to you.
+- **In the background.** Several workers do this at the same time, fewer on phones and devices with little memory. One that crashes is replaced, and its image gets a second try. Where a browser allows no workers, or none that can read files, the page does the work itself.
 - **Files are not trusted.** Headers, sizes and offsets are checked before a browser may decode an image. File names and what a photo says are only ever shown as text. SVG files are drawn as images, where browsers run no scripts and load nothing from outside.
 
 ## Privacy
 
 The app never uploads your images. Everything happens in your browser.
 
-- The page's Content-Security-Policy forbids it to send requests (`connect-src 'none'`), and allows no script, style, image or frame from elsewhere. A browser test records every request while images are added, converted and downloaded, and finds none outside the app's own files.
+- The page's Content-Security-Policy forbids it to send requests (`connect-src 'none'`), and allows no script, style, image or frame from elsewhere. A browser test records every request while images are added, converted, compressed and downloaded, and finds none outside the app's own files.
 - Images are kept only while the page is open. Your settings are kept in your browser, in `localStorage` (keys starting `pixelstudio.`).
 - Offline use saves only the app's own files, never your images.
 
@@ -91,9 +125,14 @@ There is one rare exception, which the app can't prevent: if the site's data was
 ## Limitations
 
 - Up to 1,000 images at a time, files up to 200 MB, and SVG files up to 20 MB. Very large images may need more memory than the browser gives; they then fail with a message, and the others go on.
-- Animations are not kept: only the first picture of a GIF, WebP or PNG animation is converted.
+- Compress goes no lower than the quality 40 for a file size. Smaller files need fewer pixels, or another format.
+- WebP has no place of its own for the print resolution, so Compress writes it into a tiny EXIF part, which few programs read. It holds nothing else.
+- Compressed files differ between browsers, as each has its own way of saving JPEG and WebP: at the same quality, one browser's file can be a quarter larger than another's.
+- Large PNG photos take long: about 4 seconds for 12 megapixels, and about 9 with a file size.
+- JPEG, WebP and AVIF results have sRGB colors, so photos with a wider range lose their most intense ones.
+- In Convert, animations are not kept: only the first picture of a GIF, WebP or PNG animation is converted.
 - Of a TIFF file with several pages, the first is opened. JPEG inside TIFF, CMYK, Lab, fax, floating-point and BigTIFF are not supported.
-- Results have 8 bits per color and sRGB colors. The color profile of a TIFF file is not used yet, and a note says so.
+- In Convert, results have 8 bits per color and sRGB colors. The color profile of a TIFF file is not used yet, and a note says so.
 - **Sharing after clearing the site's data:** open the app once before you share again. Otherwise the browser may send the photo to the web server, see [Privacy](#privacy).
 - **Sharing on Android** opens the app anew, without the images that were in it. **On ChromeOS** it works only while PixelStudio is closed.
 - The page does not run inside a frame of another page.
@@ -122,20 +161,21 @@ Current versions of Chrome, Edge, Firefox and Safari, on computers and phones. B
 
 | | Chrome, Edge | Firefox | Safari |
 | --- | --- | --- | --- |
-| Converting, batches and ZIP files | Yes | Yes | Yes |
+| Converting, compressing, batches and ZIP files | Yes | Yes | Yes, WebP where its version can save it |
 | Offline use | 120+ | 115+ | 17+ |
 | Install app button | Yes | No | No; on iPhone and iPad, use Share, then Add to Home Screen |
 | Open files with the installed app | Yes, on computers | No | No |
 
-Opened from a file on disk, everything works except offline use and installing. Safari's engine lets no background worker read files there, so images are converted one after another on the page itself, which can respond slowly meanwhile.
+Opened from a file on disk, everything works except offline use and installing. Safari's engine lets no background worker read files there, so the page itself works on the images one after another, and can respond slowly meanwhile.
 
 ## Install and offline use
 
 From its web address, PixelStudio works offline after the first visit, and can be installed as an app: from your browser's menu, or with **Install app** in the header or the ⋯ menu when the browser offers it.
 
-- **Offline:** the app (about 270 KB) is saved when you first open it. "Works offline" then appears at the top, or in the ⋯ menu.
-- **Updates:** a bar says **A new version is ready · Reload**. The page never reloads by itself, and the bar waits while images are being converted or results are not downloaded.
-- **Opening files:** on computers, the app installed with Chrome or Edge can open image files. They are added to the images that are already there.
+- **Offline:** the app (about 370 KB) is saved when you first open it. "Works offline" then appears at the top, or in the ⋯ menu.
+- **Updates:** a bar says **A new version is ready · Reload**. The page never reloads by itself, and the bar waits while images are being worked on or results are not downloaded.
+- **Starting:** the web page starts with Convert. The installed app starts with the tool you used last, also for opened files and shared images.
+- **Opening files:** on computers, the app installed with Chrome or Edge can open image files. If it is open already, they are added to its images, in the tool that is open.
 - **Sharing:** the installed app appears in the Share menu for images on some systems:
 
   | System | In the Share menu |
@@ -153,13 +193,14 @@ On a computer with 12 threads and 16 GB of memory:
 
 | What | Result |
 | --- | --- |
-| First load, compressed | 95 KB |
-| Usable, in Chromium | 0.12 s |
-| Usable on "Slow 4G" with a 4 times slower processor, in Chromium | about 2.6 s over HTTP/2, as on GitHub Pages |
-| 15 photos of 12 megapixels from JPEG to WebP, in Chromium | 4.7 s |
-| The same in Firefox | 9.9 s |
+| First load, compressed | 129 KB |
+| Usable, in Chromium | 0.16 s |
+| Usable on "Slow 4G" with a 4 times slower processor, in Chromium | about 2.8 s over HTTP/2, as on GitHub Pages |
+| 15 photos of 12 megapixels from JPEG to WebP | 4.8 s in Chromium, 10.1 s in Firefox |
+| The same photos compressed, with the quality 75 | 1.1 s in Chromium, 1.8 s in Firefox |
+| Compressed to at most 500 KB each | 2.4 s in Chromium, 3.6 s in Firefox |
 
-`npm run perf` measures these with drawn photos of about 2 MB each, over a local HTTP/1.1 server, where the slow connection takes about 5.2 s. After the first visit the app opens from the offline copy.
+`npm run perf` measures these with drawn photos of about 2 MB each, over a local HTTP/1.1 server, where the slow connection takes about 5.8 s. After the first visit the app opens from the offline copy.
 
 ## Development
 
@@ -174,13 +215,13 @@ npx playwright install chromium firefox webkit
 | --- | --- |
 | `npm test` | Unit tests in Node: formats, metadata, TIFF, ZIP files, batches, the service worker, the page's policy and this README |
 | `npm run test:slow` | Slower checks: both of the next two |
-| `npm run test:slow:node` | Damaged files, random names, the real server, and TIFF and ZIP files compared with Python where it is installed |
-| `npm run test:slow:browser` | A large batch in Chromium |
+| `npm run test:slow:node` | Damaged and hostile files, random colors and file sizes, random names, the real server, and TIFF and ZIP files compared with Python where it is installed |
+| `npm run test:slow:browser` | In Chromium: large batches in both tools, and an update from version 1.0.0, for which the clone needs its tag |
 | `npm run test:browser` | Page tests in Chromium and Firefox, over a local server and from `file://` |
 | `npm run test:browser:chromium` | The page tests in Chromium only |
 | `npm run test:browser:firefox` | The page tests in Firefox only |
 | `npm run test:browser:webkit` | A smoke suite of the main paths in WebKit |
-| `npm run test:a11y` | The accessibility audit in Chromium: axe on every screen in both themes, a keyboard-only walk, focus after dialogs, and 200% zoom |
+| `npm run test:a11y` | The accessibility audit in Chromium: axe on every screen in both themes, keyboard-only walks through both tools, focus after dialogs, and 200% zoom |
 | `npm run serve` | The local server: the site under `/pixelstudio/`, wrong-case paths rejected like GitHub Pages |
 | `npm run perf` | The numbers under Performance |
 | `npm run screenshots` | Screenshots of every screen in both themes, into `screenshots/` (not committed) |
@@ -206,7 +247,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 
 ### Continuous integration
 
-[`.github/workflows/test.yml`](.github/workflows/test.yml) runs on every pull request and on master, as parallel jobs: the unit and slow tests, and the browser tests in Chromium, Firefox and WebKit, with the accessibility audit and the large batch in the Chromium job. The browser jobs run in the Playwright Docker image. `npm test` checks that the workflow's image matches the installed version.
+[`.github/workflows/test.yml`](.github/workflows/test.yml) runs on every pull request and on master, as parallel jobs: the unit and slow tests, and the browser tests in Chromium, Firefox and WebKit, with the accessibility audit and the large batches in the Chromium job. The update from 1.0.0 is skipped there, as CI fetches no tags. The browser jobs run in the Playwright Docker image. `npm test` checks that the workflow's image matches the installed version.
 
 ## Project structure
 
@@ -229,7 +270,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── names.js           # Engine: safe names for results (global: Names)
 │       ├── zip.js             # Engine: writes ZIP files (global: Zip)
 │       ├── cleaner.js         # Engine: removes hidden information, and leaves the picture data (global: Cleaner)
-│       ├── png-pack.js        # Engine: packs PNG files again without loss (global: PngPack)
+│       ├── png-pack.js        # Engine: reads PNG pixels, and packs them without loss or with a palette (global: PngPack)
 │       ├── writers.js         # Engine: writes BMP, ICO and TIFF (global: Writers)
 │       ├── tiff-read.js       # Engine: reads TIFF (global: TiffRead)
 │       ├── support.js         # Engine: what the browser can do (global: Support)
@@ -240,7 +281,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── colors.js          # Engine: reduces an image to 256 colors or fewer (global: Colors)
 │       ├── compress.js        # Engine: makes files smaller in their own format (global: Compress)
 │       ├── pool.js            # Engine: several workers (global: Pool)
-│       ├── engine.js          # Engine: converts files, in workers where it can (global: Engine)
+│       ├── engine.js          # Engine: converts and compresses files, in workers where it can (global: Engine)
 │       ├── settings.js        # Saved settings (global: Settings)
 │       ├── theme.js           # The System, Light and Dark switch (global: Theme)
 │       ├── labels.js          # Sizes, changes and totals in words (global: Labels)
@@ -258,7 +299,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── shortcuts.js       # Page UI: keyboard shortcuts and their list (global: Shortcuts)
 │       ├── shell.js           # Page UI: what all tools share (global: Shell)
 │       ├── convert-tool.js    # Page UI: the Convert tool (global: ConvertTool)
-│       ├── compress-tool.js   # Page UI: the Compress tool, so far only on localhost (global: CompressTool)
+│       ├── compress-tool.js   # Page UI: the Compress tool (global: CompressTool)
 │       ├── shared-images.js   # Images from the Share menu (global: SharedImages)
 │       ├── pwa.js             # Installing, updates, opened and shared files (global: Pwa)
 │       ├── sw-core.js         # What the service worker keeps and how it answers (global: SwCore)
@@ -296,7 +337,6 @@ The scripts are plain (not modules) and load in order, so the page also works wh
 
 The tools are released one at a time:
 
-- **Compress (1.1):** make image files smaller.
 - **Resize & Crop (1.2):** change the size of images, and cut out the part you need.
 - **Inspect (1.3):** see in detail what a photo reveals, such as where, when and with which camera it was taken, and remove it. This takes over from [PixelPeek](https://github.com/xitas/pixel-peek), a separate app today.
 

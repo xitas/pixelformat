@@ -20,6 +20,12 @@ const ConvertTool = (() => {
     });
   }
 
+  const typesIn = (support) => Object.keys(Formats.TYPES).filter((type) => support[type]);
+  const intro = {
+    note: 'Images are converted on this device. The app never uploads them.',
+    formats: ({ readable, writable }) => [['Opens', typesIn(readable)], ['Saves', typesIn(writable)]],
+  };
+
   // Saved choices can be damaged, or made in another browser.
   function clean(saved, writable) {
     const choice = { ...DEFAULTS };
@@ -161,7 +167,7 @@ const ConvertTool = (() => {
     return { node: make('div', { class: 'parts' }, formatPart, qualityPart, colorPart, iconPart, privacy), settings: settingsOf(choice), show };
   }
 
-  return { id: 'convert', name: 'Convert', busyText: 'Converting…', settingsPanel, process, describeResult, formats, clean, settingsOf };
+  return { id: 'convert', name: 'Convert', busyText: 'Converting…', intro, settingsPanel, process, describeResult, formats, clean, settingsOf };
 })();
 
 Tools.register(ConvertTool);
