@@ -43,7 +43,7 @@ async function checkPage(context, url, networkUrl) {
     await page.goto(url);
     await expect(page.getByRole('heading', { name: 'PixelStudio' })).toBeVisible();
     await expect(page.getByText('Images are converted on this device and never uploaded.')).toBeVisible();
-    await expect(page.getByText('Stays on this device', { exact: true })).toBeVisible();
+    await expect(page.locator('#privacy-pill', { hasText: 'Stays on this device' })).toBeVisible();
     await expectActive('System');
     await expect(body).toHaveCSS('background-color', DARK);
     await page.emulateMedia({ colorScheme: 'light' });
