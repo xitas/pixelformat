@@ -3,7 +3,8 @@
 // Makes an image file smaller in its own format and size in pixels. JPEG, WebP and
 // AVIF are saved again with a quality, PNG and TIFF without loss. The result is never
 // larger: otherwise it is the picture data as it was, without hidden information
-// where Cleaner can remove that.
+// where Cleaner can remove that. So it is too when saving again with a quality gains
+// less than 5% on that, as it isn't worth the loss.
 //
 //   save(source, bytes, type, { quality })   a promise of { blob, isKept, isCleaned,
 //              isRedrawn }. `source` is of Decode.open. `isKept` says that the picture
@@ -16,6 +17,7 @@
 // wrong with them.
 const Compress = (function build() {
   const LOSSY = ['jpeg', 'webp', 'avif'];
+  const LEAST_GAIN = 5; // In percent, for these.
 
   const leaveOut = (message) => new Formats.ImageError('left-out', message);
 
@@ -63,6 +65,9 @@ const Compress = (function build() {
     return Writers.tiff(image, packed, { samples, isPredicted: true, orientation: image.orientation, icc });
   }
 
+  // Without loss, any gain is worth it.
+  const isWorthIt = (before, after, type) => (LOSSY.includes(type) ? after * 100 <= before * (100 - LEAST_GAIN) : after < before);
+
   async function save(source, bytes, type, { quality }) {
     check(bytes, type);
     const { mime } = Formats.TYPES[type];
@@ -72,7 +77,7 @@ const Compress = (function build() {
     else if (type === 'tiff') made = await packTiff(bytes);
     else made = (await Encode.encode(source, type, source, { quality })).blob;
     const kept = cleaned ?? bytes;
-    if (made && (made.size ?? made.length) < kept.length) {
+    if (made && isWorthIt(kept.length, made.size ?? made.length, type)) {
       return { blob: made instanceof Blob ? made : new Blob([made], { type: mime }), isKept: false, isCleaned: true, isRedrawn: LOSSY.includes(type) };
     }
     return { blob: new Blob([kept], { type: mime }), isKept: true, isCleaned: cleaned !== null, isRedrawn: false };

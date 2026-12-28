@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { loadScripts, readFixture } = require('./helpers.js');
 const { chunk, jpeg, makeTiffs, picture, png, riff, riffChunk, tiffFile, tiffOf, webpWithExif, PHOTO } = require('../../tools/make-fixtures.js');
 
@@ -41,7 +42,42 @@ test('a result that is not smaller is left, and the picture data kept without hi
       const { hasLocation, orientation } = Metadata.read(result.bytes, type);
       assert.deepEqual([hasLocation, orientation], [false, 6]);
     }
-    assert.equal((await save(bytes, type, cleaned - 1)).isKept, false);
+  }
+});
+
+test('saving again with a quality has to gain 5% on the cleaned file', async () => {
+  // As its information can't be removed, all of an AVIF file counts: 5% of it is 50 bytes.
+  const avif = Buffer.alloc(1000, 1);
+  for (const [size, isKept] of [[999, true], [951, true], [950, false], [949, false]]) {
+    const result = await save(avif, 'avif', size);
+    assert.deepEqual([result.isKept, result.blob.size], [isKept, isKept ? 1000 : size], `${size} bytes`);
+  }
+  for (const [type, bytes] of [['jpeg', jpeg(picture(), { exif })], ['webp', webpWithExif(picture(), exif)]]) {
+    const cleaned = (await save(bytes, type, bytes.length)).blob.size;
+    const most = Math.floor(cleaned * 0.95);
+    // More than 5% on the whole file, but not on the cleaned one.
+    assert.ok(most + 1 < bytes.length * 0.95);
+    for (const [size, isKept] of [[cleaned - 1, true], [most + 1, true], [most, false]]) {
+      const result = await save(bytes, type, size);
+      assert.deepEqual([result.isKept, result.isRedrawn, result.blob.size], [isKept, !isKept, isKept ? cleaned : size], `${type}, ${size} of ${cleaned} bytes`);
+    }
+  }
+});
+
+test('PNG and TIFF files take any gain, as nothing is lost', async () => {
+  // Random samples don't pack, so only the few rows without any get smaller. Always
+  // the same ones.
+  const noise = Array.from({ length: 512 }, (_, i) => [...createHash('sha256').update(`${i}`).digest()]).flat();
+  const at = (x, y) => (y < 3 ? [0, 0, 0, 255] : [0, 1, 2, 3].map((i) => noise[(y * 64 + x) * 4 + i]));
+  const files = {
+    png: png({ width: 64, height: 64, at }),
+    tiff: tiffOf({ width: 64, height: 64, bits: 8, photometric: 2, samples: 3, at: (x, y) => at(x, y).slice(0, 3) }),
+  };
+  for (const [type, bytes] of Object.entries(files)) {
+    const { isKept, blob } = await save(bytes, type);
+    const gain = 1 - blob.size / bytes.length;
+    assert.equal(isKept, false, type);
+    assert.ok(gain > 0 && gain < 0.05, `${type} gains ${gain}`);
   }
 });
 
