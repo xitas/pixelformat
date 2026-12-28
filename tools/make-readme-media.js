@@ -1,0 +1,206 @@
+'use strict';
+
+// Takes the README's pictures in Playwright's Chromium:
+//
+//   media/hero-light.png, media/hero-dark.png     a picture beside its converted copy
+//   media/batch-light.png, media/batch-dark.png   a batch while it works
+//   media/phone-light.png, media/phone-dark.png   the same as the first on a phone
+//   media/demo.gif   images are dropped → the divider is dragged → another format
+//                    and quality are chosen → the ZIP file is downloaded
+//
+// The photos are drawn by tools/pictures.js. The same on every run: reduced motion
+// and no service worker. The pictures are for the README only; the app never loads
+// them.
+// Usage: node tools/make-readme-media.js
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('@playwright/test');
+const gif = require('./gif.js');
+const png = require('./png.js');
+const { drawPhotos } = require('./pictures.js');
+const { createServer, listen } = require('./serve.js');
+
+const OUTPUT = path.join(__dirname, '..', 'media');
+const DEMO_WIDTH = 720;
+const NAMES = ['evening-lake.jpg', 'green-hills.jpg', 'sunset.png', 'meadow.jpg', 'night.png', 'first-light.jpg', 'valley.jpg', 'red-sky.png'];
+
+// Screenshots don't show the real pointer.
+function addPointer() {
+  addEventListener('DOMContentLoaded', () => {
+    const make = (name, attributes) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+      return node;
+    };
+    const pointer = make('svg', { id: 'pointer', width: 22, height: 30, viewBox: '0 0 22 30' });
+    pointer.append(make('path', { d: 'M2 2v22l6-6 4 9 4-2-4-9h8z', fill: '#1f1f1f', stroke: '#fafafa', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    pointer.style.cssText = 'position:fixed;left:-40px;top:-40px;z-index:99;pointer-events:none';
+    document.body.append(pointer);
+    addEventListener(
+      'mousemove',
+      ({ clientX, clientY }) => {
+        pointer.style.left = `${clientX - 2}px`;
+        pointer.style.top = `${clientY - 2}px`;
+      },
+      true,
+    );
+  });
+}
+
+// As if files were dragged over the page, and let go of there.
+function drag([type, files]) {
+  const dataTransfer = new DataTransfer();
+  for (const file of files) dataTransfer.items.add(file);
+  document.dispatchEvent(new DragEvent(type, { dataTransfer, cancelable: true }));
+}
+
+// Converts only the first images, for as long as the page is open.
+function holdAfter(count) {
+  const { convert } = Engine;
+  Engine.convert = (...all) => (count-- > 0 ? convert(...all) : new Promise(() => {}));
+}
+
+async function openPage(browser, url, options, scripts = []) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block', locale: 'en-US', ...options });
+  for (const script of scripts) await context.addInitScript(script);
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.locator('#can-save').filter({ hasText: 'PNG' }).waitFor();
+  return page;
+}
+
+const draw = (page, count) => page.evaluateHandle(drawPhotos, { count, width: 1600, height: 1000, names: NAMES, grain: 0 });
+const allDone = (page, count) => page.locator('.strip-side .totals').filter({ hasText: `${count} images · ` }).waitFor({ state: 'attached' });
+const choose = (page, name) => page.locator('label', { has: page.getByRole('radio', { name, exact: true }) });
+
+async function savePicture(browser, url, name, theme, options, steps) {
+  const page = await openPage(browser, url, { colorScheme: theme, ...options });
+  await steps(page);
+  await page.mouse.move(0, 0);
+  const file = path.join(OUTPUT, `${name}-${theme}.png`);
+  await page.screenshot({ path: file, animations: 'disabled' });
+  console.log(`media/${name}-${theme}.png: ${Math.round(fs.statSync(file).size / 1024)} KB`);
+  await page.context().close();
+}
+
+function savePictures(browser, url) {
+  const desktop = { viewport: { width: 1280, height: 800 } };
+  const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true };
+  return ['light', 'dark'].flatMap((theme) => [
+    savePicture(browser, url, 'hero', theme, desktop, async (page) => {
+      await page.evaluate(drag, ['drop', await draw(page, 8)]);
+      await allDone(page, 8);
+      await page.locator('.compare-after').waitFor();
+    }),
+    savePicture(browser, url, 'batch', theme, desktop, async (page) => {
+      await page.evaluate(holdAfter, 5);
+      await page.evaluate(drag, ['drop', await draw(page, 14)]);
+      await page.locator('#progress-text').filter({ hasText: '5 of 14 done' }).waitFor();
+      await page.locator('.thumb').nth(1).click();
+      await choose(page, '200%').click();
+      await page.locator('.compare-after').waitFor();
+    }),
+    savePicture(browser, url, 'phone', theme, phone, async (page) => {
+      await page.evaluate(drag, ['drop', await draw(page, 8)]);
+      await allDone(page, 8);
+      await page.locator('.compare-after').waitFor();
+    }),
+  ]);
+}
+
+async function saveDemo(browser, url) {
+  const page = await openPage(browser, url, { viewport: { width: 1200, height: 750 }, colorScheme: 'light' }, [addPointer]);
+  const files = await draw(page, 6);
+  const frames = [];
+  const shoot = async (delay) => {
+    // The page draws at the next frame what the pointer did.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    frames.push({ pixels: png.shrink(png.decode(await page.screenshot()), DEMO_WIDTH), delay });
+  };
+  let at = [1190, 640];
+  // Moves the pointer in a few pictures, also with a button held down.
+  const goTo = async ([x, y], steps = 6) => {
+    const [fromX, fromY] = at;
+    at = [x, y];
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(fromX + ((x - fromX) * i) / steps, fromY + ((y - fromY) * i) / steps);
+      await shoot(60);
+    }
+  };
+  const middleOf = async (target) => {
+    const { x, y, width, height } = await target.boundingBox();
+    return [x + width / 2, y + height / 2];
+  };
+  const click = async (target, wait = async () => {}, delay = 900) => {
+    await goTo(await middleOf(target));
+    await page.mouse.down();
+    await page.mouse.up();
+    await wait();
+    await shoot(delay);
+  };
+
+  await page.mouse.move(...at);
+  await shoot(900);
+  await page.evaluate(drag, ['dragover', files]);
+  await goTo([600, 330], 5);
+  await shoot(400);
+  await page.evaluate(drag, ['drop', files]);
+  await allDone(page, 6);
+  await page.locator('.compare-after').waitFor();
+  await shoot(1300);
+
+  // The divider, to one side and to the other.
+  const handle = page.locator('.compare-handle');
+  const [x, y] = await middleOf(handle);
+  await goTo([x, y]);
+  await page.mouse.down();
+  await goTo([x - 170, y], 5);
+  await goTo([x + 170, y], 8);
+  await goTo([x, y], 4);
+  await page.mouse.up();
+  await shoot(700);
+
+  const result = (start) => () => page.locator('.label-after').filter({ hasText: start }).waitFor();
+  await click(choose(page, 'JPEG'), async () => {
+    await result(/^JPEG · /)();
+    await allDone(page, 6);
+  }, 1100);
+  const slider = page.getByRole('slider', { name: 'Quality' });
+  const box = await slider.boundingBox();
+  const place = (quality) => [box.x + 8 + ((box.width - 16) * quality) / 100, box.y + box.height / 2];
+  await goTo(place(80));
+  await page.mouse.down();
+  await goTo(place(35), 6);
+  await page.mouse.up();
+  await allDone(page, 6);
+  await shoot(1400);
+
+  const download = page.waitForEvent('download');
+  await click(page.locator('#download-all'), async () => {
+    await download;
+    await page.locator('#download-status').filter({ hasText: /\S/ }).waitFor();
+  }, 2600);
+  await page.context().close();
+
+  const image = gif.encode(frames);
+  fs.writeFileSync(path.join(OUTPUT, 'demo.gif'), image);
+  console.log(`media/demo.gif: ${frames.length} frames, ${(image.length / 1024 / 1024).toFixed(2)} MB`);
+}
+
+async function main() {
+  fs.mkdirSync(OUTPUT, { recursive: true });
+  const server = createServer();
+  const url = await listen(server);
+  const browser = await chromium.launch({ args: ['--force-color-profile=srgb'] });
+  try {
+    await Promise.all([saveDemo(browser, url), ...savePictures(browser, url)]);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
