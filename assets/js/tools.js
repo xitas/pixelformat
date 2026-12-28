@@ -13,6 +13,12 @@
 //                      fallback) and set(key, value) for what stays on the device.
 //                      Settings are plain data. Parts with the class "sheet-more"
 //                      are folded away on phones.
+//                      It may also return `stage`, an element that is shown in the
+//                      place of the comparison, except for an image that can't be
+//                      opened. show() is then called with null when there is none.
+//                      What is done there to one image is no setting: process() gets
+//                      it from the tool, and host.redo(image) makes the result again
+//                      after a short pause.
 //   process(image, settings, { signal })   promises a result: { blob, name } and,
 //                      where it has them, `original`, `metadata`, `thumbnail` and `notes` as
 //                      Engine.convert gives them, and view(), which promises a
@@ -29,6 +35,8 @@
 //                      sentence, and formats({ readable, writable }), which returns
 //                      up to two rows such as ["Opens", ["png", "jpeg"]]. Both are
 //                      given as { png: true, … }.
+//   isLazy             optional: only the chosen image is worked on, and the others
+//                      when they are downloaded
 //   zoomNote           optional: "check quality", a reason to look at 100%
 //   elsewhere          optional: the id of the tool for images that this one can't
 //                      take. For those process() fails with a Formats.ImageError

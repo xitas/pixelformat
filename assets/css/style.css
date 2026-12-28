@@ -658,6 +658,14 @@ button.menu-item:hover {
   border-width: 1px 0;
 }
 
+/* The view of a tool that has one of its own, in the place of the comparison. */
+.stage {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+}
+
 .compare-scroll {
   position: absolute;
   inset: 0;

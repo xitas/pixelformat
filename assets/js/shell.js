@@ -61,6 +61,7 @@ const Shell = (() => {
         slots: capacity.workers,
         budget: capacity.megapixels * 1e6,
         costOf: ({ pixels }) => pixels,
+        isLazy: Boolean(tool.isLazy),
         canRetry: ({ code }) => ['crashed', 'failed'].includes(code),
         onChange(image, entry) {
           // Of many images, only the chosen one is worth listening to.
@@ -75,21 +76,31 @@ const Shell = (() => {
       queue.setImages(images.all(), images.chosen()?.id ?? null);
       let timer = 0;
       let newest = null;
+      const changed = new Set(); // The images to work on again.
       const settle = () => {
         clearTimeout(timer);
         if (newest) queue.setSettings(newest);
         newest = null;
+        for (const id of changed) queue.renew(id);
+        changed.clear();
+      };
+      const settleSoon = () => {
+        status = '';
+        clearTimeout(timer);
+        timer = setTimeout(settle, MOVING_MS);
+        renderSoon();
       };
       const host = {
         get: (key, fallback = null) => Settings.get(`${tool.id}.${key}`, fallback),
         set: (key, value) => Settings.set(`${tool.id}.${key}`, value),
         change(settings, { isMoving = false } = {}) {
           newest = settings;
-          status = '';
-          clearTimeout(timer);
-          if (isMoving) timer = setTimeout(settle, MOVING_MS);
-          else settle();
-          renderSoon();
+          settleSoon();
+          if (!isMoving) settle();
+        },
+        redo({ id }) {
+          changed.add(id);
+          settleSoon();
         },
       };
       const made = { tool, queue, settle, panel: null, ready: null };
@@ -111,6 +122,7 @@ const Shell = (() => {
       await opened.ready;
       if (session !== opened) return; // Another one was opened meanwhile.
       $('tool-settings').replaceChildren(opened.panel.node);
+      $('stage').replaceChildren(...(opened.panel.stage ? [opened.panel.stage] : []));
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
       const { zoomNote } = opened.tool;
       Dom.setText($('zoom-real'), zoomNote ? `100% · ${zoomNote}` : '100%');
@@ -163,11 +175,13 @@ const Shell = (() => {
 
     let busyTimer = null;
     let isBusyShown = false;
+    let isBatch = false; // Whether it was about more than the chosen image.
 
     function renderProgress() {
       const { total, done, failed: unfit, outdated, isStopped, isBusy } = session.queue.progress();
       const leftOut = images.all().filter(({ id }) => isLeftOut(session.queue.entry(id))).length;
       const failed = unfit - leftOut;
+      isBatch ||= session.queue.open().length > 1;
       if (isBusy && busyTimer === null) {
         busyTimer = setTimeout(() => {
           isBusyShown = true;
@@ -176,8 +190,8 @@ const Shell = (() => {
       } else if (!isBusy) {
         clearTimeout(busyTimer);
         busyTimer = null;
-        if (isBusyShown && total > 1 && !isStopped) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
-        isBusyShown = false;
+        if (isBusyShown && total > 1 && !isStopped && (isBatch || !session.tool.isLazy)) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
+        isBusyShown = isBatch = false;
       }
       const isRunning = isBusy && isBusyShown;
       const box = $('progress');
@@ -194,7 +208,7 @@ const Shell = (() => {
       bar.setAttribute('aria-valuemax', total);
       bar.setAttribute('aria-valuenow', finished);
       bar.setAttribute('aria-valuetext', text);
-      bar.firstElementChild.style.width = `${(finished / total) * 100}%`;
+      bar.firstElementChild.style.width = `${(finished / (total || 1)) * 100}%`;
       // It may be gone now, and some browsers have already taken the focus off it.
       if (pressed?.closest('[hidden]')) $('download-all').focus();
     }
@@ -273,14 +287,19 @@ const Shell = (() => {
     }
 
     // Whether it waits until the user continues.
-    const isPaused = ({ id }) => session.queue.entry(id)?.state === 'waiting' && !session.queue.open([id]).length;
+    const isPaused = ({ id }) => session.queue.isPaused(id);
+
+    // Where the tool has a view of its own, that is shown instead of the comparison. Only
+    // the comparison can say why a file can't be opened.
+    const hasStage = (image, entry) => Boolean(session.panel?.stage) && !(entry?.state === 'failed' && !image.facts);
 
     function describe(image) {
       const { state = 'waiting', result, error, isOutdated } = session.queue.entry(image.id) ?? {};
       if (state === 'done') return { state, label: session.tool.describeResult(image, result).spoken };
       if (state === 'failed') return { state: isLeftOut(session.queue.entry(image.id)) ? 'left-out' : state, label: `${image.name}: ${error.message}` };
       if (isOutdated && isPaused(image)) return { state: 'outdated', label: `${image.name}, out of date until you continue` };
-      return { state, label: `${image.name}, ${state === 'working' ? 'in progress' : 'waiting'}` };
+      const isLater = session.tool.isLazy && !session.queue.open([image.id]).length && !isPaused(image);
+      return { state, label: `${image.name}, ${state === 'working' ? 'in progress' : isLater ? 'made when you download it' : 'waiting'}` };
     }
 
     // The tool to open an image in that this one can't take.
@@ -308,6 +327,7 @@ const Shell = (() => {
         hideParts();
         compare.clear();
         strip.show([], null, describe);
+        if (session.panel?.stage) session.panel.show(null, null, null, false);
         return;
       }
       const entry = session.queue.entry(image.id);
@@ -327,7 +347,11 @@ const Shell = (() => {
       $('remove').dataset.tip = 'Remove this image';
       const pausedText = isPaused(image) && (entry.isOutdated ? 'Out of date' : 'Stopped');
       Dom.setText(document.querySelector('.compare-busy'), pausedText || (session.tool.busyText ?? 'Working…'));
-      compare.show(image, entry, result && session.tool.describeResult(image, result).label);
+      const isStaged = hasStage(image, entry);
+      $('compare').hidden = $('zoom').hidden = isStaged;
+      $('stage').hidden = !isStaged;
+      if (isStaged) compare.clear();
+      else compare.show(image, entry, result && session.tool.describeResult(image, result).label);
       strip.show(all, image.id, describe);
       session.panel?.show?.(image, result, entry?.error ?? null, isPaused(image));
 
@@ -343,8 +367,8 @@ const Shell = (() => {
       Dom.setText($('retry'), elsewhere(entry) ? `Open in ${elsewhere(entry).name}` : 'Retry');
       $('retry').hidden = isLeftOut(entry) && !elsewhere(entry);
       $('download-one').disabled = entry?.state === 'failed';
-      const { done, isBusy } = session.queue.progress();
-      $('download-all').disabled = !done && !isBusy;
+      const { done, waiting, isBusy } = session.queue.progress();
+      $('download-all').disabled = !done && !isBusy && !(session.tool.isLazy && waiting);
       renderProgress();
       Dom.setText($('download-status'), status);
     }
@@ -411,6 +435,7 @@ const Shell = (() => {
     }
     // By the keys as well.
     const setZoom = (value) => {
+      if ($('zoom').hidden) return;
       const input = document.querySelector(`#zoom [value="${value}"]`);
       input.checked = true;
       compare.setZoom(value === 'fit' ? 'fit' : Number(value));
