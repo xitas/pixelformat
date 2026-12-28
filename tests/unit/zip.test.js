@@ -50,6 +50,7 @@ test('keeps folders, and no path leads out of them', () => {
   for (const [name, safe] of Object.entries(cases)) assert.deepEqual(Names.unique([name]), [safe], JSON.stringify(name));
   assert.ok(Names.unique([`${'f'.repeat(999)}/${'x'.repeat(999)}`])[0].length < 430);
   assert.equal(Names.output('con.png', 'webp'), '_con.webp');
+  assert.equal(Names.output(' .hidden.png', 'webp'), 'hidden.webp');
 });
 
 test('names are unique within their folder, and differ from folders', () => {

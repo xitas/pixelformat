@@ -15,7 +15,7 @@ const Names = (() => {
   // The same name with the new extension: "photo.jpg" becomes "photo.webp". Only
   // the extension of an image is taken off, so "v1.2" stays whole.
   function output(name, extension, { suffix = '' } = {}) {
-    const base = clean(String(name)).replace(EXTENSIONS, '').replace(/^\.+/, '').slice(0, MAX_LENGTH);
+    const base = clean(String(name)).replace(EXTENSIONS, '').replace(/^[. ]+/, '').slice(0, MAX_LENGTH);
     return clean(`${clean(base + suffix).trim() || 'image'}.${extension}`);
   }
 
