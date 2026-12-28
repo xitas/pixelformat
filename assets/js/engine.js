@@ -27,9 +27,10 @@ const Engine = (function build() {
 
   // `isRedrawn`: the pixels went through a canvas.
   async function notesOf(bytes, type, metadata, { isTurned, notes: found = [] }, { isRedrawn, notes: made = [] }) {
-    const notes = [...found, ...made];
+    const notes = [...found];
     if (Formats.isAnimated(bytes, type)) notes.push({ code: 'animated', text: `This image is animated. ${isRedrawn ? 'Only its first picture was converted' : 'All its pictures are kept'}.` });
     if (Formats.isCutOff(bytes, type)) notes.push({ code: 'cut-off', text: 'The end of this file is missing, so part of the image may be too.' });
+    notes.push(...made);
     if (!isRedrawn) return notes;
     if (isTurned) notes.push({ code: 'orientation', text: 'This photo has an orientation tag that browsers ignore; it’s saved upright.' });
     if (metadata.hasIcc && !(await Metadata.hasSrgbProfile(bytes, type))) notes.push({ code: 'color-profile', text: type === 'tiff' ? 'This image had a color profile, which can’t be used yet. Its colors may look different.' : 'This image had a color profile. Its colors were converted to sRGB.' });

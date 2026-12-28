@@ -124,7 +124,7 @@ test('writes indexed images with as few bits as their colors need', async () => 
     const palette = Uint8Array.from({ length: count * 4 }, (_, i) => (i % 4 < 3 ? (i * 5) % 256 : i < count * 2 ? i % 250 : 255));
     const [width, height] = [13, 21];
     const indices = Uint8Array.from({ length: width * height }, (_, i) => i % count);
-    const bytes = await PngPack.index(old, { width, height, palette, indices });
+    const bytes = await PngPack.index(old, { width, height, palette, indices, isThorough: count % 2 === 0 });
     assert.deepEqual(Formats.parts(bytes, 'png').map(({ id }) => id).filter((id) => id !== 'tRNS'), ['IHDR', 'iCCP', 'pHYs', 'PLTE', 'IDAT', 'IEND']);
     assert.deepEqual([...contentOf(bytes, 'IHDR')[0].subarray(8)], [depth, 3, 0, 0, 0]);
     const image = pixels(bytes);
@@ -137,6 +137,15 @@ test('says the opacity only up to the last color that has one', async () => {
   const make = (alphas) => PngPack.index(new Uint8Array(png({ width: 2, height: 1, at: () => [0, 0, 0, 255] })), { width: 2, height: 1, palette: Uint8Array.from(alphas.flatMap((alpha) => [1, 2, 3, alpha])), indices: Uint8Array.from([0, 1]) });
   assert.deepEqual(contentOf(await make([0, 9, 255, 255]), 'tRNS'), [Buffer.from([0, 9])]);
   assert.deepEqual(contentOf(await make([255, 255]), 'tRNS'), []);
+});
+
+test('estimates the size without loss from some of the rows', async () => {
+  const [width, height] = [300, 900];
+  const data = Uint8Array.from({ length: width * height * 4 }, (_, i) => (i % 4 === 3 ? 255 : (Math.imul(i, 2654435761) >>> 27) + ((i / 5000) | 0)));
+  const old = new Uint8Array(png({ width: 5, height: 5, at: () => [1, 2, 3, 4] }));
+  const really = (await PngPack.write(old, { width, height, data })).length;
+  const expected = await PngPack.estimate({ width, height, data });
+  assert.ok(Math.abs(expected / really - 1) < 0.25, `${expected} for ${really}`);
 });
 
 test('writes other pixels into a file, gray or in colors, with opacity or without', async () => {

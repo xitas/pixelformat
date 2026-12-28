@@ -10,11 +10,15 @@
 //   read(bytes)   a promise of { width, height, data, isGray }: RGBA with one byte each,
 //                 as the values are in the file. Null for 16 bits, animations and files
 //                 that make no sense
-//   index(bytes, { width, height, palette, indices })   a promise of the file with these
-//                 pixels in its place: `palette` is RGBA, with 256 colors at most
+//   index(bytes, { width, height, palette, indices, isThorough })   a promise of the
+//                 file with these pixels in its place: `palette` is RGBA, with 256 colors
+//                 at most. `isThorough` also tries differences between rows, which take
+//                 longer and help only regular pictures
 //   write(bytes, { width, height, data, isGray })       the same with RGBA. `isGray`
 //                 when all are gray, and are to be saved so
 //                 Both keep the color profile and the like
+//   estimate({ width, height, data, isGray })   a promise of about how many bytes these
+//                 pixels take without loss, from some of the rows
 const PngPack = (function build() {
   const MAX_BYTES = 512 * 1024 * 1024; // Unpacked.
   const SAMPLES = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }; // By the kind of color.
@@ -257,7 +261,7 @@ const PngPack = (function build() {
     ]);
   }
 
-  async function index(bytes, { width, height, palette, indices }) {
+  async function index(bytes, { width, height, palette, indices, isThorough = false }) {
     const count = palette.length >> 2;
     const depth = count <= 2 ? 1 : count <= 4 ? 2 : count <= 16 ? 4 : 8;
     const rowBytes = Math.ceil((width * depth) / 8);
@@ -267,27 +271,51 @@ const PngPack = (function build() {
       if (depth === 8) data.set(indices.subarray(i, (i += width)), at);
       else for (let x = 0; x < width; x++, i++) data[at + ((x * depth) >> 3)] |= indices[i] << (8 - depth - ((x * depth) & 7));
     }
+    const header = headerOf(width, height, depth, PALETTE);
+    let packed = await Encode.deflate(data);
+    if (isThorough) {
+      const filtered = await Encode.deflate(chooseFilters(data, layOut(header, { start: 0, end: 13 })));
+      if (filtered.length < packed.length) packed = filtered;
+    }
     const colors = new Uint8Array(count * 3).map((_, i) => palette[Math.floor(i / 3) * 4 + (i % 3)]);
     const alphas = new Uint8Array(count).map((_, i) => palette[i * 4 + 3]);
     // Opacity is written up to the last color that isn't opaque.
     const clear = alphas.subarray(0, alphas.findLastIndex((alpha) => alpha < 255) + 1);
-    return withPixels(bytes, headerOf(width, height, depth, PALETTE), [['PLTE', colors], ...(clear.length ? [['tRNS', clear]] : []), ['IDAT', await Encode.deflate(data)]]);
+    return withPixels(bytes, header, [['PLTE', colors], ...(clear.length ? [['tRNS', clear]] : []), ['IDAT', packed]]);
   }
 
-  async function write(bytes, { width, height, data, isGray = false }) {
+  // Some rows of an image as a file would have them, in the fewest samples.
+  function rowsOf({ width, data, isGray = false }, wanted) {
     let isOpaque = true;
     for (let i = 3; i < data.length && isOpaque; i += 4) isOpaque = data[i] === 255;
     const channels = [...(isGray ? [0] : [0, 1, 2]), ...(isOpaque ? [] : [3])];
-    const header = headerOf(width, height, 8, (isGray ? 0 : 2) + (isOpaque ? 0 : 4));
+    const header = headerOf(width, wanted.length, 8, (isGray ? 0 : 2) + (isOpaque ? 0 : 4));
     const layout = layOut(header, { start: 0, end: 13 });
     const rows = new Uint8Array(layout.size);
-    for (let y = 0, from = 0, to = 0; y < height; y++) {
+    let to = 0;
+    for (const y of wanted) {
       to++;
-      for (let x = 0; x < width; x++, from += 4) for (const channel of channels) rows[to++] = data[from + channel];
+      for (let from = y * width * 4, x = 0; x < width; x++, from += 4) for (const channel of channels) rows[to++] = data[from + channel];
     }
+    return { header, rows, layout };
+  }
+
+  async function write(bytes, image) {
+    const { header, rows, layout } = rowsOf(image, Array.from({ length: image.height }, (_, y) => y));
     const [plain, filtered] = [await Encode.deflate(rows), await Encode.deflate(chooseFilters(rows, layout))];
     return withPixels(bytes, header, [['IDAT', plain.length < filtered.length ? plain : filtered]]);
   }
 
-  return { pack, read, index, write, source: `const PngPack = (${build})();` };
+  async function estimate(image) {
+    const { height } = image;
+    const [bands, rows] = [8, 32];
+    const wanted = height <= bands * rows
+      ? Array.from({ length: height }, (_, y) => y)
+      : Array.from({ length: bands * rows }, (_, i) => Math.floor((Math.floor(i / rows) * (height - rows)) / (bands - 1)) + (i % rows));
+    const sample = rowsOf(image, wanted);
+    const packed = await Encode.deflate(chooseFilters(sample.rows, sample.layout));
+    return Math.round((packed.length * height) / wanted.length);
+  }
+
+  return { pack, read, index, write, estimate, source: `const PngPack = (${build})();` };
 })();

@@ -189,10 +189,11 @@ const CompressTool = (() => {
     const advice = make('p', { role: 'status' });
     const convert = make('button', { type: 'button', class: 'button' }, 'Open in Convert');
     const over = make('div', { class: 'box over' }, advice, convert);
+    const shrinkPart = make('label', { class: 'check' }, shrink, 'Also make the picture smaller in pixels if needed');
     const size = make('div', { class: 'part' },
-      make('div', { class: 'part-head' }, make('label', { for: 'compress-size' }, 'At most, for each image')),
+      make('div', { class: 'part-head size-head' }, make('label', { for: 'compress-size' }, 'At most, for each image')),
       make('div', { class: 'size-row' }, amount, units), sizeNote,
-      make('label', { class: 'check' }, shrink, 'Also make the picture smaller in pixels if needed'), over);
+      shrinkPart, over);
 
     const dither = make('input', { type: 'checkbox', checked: choice.isDithered });
     const ditherPart = make('label', { class: 'check' }, dither, 'Dithering, for smooth slopes');
@@ -249,6 +250,8 @@ const CompressTool = (() => {
       summary.hidden = !summary.textContent;
       Dom.setText(advice, (result && adviceFor(result, choice)) ?? '');
       over.hidden = !advice.textContent;
+      // On phones only while it is of use.
+      shrinkPart.classList.toggle('sheet-more', over.hidden && !choice.mayShrink);
       convert.hidden = !result || !LOSSLESS.includes(result.original.type);
     }
 

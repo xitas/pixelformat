@@ -1422,6 +1422,12 @@ kbd {
     min-height: 13rem;
   }
 
+  /* With one more row of settings below it. */
+  .workspace:has(#compress-quality) .compare {
+    height: 39vh;
+    height: 39dvh;
+  }
+
   /* Over the image, as the line above has no room. */
   #zoom {
     grid-area: 2 / 1;
@@ -1497,7 +1503,8 @@ kbd {
     overflow: visible;
   }
 
-  .panel:not(.is-open) .part legend {
+  .panel:not(.is-open) .part legend,
+  .panel:not(.is-open) .size-head {
     position: absolute;
     clip-path: inset(50%);
   }

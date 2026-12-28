@@ -135,10 +135,10 @@ const Compress = (function build() {
   // How different a picture may look for a quality, as Colors measures it.
   const differenceFor = (quality) => 0.5 + (1 - quality) * 14;
 
-  // Why the pixels of a file can't be used, or null.
-  function whyWhole(bytes) {
-    if (Formats.isAnimated(bytes, 'png')) return 'This image is animated';
-    return bytes[24] === 16 ? 'This image has 16 bits for each color' : null;
+  // Files whose pixels can't be used, or null.
+  function wholeOnes(bytes) {
+    if (Formats.isAnimated(bytes, 'png')) return 'Animated images';
+    return bytes[24] === 16 ? 'Images with 16 bits for each color' : null;
   }
 
   async function savePng({ cleaned, kept, options }) {
@@ -154,27 +154,32 @@ const Compress = (function build() {
       return packed && madeOf(packed);
     };
     const exact = mayIndex ? Colors.exact(pixels.data) : null;
-    const lossless = async () => smallest([exact && (await index(pixels, exact, false)), await pack()]);
-    const reason = whyWhole(cleaned);
+    const lossless = async () => smallest([exact && (await index(pixels, { ...exact, isThorough: true }, false)), await pack()]);
+    const kind = wholeOnes(cleaned);
+    // Packing it well takes long, so not where it can't be of use.
+    let expected = null;
+    const mayBeat = async (size) => (expected ??= await PngPack.estimate(pixels)) <= size * 1.25;
 
     if (limit === null) {
       if (exact || !mayReduce) return lossless();
       const reduced = mayIndex ? Colors.reduce(Colors.prepare(pixels.data, pixels.width, pixels.height), { difference: differenceFor(quality), isDithered }) : null;
       if (reduced) {
         const made = await index(pixels, reduced, true);
+        // Regular pictures can be smaller with all their colors.
+        const whole = (await mayBeat(made.size)) ? await pack() : null;
+        if (whole && whole.size <= made.size) return whole;
         if (isWorthIt(kept.length, made.size, true)) return made;
       }
       goOn(options);
       const notes = [];
-      if (reason) notes.push({ code: 'all-colors', text: `${reason}, so its colors weren’t reduced.` });
+      if (kind) notes.push({ code: 'all-colors', text: `${kind} keep all their colors.` });
       else if (mayIndex && !reduced) notes.push({ code: 'all-colors', text: 'With 256 colors this image would look too different at this quality, so it was saved without any loss.' });
       return { ...(await pack()), notes };
     }
 
-    // Packing it well takes long, so not where that can't be enough anyway.
-    const isNear = exact || !mayReduce || !mayIndex || kept.length <= limit * 2;
-    const whole = (isNear && (await lossless())) || madeOf(kept);
-    if (whole.size <= limit) return whole;
+    const isNear = exact || !mayReduce || !mayIndex || (await mayBeat(limit));
+    let same = (isNear && (await lossless())) || madeOf(kept);
+    if (same.size <= limit) return same;
     goOn(options);
 
     const image = mayReduce && mayIndex ? Colors.prepare(pixels.data, pixels.width, pixels.height) : null;
@@ -199,20 +204,21 @@ const Compress = (function build() {
 
     const shrunk = pixels && (async (size) => {
       const small = { ...(await Encode.shrink(pixels, size)), isGray: pixels.isGray };
-      const same = mayIndex ? Colors.exact(small.data) : null;
-      if (same) return index(small, same, false);
+      const few = mayIndex ? Colors.exact(small.data) : null;
+      if (few) return index(small, few, false);
       if (counts.length) return reduce(Colors.prepare(small.data, small.width, small.height), small, counts[0]);
       return madeOf(await PngPack.write(cleaned, small));
     });
     // Without loss is one more way, which doesn't fit, but may be the smallest.
     const ways = counts.length
       ? { steps: counts.length, make: (step) => reduce(image, pixels, counts[step]) }
-      : { steps: 1, make: () => whole };
+      : { steps: 1, make: () => same };
     const made = await fit(pixels ?? { width: 1, height: 1 }, ways, shrunk, options);
-    const best = made.isOver ? { ...smallest([made, whole]), isOver: true } : made;
+    if (made.isOver && !isNear && (await mayBeat(made.size))) same = (await pack()) ?? same;
+    const best = made.isOver ? { ...smallest([made, same]), isOver: true } : made;
     if (!best.isOver) return best;
     const notes = [];
-    if (reason && (mayReduce || options.mayShrink)) notes.push({ code: 'all-colors', text: `${reason}, so ${[mayReduce && 'its colors weren’t reduced', options.mayShrink && 'it wasn’t made smaller in pixels'].filter(Boolean).join(' and ')}.` });
+    if (kind && (mayReduce || options.mayShrink)) notes.push({ code: 'all-colors', text: `${kind} keep all their ${[mayReduce && 'colors', options.mayShrink && 'pixels'].filter(Boolean).join(' and ')}.` });
     else if (image && !counts.length) notes.push({ code: 'all-colors', text: 'With 256 colors this image would look too different, so it was saved without any loss.' });
     return { ...best, notes };
   }

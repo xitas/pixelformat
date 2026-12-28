@@ -249,15 +249,15 @@ const side = 128;
 const noisy = createHash('shake256', { outputLength: side * side * 3 }).update('noise').digest();
 const square = { width: side, height: side };
 const drawing = (at, ...more) => new Uint8Array(png({ ...square, at }, ...more));
-const colorful = drawing((x, y) => [x * 2, y * 2, (x + y) >> 1, x < 9 ? 100 : 255], chunk('gAMA', Buffer.from([0, 0, 0xb1, 0x8f])));
+const colorful = drawing((x, y) => [x * 2, y * 2 - (noisy[y * side + x] & 15), (x + y) >> 1, x < 9 ? 100 : 255], chunk('gAMA', Buffer.from([0, 0, 0xb1, 0x8f])));
 const wild = drawing((x, y) => [...noisy.subarray((y * side + x) * 3, (y * side + x) * 3 + 3), 255]);
 
 test('PNG files get a palette, without loss for 256 colors and fewer', async () => {
-  const few = drawing((x, y) => [noisy[y * side + x], 0, 90, 255]);
-  for (const colors of ['reduce', 'lossless']) {
+  const pictures = [[256, (x, y) => [noisy[y * side + x], 0, 90, 255]], [200, (x, y) => [(noisy[y * side + x] % 50) * 4, x > 64 ? 90 : 0, 40, y > 64 ? 128 : 255]]];
+  for (const colors of ['reduce', 'lossless']) for (const [count, at] of pictures) {
+    const few = drawing(at);
     const result = await save(few, 'png', 0, { quality: 0.5, colors }, square);
-    assert.deepEqual([result.isKept, result.isReduced, result.notes], [false, false, []]);
-    assert.equal(result.colors, 256);
+    assert.deepEqual([result.isKept, result.isReduced, result.colors, result.notes], [false, false, count, []]);
     assert.deepEqual(pixels(result.bytes).data, pixels(few).data);
   }
 });
@@ -273,6 +273,16 @@ test('more colors are reduced, or not at all', async () => {
   assert.deepEqual(pixels(lossless.bytes).data, pixels(colorful).data);
 });
 
+test('keeps all colors where that is the smallest', async () => {
+  // Regular, so its rows pack to nearly nothing, and any other color breaks that.
+  const regular = drawing((x, y) => [x * 2, y * 2, (x * 37 + y * 11) % 64, 255]);
+  const lossless = await save(regular, 'png', 0, { colors: 'lossless' }, square);
+  const reduced = await save(regular, 'png', 0, { quality: 0.2, colors: 'reduce' }, square);
+  assert.deepEqual([reduced.blob.size, reduced.isReduced], [lossless.blob.size, undefined]);
+  const over = await save(regular, 'png', 0, { limit: 300 }, square);
+  assert.ok(over.isOver && over.blob.size <= lossless.blob.size, `${over.blob.size}, ${lossless.blob.size}`);
+});
+
 test('stays lossless and says so when it would look too different', async () => {
   const result = await save(wild, 'png', 0, { quality: 0.75, colors: 'reduce' }, square);
   assert.match(result.notes[0].text, /too different at this quality/);
@@ -282,7 +292,7 @@ test('stays lossless and says so when it would look too different', async () => 
 test('16 bits and animations stay, with a note', async () => {
   const header = Buffer.from([0, 0, 0, 40, 0, 0, 0, 30, 16, 0, 0, 0, 0]);
   const deep = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.alloc(81 * 30), { level: 0 })), chunk('IEND', Buffer.alloc(0))]);
-  const cases = [[drawing((x, y) => [x * 2, y * 2, x ^ y, 255], chunk('acTL', Buffer.alloc(8, 1))), /is animated, so its colors/], [deep, /16 bits for each color, so its colors/]];
+  const cases = [[drawing((x, y) => [x * 2, y * 2, x ^ y, 255], chunk('acTL', Buffer.alloc(8, 1))), /^Animated images keep all their colors\.$/], [deep, /^Images with 16 bits for each color keep all their colors\.$/]];
   for (const [bytes, text] of cases) {
     const { notes, isReduced } = await save(bytes, 'png', 0, { quality: 0.5, colors: 'reduce' }, square);
     assert.match(notes[0].text, text);
@@ -312,6 +322,6 @@ test('with a target, PNG files get as many colors as fit, then fewer pixels', as
 
 test('says the size as it is seen when the pixels lie on their side', async () => {
   const bytes = new Uint8Array(png({ width: 128, height: 64, at: (x, y) => [x * 2, y * 4, x ^ y, 255] }));
-  const { width, height } = await save(bytes, 'png', 0, { limit: 700, mayShrink: true }, { width: 64, height: 128 });
+  const { width, height } = await save(bytes, 'png', 0, { limit: 300, mayShrink: true }, { width: 64, height: 128 });
   assert.ok(width < height);
 });
