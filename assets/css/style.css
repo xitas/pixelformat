@@ -999,6 +999,11 @@ button.menu-item:hover {
   object-fit: cover;
 }
 
+/* All of a result is shown, as its shape is what matters. */
+.thumb .thumb-result {
+  object-fit: contain;
+}
+
 .thumb[aria-current] {
   border-color: var(--bg);
   box-shadow: 0 0 0 2px var(--focus);
@@ -1019,11 +1024,25 @@ button.menu-item:hover {
   border-radius: 50%;
 }
 
-.thumb-mark:empty {
+.thumb-mark:empty,
+.thumb-badge:empty {
   display: none;
 }
 
-.thumb-mark svg {
+/* A mark of the tool, in the other corner. */
+.thumb-badge {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  display: flex;
+  padding: 0.125rem;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 1px var(--control-border);
+}
+
+.thumb :is(.thumb-mark, .thumb-badge) svg {
   width: 0.75rem;
   height: 0.75rem;
 }

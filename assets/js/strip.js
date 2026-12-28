@@ -18,6 +18,13 @@ const Strip = (() => {
     return [from, Math.max(from, Math.min(count, Math.ceil((scroll + width) / step) + EXTRA))];
   }
 
+  // Those of them that can be seen, also in part.
+  function inView({ count, step, scroll, width }) {
+    if (!width) return [0, 0];
+    const from = Math.min(Math.max(0, Math.floor(scroll / step)), count);
+    return [from, Math.max(from, Math.min(count, Math.ceil((scroll + width) / step)))];
+  }
+
   // How far to scroll so that a tile is in view: no further than needed.
   function reveal({ at, step, scroll, width }) {
     if (at * step < scroll) return at * step;
@@ -25,8 +32,9 @@ const Strip = (() => {
   }
 
   // `list` is as wide as all tiles together, inside `scroller`. onChoose(id) and
-  // onRemove(id) are called for what is done here. Returns { show, focus }.
-  function create(scroller, list, { onChoose, onRemove }) {
+  // onRemove(id) are called for what is done here, and onView(images) with those that
+  // can be seen, each time the row is drawn. Returns { show, focus }.
+  function create(scroller, list, { onChoose, onRemove, onView = () => {} }) {
     const tiles = new Map(); // Those in the page, by the id of the image.
     let images = [];
     let places = new Map(); // Of the images, by their id.
@@ -39,9 +47,10 @@ const Strip = (() => {
       const picture = Dom.make('img', { alt: '', draggable: 'false', hidden: true });
       const type = Dom.make('span', { class: 'thumb-type', 'aria-hidden': 'true' });
       const mark = Dom.make('span', { class: 'thumb-mark', 'aria-hidden': 'true' });
-      const button = Dom.make('button', { type: 'button', class: 'thumb' }, picture, type, mark, Dom.make('span', { class: 'thumb-progress', 'aria-hidden': 'true' }));
+      const badge = Dom.make('span', { class: 'thumb-badge', 'aria-hidden': 'true' });
+      const button = Dom.make('button', { type: 'button', class: 'thumb' }, picture, type, mark, badge, Dom.make('span', { class: 'thumb-progress', 'aria-hidden': 'true' }));
       button.addEventListener('click', () => onChoose(image.id));
-      return { image, node: Dom.make('li', {}, button), button, picture, type, mark, url: null, state: null };
+      return { image, node: Dom.make('li', {}, button), button, picture, type, mark, badge, own: null, url: null, state: null };
     }
 
     function dropTile(id) {
@@ -51,28 +60,40 @@ const Strip = (() => {
       tiles.delete(id);
     }
 
-    function showPicture(tile) {
-      const { image, picture, type } = tile;
+    // `own` is a canvas in the place of the small copy of the original.
+    function showPicture(tile, own) {
+      const { image, picture, type, button } = tile;
       Dom.setText(type, formatOf(image));
-      if (tile.url || !image.thumbnail) return;
-      tile.url = URL.createObjectURL(image.thumbnail);
-      // Some browsers refuse the address.
-      picture.onerror = () => Views.canvas(image.thumbnail).then((canvas) => picture.replaceWith(canvas), () => {});
-      picture.src = tile.url;
-      picture.hidden = false;
-      type.hidden = true;
+      if (own !== tile.own) {
+        tile.own?.remove();
+        if (own) button.prepend(own);
+        tile.own = own;
+      }
+      if (!own && !tile.url && image.thumbnail) {
+        tile.url = URL.createObjectURL(image.thumbnail);
+        // Some browsers refuse the address.
+        picture.onerror = () => Views.canvas(image.thumbnail).then((canvas) => {
+          canvas.hidden = picture.hidden;
+          picture.replaceWith(canvas);
+          tile.picture = canvas;
+        }, () => {});
+        picture.src = tile.url;
+      }
+      tile.picture.hidden = Boolean(own) || !tile.url;
+      type.hidden = Boolean(own) || Boolean(tile.url);
     }
 
     function update(tile, at, step) {
-      const { image, node, button, type, mark } = tile;
+      const { image, node, button, type, mark, badge } = tile;
       const isChosen = image.id === chosenId;
-      const { state, label } = describe(image);
+      const { state, label, picture = null, isMarked = false } = describe(image);
       if (tile.state !== state) {
         tile.state = state;
         button.dataset.state = state;
         mark.replaceChildren(...(['done', 'failed', 'left-out', 'outdated'].includes(state) ? [Dom.icon(state)] : []));
       }
-      showPicture(tile);
+      if (isMarked !== Boolean(badge.firstChild)) badge.replaceChildren(...(isMarked ? [Dom.icon('own')] : []));
+      showPicture(tile, picture);
       node.style.left = `${at * step}px`;
       // The place in the whole list, as most of it is not in the page.
       node.setAttribute('aria-posinset', at + 1);
@@ -118,9 +139,11 @@ const Strip = (() => {
       // The one that had it is gone.
       else if (hadFocus && !list.contains(document.activeElement)) tiles.get(chosenId)?.button.focus({ preventScroll: true });
       focusId = null;
+      onView(images.slice(...inView({ count: images.length, step, scroll: scroller.scrollLeft, width: scroller.clientWidth })));
     }
 
-    // describeImage(image) returns { state, label } with the text to be read out.
+    // describeImage(image) returns { state, label }, with the text to be read out, and
+    // optionally `picture`, a canvas to show, and `isMarked` for a mark of the tool.
     function show(all, id, describeImage) {
       if (all !== images) places = new Map(all.map((image, at) => [image.id, at]));
       images = all;
@@ -157,5 +180,5 @@ const Strip = (() => {
     return { show, focus };
   }
 
-  return { create, formatOf, range, reveal };
+  return { create, formatOf, range, inView, reveal };
 })();

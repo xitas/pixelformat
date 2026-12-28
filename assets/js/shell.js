@@ -26,7 +26,11 @@ const Shell = (() => {
       renderSoon();
     });
     const compare = Compare.create($('compare'));
-    const strip = Strip.create($('strip-scroll'), $('strip'), { onChoose: images.choose, onRemove: (id) => remove(id) });
+    const strip = Strip.create($('strip-scroll'), $('strip'), {
+      onChoose: images.choose,
+      onRemove: (id) => remove(id),
+      onView: (seen) => session?.panel?.tiles?.inView(seen),
+    });
     const downloads = Downloads.create({
       images,
       onStatus(text) {
@@ -98,9 +102,29 @@ const Shell = (() => {
           settleSoon();
           if (!isMoving) settle();
         },
-        redo({ id }) {
+        renew({ id }) {
           changed.add(id);
           settleSoon();
+        },
+        images: images.all,
+        learn: images.learn,
+        refresh: () => renderSoon(),
+        isResting: () => session === made && !isBusyElsewhere(made) && !queue.open().length,
+        hasRoom({ pixels }) {
+          const open = queue.open();
+          if (session !== made || isBusyElsewhere(made) || open.length > 1) return false;
+          const other = images.all().find(({ id }) => id === open[0]);
+          return !other || (capacity.workers > 1 && other.pixels + pixels <= capacity.megapixels * 1e6);
+        },
+        steps: {
+          add(step) {
+            undo.drop(); // Its turn would come later now.
+            steps.add(step);
+          },
+          end: steps.end,
+          next: steps.next,
+          back: () => go('undo'),
+          forth: () => go('redo'),
         },
       };
       const made = { tool, queue, settle, panel: null, ready: null };
@@ -111,9 +135,13 @@ const Shell = (() => {
       return made;
     }
 
+    // Work that a tool had begun when it was left.
+    const isBusyElsewhere = (own) => [...sessions.values()].some((each) => each !== own && each.queue.progress().working);
+
     async function openTool(id) {
       if (session?.tool.id === id) return;
       session?.queue.setActive(false);
+      session?.panel?.tiles?.inView([]);
       if (!sessions.has(id)) sessions.set(id, makeSession(Tools.get(id)));
       const opened = (session = sessions.get(id));
       status = '';
@@ -124,6 +152,8 @@ const Shell = (() => {
       $('tool-settings').replaceChildren(opened.panel.node);
       $('stage').replaceChildren(...(opened.panel.stage ? [opened.panel.stage] : []));
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
+      $('panel').classList.toggle('has-tabs', Boolean(opened.panel.hasTabs));
+      if (opened.panel.hasTabs) openSheet(false);
       const { zoomNote } = opened.tool;
       Dom.setText($('zoom-real'), zoomNote ? `100% · ${zoomNote}` : '100%');
       $('zoom-real').classList.toggle('is-advised', Boolean(zoomNote));
@@ -257,25 +287,67 @@ const Shell = (() => {
       Dom.setText($('undo-text'), text ?? '');
     });
 
-    // `change` removes images. Their results are kept only by the offer.
-    function takeAway(text, change) {
-      const saved = images.save();
-      const work = [...sessions.values()].map(({ queue }) => [queue, queue.save()]);
-      change();
-      undo.show(text, () => {
+    // Of the tools that have steps, and of images that were removed. Those are only
+    // kept once such a tool was opened; before that there is just the offer.
+    const steps = Steps.create({ onChange: () => renderSoon() });
+    const hasSteps = () => [...sessions.values()].some(({ tool }) => tool.hasSteps);
+
+    // Their results are kept only by the offer, and when there are no images left, all
+    // the rest is too.
+    function takeAway(text, ids) {
+      let step = null;
+      let saved = null;
+      let work = [];
+      const takeOut = () => {
+        undo.drop();
+        saved = images.save();
+        work = [...sessions.values()].map(({ queue }) => [queue, queue.save()]);
+        images.remove(...ids);
+        undo.show(text, () => {
+          if (steps.has(step)) go('undo');
+          else {
+            bringBack();
+            Dom.announce('Undone');
+          }
+          strip.focus(images.chosen().id);
+        }, () => {
+          work = [];
+          if (!images.all().length) steps.clear();
+        });
+      };
+      const bringBack = () => {
         for (const [queue, done] of work) queue.restore(done);
         images.restore(saved);
+        undo.drop();
+        work = [];
         status = '';
         render();
-        strip.focus(images.chosen().id);
-        Dom.announce('Undone');
-      });
-      Dom.announce(`${text}. Can be undone for 10 seconds.`);
+      };
+      takeOut();
+      if (hasSteps()) step = steps.add({ text, undo: bringBack, redo: takeOut });
+      Dom.announce(`${text}. Can be undone${step ? '' : ' for 10 seconds'}.`);
       afterRemoving();
     }
 
-    const remove = (id) => takeAway(`${images.all().find((image) => image.id === id).name} removed`, () => images.remove(id));
-    const clear = () => takeAway(`${Labels.count(images.all().length, 'image')} cleared`, images.clear);
+    const remove = (id) => takeAway(`${images.all().find((image) => image.id === id).name} removed`, [id]);
+    const clear = () => takeAway(`${Labels.count(images.all().length, 'image')} cleared`, images.all().map(({ id }) => id));
+
+    // One step back or forth: "undo" or "redo".
+    function go(way) {
+      const step = steps[way]();
+      if (!step) {
+        Dom.announce(`Nothing to ${way}`);
+        return;
+      }
+      for (const { settle } of sessions.values()) settle();
+      const said = way === 'undo' ? 'Undone' : 'Redone';
+      const { image } = step;
+      if (image && image !== images.chosen() && images.all().includes(image)) {
+        images.choose(image.id);
+        Dom.toast(`${said} in ${image.name}: ${step.text}`);
+      } else Dom.announce(`${said}: ${step.text}`);
+      if (document.activeElement === document.body) afterRemoving();
+    }
 
     // ===== The page =====
 
@@ -294,6 +366,12 @@ const Shell = (() => {
     const hasStage = (image, entry) => Boolean(session.panel?.stage) && !(entry?.state === 'failed' && !image.facts);
 
     function describe(image) {
+      const about = session.panel?.tiles?.of(image);
+      const { state, label } = stateOf(image);
+      return about ? { state, label: about.text ? `${label.replace(/\.$/, '')}, ${about.text}` : label, picture: about.picture, isMarked: about.isMarked } : { state, label };
+    }
+
+    function stateOf(image) {
       const { state = 'waiting', result, error, isOutdated } = session.queue.entry(image.id) ?? {};
       if (state === 'done') return { state, label: session.tool.describeResult(image, result).spoken };
       if (state === 'failed') return { state: isLeftOut(session.queue.entry(image.id)) ? 'left-out' : state, label: `${image.name}: ${error.message}` };
@@ -455,18 +533,23 @@ const Shell = (() => {
       'zoom-fit': () => setZoom('fit'),
       'zoom-1': () => setZoom('1'),
       'zoom-2': () => setZoom('2'),
+      undo: () => go('undo'),
+      redo: () => go('redo'),
       help: openShortcuts,
     };
     Shortcuts.start({
       hasLetters: () => Settings.get('shortcuts', true) !== false,
       onAction(name) {
-        if (!images.chosen() && !['add', 'help'].includes(name)) return false;
+        const isStep = ['undo', 'redo'].includes(name);
+        // Until there was one, these belong to the browser.
+        if (isStep && !(session?.tool.hasSteps && Object.values(steps.next()).some(Boolean))) return false;
+        if (!images.chosen() && !isStep && !['add', 'help'].includes(name)) return false;
         ACTIONS[name]();
         return true;
       },
     });
     function openShortcuts() {
-      if (!$('shortcuts-list').firstChild) $('shortcuts-list').append(Shortcuts.table());
+      $('shortcuts-list').replaceChildren(Shortcuts.table(session.tool.shortcuts));
       $('shortcuts-on').checked = Settings.get('shortcuts', true) !== false;
       $('shortcuts-dialog').showModal();
     }
@@ -492,11 +575,12 @@ const Shell = (() => {
     });
 
     // On phones the panel is a sheet, which shows the rest when it is opened.
-    $('sheet-toggle').addEventListener('click', () => {
-      const isOpen = $('panel').classList.toggle('is-open');
+    function openSheet(isOpen) {
+      $('panel').classList.toggle('is-open', isOpen);
       $('sheet-toggle').setAttribute('aria-expanded', String(isOpen));
       Dom.setText($('sheet-toggle-text'), isOpen ? 'Fewer settings' : 'More settings');
-    });
+    }
+    $('sheet-toggle').addEventListener('click', () => openSheet(!$('panel').classList.contains('is-open')));
 
     // The ⋯ menu.
     function openMenu(isOpen) {
