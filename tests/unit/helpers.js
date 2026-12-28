@@ -17,6 +17,7 @@ const FILES = {
   Downloads: 'downloads.js',
   Encode: 'encode.js',
   Engine: 'engine.js',
+  Fit: 'fit.js',
   Folders: 'folders.js',
   Formats: 'formats.js',
   Images: 'images.js',
@@ -48,7 +49,7 @@ const FILES = {
 };
 
 // Those that know nothing of the page or the app, in the order they load.
-const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Compress', 'Pool', 'Engine'];
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Fit', 'Compress', 'Pool', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.
