@@ -24,6 +24,21 @@ test('adds up what is finished', () => {
   assert.equal(Labels.totals([{ state: 'failed', before: 9 }]), '1 image · 1 failed');
 });
 
+test('counts images that a tool leaves out apart from those that failed', () => {
+  const entries = [{ state: 'done', before: 2000, after: 1000 }, { state: 'left-out', before: 9 }, { state: 'failed', before: 9 }];
+  assert.equal(Labels.totals(entries), '3 images · 1 failed · 1 left out · 2.0 KB → 1.0 KB');
+  assert.equal(Labels.totals([...entries, { state: 'waiting', before: 9 }]), '3 of 4 done · 1 failed · 1 left out · 2.0 KB → 1.0 KB');
+});
+
+test('sums up what was removed', () => {
+  const text = (removed, isChecked = true) => Labels.removed({ removed, metadata: { isChecked } });
+  assert.equal(text(['location', 'exif']), 'Location removed');
+  assert.equal(text(['date', 'location', 'camera', 'exif']), 'Location, camera and date removed');
+  assert.equal(text(['xmp']), 'Hidden information removed');
+  assert.equal(text(['icc']), 'No hidden information found');
+  assert.equal(text([], false), 'Only the picture itself is kept.');
+});
+
 test('lists words', () => {
   assert.deepEqual([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(Labels.list), ['', 'a', 'a and b', 'a, b and c']);
 });

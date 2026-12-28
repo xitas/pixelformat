@@ -35,18 +35,36 @@ const Labels = (() => {
   // "a", "a and b", "a, b and c".
   const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
+  const KINDS = { location: 'location', camera: 'camera', date: 'date', software: 'software' };
+  const OTHER_KINDS = ['exif', 'xmp', 'iptc', 'text'];
+
+  // Of kinds as Metadata.kinds gives them: "location, camera and date", or "" for none.
+  function information(kinds) {
+    const words = Object.keys(KINDS).filter((kind) => kinds.includes(kind)).map((kind) => KINDS[kind]);
+    return words.length ? list(words) : kinds.some((kind) => OTHER_KINDS.includes(kind)) ? 'hidden information' : '';
+  }
+
+  // "Location, camera and date removed", of a result as Engine gives it.
+  function removed({ removed: kinds, metadata }) {
+    if (!metadata.isChecked) return 'Only the picture itself is kept.';
+    const text = information(kinds);
+    return text ? `${text[0].toUpperCase()}${text.slice(1)} removed` : 'No hidden information found';
+  }
+
   // entries: [{ state, before, after }]. Only finished images count in the sizes.
   function totals(entries) {
     const of = (state) => entries.filter((entry) => entry.state === state);
-    const [done, failed] = [of('done'), of('failed').length];
+    const [done, failed, leftOut] = [of('done'), of('failed').length, of('left-out').length];
     const sum = (key) => done.reduce((total, entry) => total + entry[key], 0);
     const words = [];
-    if (done.length + failed < entries.length) words.push(`${done.length + failed} of ${entries.length} done`);
+    const finished = done.length + failed + leftOut;
+    if (finished < entries.length) words.push(`${finished} of ${entries.length} done`);
     else words.push(count(entries.length, 'image'));
     if (failed) words.push(`${failed} failed`);
+    if (leftOut) words.push(`${leftOut} left out`);
     if (done.length) words.push(`${size(sum('before'))} → ${size(sum('after'))}`);
     return words.join(' · ');
   }
 
-  return { size, change, changeInWords, count, list, totals };
+  return { size, change, changeInWords, count, list, information, removed, totals };
 })();

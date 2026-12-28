@@ -7,6 +7,7 @@ const Dom = (() => {
   const ICONS = {
     done: 'M5 12.5l4.5 4.5L19 7.5',
     failed: 'M12 7v6M12 16.5v.5',
+    'left-out': 'M6 12h12',
     outdated: 'M19 12a7 7 0 1 1-2-4.9M19 4v4h-4',
   };
 

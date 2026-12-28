@@ -14,8 +14,10 @@ const Downloads = (() => {
     let undone = 0;
     for (const image of images) {
       const { state, result } = entryOf(image.id) ?? {};
-      if (state === 'done') files.push({ name: image.folder ? `${image.folder}/${result.name}` : result.name, blob: result.blob });
-      else if (state === 'failed') leftOut.push(image.name);
+      if (state === 'done') {
+        const name = result.nameInZip ?? result.name;
+        files.push({ name: image.folder ? `${image.folder}/${name}` : name, blob: result.blob });
+      } else if (state === 'failed') leftOut.push(image.name);
       else undone++;
     }
     return { files, leftOut, undone };

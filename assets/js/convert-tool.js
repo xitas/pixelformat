@@ -9,8 +9,6 @@ const ConvertTool = (() => {
 
   const HAS_QUALITY = ['webp', 'jpeg', 'avif'];
   const NEEDS_BACKGROUND = ['jpeg', 'bmp'];
-  const REMOVED = { location: 'location', camera: 'camera', date: 'date', software: 'software' };
-  const OTHER_REMOVED = ['exif', 'xmp', 'iptc', 'text'];
 
   // ===== Without the page =====
 
@@ -43,15 +41,6 @@ const ConvertTool = (() => {
     if (NEEDS_BACKGROUND.includes(format)) options.background = background;
     if (format === 'ico') options.sizes = iconSizes;
     return { format, options };
-  }
-
-  // "Location, camera and date removed".
-  function removedText({ removed, metadata }) {
-    if (!metadata.isChecked) return 'Only the picture itself is kept.';
-    const words = Object.keys(REMOVED).filter((kind) => removed.includes(kind)).map((kind) => REMOVED[kind]);
-    if (!words.length) return removed.some((kind) => OTHER_REMOVED.includes(kind)) ? 'Hidden information removed' : 'No hidden information found';
-    const text = `${Labels.list(words)} removed`;
-    return text[0].toUpperCase() + text.slice(1);
   }
 
   async function process(image, { format, options }, { signal } = {}) {
@@ -162,7 +151,7 @@ const ConvertTool = (() => {
     });
 
     function show(image, result, error, isPaused) {
-      if (result) Dom.setText(summary, removedText(result));
+      if (result) Dom.setText(summary, Labels.removed(result));
       else Dom.setText(summary, error || isPaused || !image ? '' : 'Looking at this image…');
       summary.hidden = !summary.textContent;
     }
@@ -172,7 +161,7 @@ const ConvertTool = (() => {
     return { node: make('div', { class: 'parts' }, formatPart, qualityPart, colorPart, iconPart, privacy), settings: settingsOf(choice), show };
   }
 
-  return { id: 'convert', name: 'Convert', busyText: 'Converting…', settingsPanel, process, describeResult, formats, clean, settingsOf, removedText };
+  return { id: 'convert', name: 'Convert', busyText: 'Converting…', settingsPanel, process, describeResult, formats, clean, settingsOf };
 })();
 
 Tools.register(ConvertTool);

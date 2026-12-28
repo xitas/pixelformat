@@ -36,15 +36,6 @@ test('only what matters for the format makes results again', () => {
   assert.deepEqual([options('png'), options('tiff'), options('bmp'), options('ico')], [{}, {}, { background: '#112233' }, { sizes: [16] }]);
 });
 
-test('sums up what was removed', () => {
-  const text = (removed, isChecked = true) => ConvertTool.removedText({ removed, metadata: { isChecked } });
-  assert.equal(text(['location', 'exif']), 'Location removed');
-  assert.equal(text(['date', 'location', 'camera', 'exif']), 'Location, camera and date removed');
-  assert.equal(text(['xmp']), 'Hidden information removed');
-  assert.equal(text(['icc']), 'No hidden information found');
-  assert.equal(text([], false), 'Only the picture itself is kept.');
-});
-
 test('describes a result to see and to hear', () => {
   const result = { format: 'webp', blob: { size: 486_000 } };
   assert.deepEqual(ConvertTool.describeResult({ name: 'coffee-shop.png', size: 5_200_000 }, result), {
