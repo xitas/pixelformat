@@ -346,7 +346,12 @@ const Shell = (() => {
         images.choose(image.id);
         Dom.toast(`${said} in ${image.name}: ${step.text}`);
       } else Dom.announce(`${said}: ${step.text}`);
-      if (document.activeElement === document.body) afterRemoving();
+      // What had the focus may be gone now.
+      render();
+      const { activeElement } = document;
+      if (activeElement !== document.body && !activeElement.closest('[hidden]')) return;
+      if (images.chosen()) strip.focus(images.chosen().id);
+      else $('choose').focus();
     }
 
     // ===== The page =====

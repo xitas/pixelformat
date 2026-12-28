@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const load = (hostname) => loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Crop', 'Cut', 'Engine', 'Labels', 'Tools', 'ResizeChoices', 'CropView', 'ResizeTool'], { window: { location: { hostname } } });
+const load = (hostname) => loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Crop', 'Cut', 'Engine', 'Labels', 'Tools', 'SmallPictures', 'ResizeChoices', 'CropView', 'ResizeTool'], { window: { location: { hostname } } });
 const { Engine, ResizeChoices, ResizeTool } = load('localhost');
 const settings = (saved) => ResizeChoices.settingsOf(ResizeChoices.clean(saved));
 
@@ -46,4 +46,11 @@ test('says what is cropped and saved, and what became of it', async () => {
   assert.deepEqual([result.frame, result.name, result.nameInZip], [{ x: 50, y: 0, width: 100, height: 100 }, 'a-50x50.jpg', 'a.jpg']);
   assert.equal(ResizeTool.describeResult(image, result).spoken, 'a.jpg: crop 100 × 100, saved as 50 × 50, JPEG, 1.0 KB');
   assert.equal(ResizeTool.totals([{ state: 'done' }, { state: 'waiting' }, { state: 'failed' }]), '3 images · 1 failed');
+});
+
+test('says how many images are smaller, and what becomes of them', () => {
+  const { smallerText } = ResizeTool;
+  assert.equal(smallerText({ count: 3, total: 12, isCertain: true }, { mayEnlarge: false }), '3 of 12 images are smaller than this size, so they keep the size of their crop.');
+  assert.equal(smallerText({ count: 1, total: 12, isCertain: false }, { mayEnlarge: true }), 'At least 1 of 12 images is smaller than this size, so it will be enlarged.');
+  assert.equal(smallerText({ count: 0, total: 12, isCertain: false }, { mayEnlarge: false }), '');
 });

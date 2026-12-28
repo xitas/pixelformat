@@ -42,7 +42,7 @@ const enter = async (page, values) => {
   }
 };
 const frameOf = async (page) => Promise.all(['X', 'Y', 'Crop width', 'Crop height'].map(async (name) => Number(await own(page).field(name).inputValue())));
-const openExact = (page) => page.getByText('Exact', { exact: true }).click();
+const openExact = (page) => page.getByText('Exact frame', { exact: true }).click();
 
 // { width, height, at(x, y) } of a file, decoded by the browser.
 async function pixelsOf(page, bytes) {
@@ -96,7 +96,7 @@ test('crops by mouse, and saves exactly these pixels', async ({ page }) => {
   await drag(page, handle('se'), -110, -125);
   expect(await frameOf(page)).toEqual([110, 40, 1, 1]);
   await button('Reset').click();
-  expect(await frameOf(page)).toEqual([0, 0, 200, 150]);
+  await expect.poll(() => frameOf(page)).toEqual([0, 0, 200, 150]);
 
   // In a shape, and with the other window that makes no difference.
   await choose('1:1');
@@ -230,6 +230,9 @@ test('saves in pixels and in percent, and enlarges only when asked', async ({ pa
   await page.getByRole('checkbox', { name: 'Allow enlarging' }).check();
   await expect(line).toHaveText(/^Crop 200 × 100, saved as 400 × 200 · PNG/);
   expect(Formats.dimensions((await download('Download this image')).bytes, 'png')).toEqual({ width: 400, height: 200 });
+  await choose('Longest side');
+  await field('Longest side, in pixels').fill('60');
+  await expect(line).toHaveText(/^Crop 200 × 100, saved as 60 × 30 · PNG/);
   await choose('Percent');
   await field('Percent').fill('25');
   await expect(line).toHaveText(/^Crop 200 × 100, saved as 50 × 25 · PNG/);
@@ -296,15 +299,204 @@ test('makes only the open image until all are downloaded, and shares them with t
   await expect(own(page).frame).toBeVisible();
 });
 
+// The files of the ZIP file, by their name: { width, height, at }.
+async function zipOf(page) {
+  const files = readZip((await own(page).download('Download all (.zip)')).bytes);
+  return Object.fromEntries(await Promise.all(files.map(async (file) => [file.name, await pixelsOf(page, file.bytes)])));
+}
+
+test('uses a shape and size for all images or for one, and saves them so', async ({ page }) => {
+  const { button, choose, field, line, tiles } = own(page);
+  await start(page, places('a.png'));
+  const use = page.getByRole('group', { name: 'Use this for' });
+  await expect(use).toBeHidden(); // With one image there is nothing to choose.
+  await own(page).add(places('b.png'), places('c.png'));
+  await expect(use.getByRole('radio', { name: 'All 3 images' })).toBeChecked();
+  await choose('1:1');
+  await openExact(page);
+  await enter(page, { X: 50 });
+
+  await tiles.nth(1).click();
+  await choose('This image');
+  await choose('Original');
+  await choose('Longest side');
+  await field('Longest side, in pixels').fill('100');
+  await button('Turn right').click();
+  await expect(line).toHaveText(/^Crop 150 × 200, saved as 75 × 100/);
+  await expect(tiles.nth(1)).toHaveAccessibleName(/with its own shape and size$/);
+  await expect(tiles.nth(1).locator('.thumb-badge svg')).toBeVisible();
+
+  // What is shared goes past it, and each keeps its frame.
+  await tiles.nth(2).click();
+  await expect(use.getByRole('radio', { name: 'All 3 images' })).toBeChecked();
+  await expect(use).toContainText('1 image has its own shape and size.');
+  await choose('Free');
+  await choose('4:3');
+  await choose('1:1');
+  await enter(page, { X: 10 });
+  // Every image has a small picture of its result, also those that are not made yet.
+  await expect(page.locator('.thumb-result')).toHaveCount(3);
+  await expect.poll(() => page.locator('.thumb-result').evaluateAll((all) => all.map(({ width, height }) => Math.round((100 * width) / height)))).toEqual([100, 75, 100]);
+  const files = await zipOf(page);
+  expect(Object.keys(files)).toEqual(['a.png', 'b.png', 'c.png']);
+  expectPlaces(files['a.png'], [150, 150], (x, y) => [x + 50, y]);
+  expectPlaces(files['c.png'], [150, 150], (x, y) => [x + 10, y]);
+  expect([files['b.png'].width, files['b.png'].height]).toEqual([75, 100]);
+  for (const [x, y] of [[5, 5], [70, 20], [40, 90]]) {
+    const [red, green] = files['b.png'].at(x, y);
+    expect(Math.abs(red - (y * 2 + 0.5)) + Math.abs(green - (149 - x * 2 - 0.5))).toBeLessThan(4);
+  }
+
+  await tiles.nth(1).click();
+  await expect(use.getByRole('radio', { name: 'This image' })).toBeChecked();
+  await button('Use these for all images').click();
+  await expect(use.getByRole('radio', { name: 'All 3 images' })).toBeChecked();
+  await expect(use.getByRole('radio', { name: 'All 3 images' })).toBeFocused();
+  await expect(page.locator('.thumb-badge svg')).toHaveCount(0);
+  await tiles.first().click();
+  await expect(line).toHaveText(/^Crop 150 × 113, saved as 100 × 75/); // Around the middle it had.
+});
+
+test('has a list of common sizes, also for the keyboard', async ({ page }) => {
+  const { choose, field, line } = own(page);
+  await start(page, places('a.png'), { name: 'large.png', mimeType: 'image/png', buffer: png({ width: 1300, height: 900, at: () => [9, 99, 199, 255] }) });
+  const button = page.getByRole('button', { name: /^Common size/ });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const options = page.getByRole('listbox', { name: 'Common sizes' }).getByRole('option');
+  await expect(options).toHaveText(['Profile photo400 × 400', 'Square post1080 × 1080', 'Story1080 × 1920', 'Link preview1200 × 630', 'Full HD1920 × 1080', 'Emaillongest side 1600']);
+  await expect(options.first()).toBeFocused();
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'End', 'Home', 'ArrowDown', 'ArrowDown', 'ArrowDown']) await page.keyboard.press(key);
+  await expect(options.nth(3)).toBeFocused();
+  await expect(page.locator('#image-name')).toHaveText('a.png');
+  await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
+  await expect(button).toHaveText('Common size: Link preview');
+  await expect(page.getByText('1 of 2 images is smaller than this size, so it keeps the size of its crop.')).toBeVisible();
+  await expect(line).toHaveText(/^Crop 200 × 105, saved as 200 × 105 · PNG/);
+  await page.getByRole('checkbox', { name: 'Allow enlarging' }).check();
+  await expect(line).toHaveText(/^Crop 200 × 105, saved as 1200 × 630 · PNG/);
+  const files = readZip((await own(page).download('Download all (.zip)')).bytes);
+  expect(files.map(({ bytes }) => Formats.dimensions(new Uint8Array(bytes), 'png'))).toEqual(Array(2).fill({ width: 1200, height: 630 }));
+  await page.keyboard.press('Escape');
+  await button.click();
+  await expect(options.nth(3)).toHaveAttribute('aria-selected', 'true');
+  await expect(options.nth(3)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(options.first()).toBeHidden();
+  await expect(button).toBeFocused();
+  await field('Width').fill('1100');
+  await expect(button).toHaveText('Common sizes');
+  await button.click();
+  await options.last().click();
+  await expect(button).toHaveText('Common size: Email');
+  await choose('Free');
+  await expect(button).toHaveText('Common sizes');
+});
+
+test('undoes and redoes in one order, across images', async ({ page }) => {
+  const { button, choose, field, frame, handle, line, tiles } = own(page);
+  const name = page.locator('#image-name');
+  await start(page, places('a.png'), places('b.png'));
+  await expect(button('Undo')).toHaveAttribute('aria-disabled', 'true');
+  await openExact(page);
+  await drag(page, handle('se'), -60, -50); // One step, in many moves.
+  await tiles.nth(1).click();
+  await expect(line).toHaveText(/^Crop 200 × 150/);
+  await button('Turn right').click();
+  await choose('Pixels');
+  await field('Width').press('ControlOrMeta+a');
+  await field('Width').pressSequentially('75'); // One step as well.
+  await page.keyboard.press('ControlOrMeta+z'); // In a field that is that of the browser.
+  await expect(button('Undo: Size: Pixels')).toHaveCount(0);
+  await field('Width').fill('75');
+  await field('Width').press('Tab');
+  await expect(line).toHaveText(/^Crop 150 × 200, saved as 75 × 100/);
+  await button('Remove a.png').or(button('Remove b.png')).click();
+  await expect(name).toHaveText('a.png');
+  await expect(page.locator('#undo-bar')).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(name).toHaveText('b.png');
+  await expect(page.locator('#undo-bar')).toBeHidden();
+  await expect(button('Undo: Width 75')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).toHaveText(/^Crop 150 × 200, saved as 150 × 200/);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByRole('radio', { name: 'Keep' })).toBeChecked();
+  await button('Undo: Turned right').click();
+  await expect(line).toHaveText(/^Crop 200 × 150, kept as it was/);
+  await button('Undo: Frame resized').click();
+  await expect(name).toHaveText('a.png');
+  await expect(page.locator('#toast')).toHaveText('Undone in a.png: Frame resized');
+  await expect.poll(() => frameOf(page)).toEqual([0, 0, 200, 150]);
+  await expect(button('Undo')).toBeFocused(); // Though there is nothing left.
+
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect.poll(() => frameOf(page)).toEqual([0, 0, 140, 100]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+y');
+  await expect(name).toHaveText('b.png');
+  await expect(line).toHaveText(/^Crop 150 × 200, saved as 75 × 100/);
+  await page.keyboard.press('Control+y');
+  await expect(tiles).toHaveCount(1);
+  // The message does the same as the button.
+  await button('Undo').click();
+  await expect(tiles).toHaveCount(2);
+  await expect(button('Undo: Width 75')).toBeVisible();
+
+  // Something new ends what could be done again. Keys on the frame are one step until a pause.
+  await expect(frame).toBeVisible();
+  await frame.focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(button('Redo')).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(button('Undo: Width 75')).toBeVisible();
+
+  // Without any image as well, and the focus is always somewhere.
+  await page.locator('#clear').click();
+  await expect(button('choose files')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('#strip :focus')).toHaveAccessibleName(/^b\.png/);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(button('choose files')).toBeFocused();
+  await button('Undo').click();
+  await expect(tiles).toHaveCount(2);
+  // The other tools have no steps, but bring images back as ever.
+  await button('Remove b.png').click();
+  await page.getByRole('link', { name: 'Convert' }).click();
+  await expect(page.locator('#compare')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(tiles).toHaveCount(1);
+  await button('Undo').click();
+  await expect(tiles).toHaveCount(2);
+});
+
+test('is still to come at any other address', async ({ page }) => {
+  // The page of this server, as if it was on another one.
+  await page.route('http://pixelstudio.example/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: new URL(pathname, test.info().project.use.baseURL).href }) });
+  });
+  await page.goto('http://pixelstudio.example/pixelstudio/#resize');
+  await expect(page.getByRole('button', { name: /^Resize & Crop soon/ })).toBeVisible();
+  await expect(page.locator('#toast')).toHaveText('Resize & Crop is not available yet. It comes in a later version.');
+  await expect(page).toHaveURL(/#convert$/);
+});
+
 test('works on phones with fingers', async ({ browser, browserName, baseURL }) => {
   test.skip(browserName === 'firefox', 'It can’t play a phone');
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   const problems = watch(page);
   const { button, frame, handle, line } = own(page);
+  const tab = (name) => page.getByRole('tab', { name, exact: true });
+  const tapRadio = (name) => page.locator('label', { has: page.getByRole('radio', { name, exact: true }) }).tap();
+  const main = page.locator('main');
   await start(page, places());
-  await checkSizes(page);
-  expect((await handle('se').boundingBox()).width).toBe(44);
+  await expect(tab('Use for')).toBeHidden();
+  await own(page).add(places('second.png'));
+  await expect(page.getByRole('tab')).toHaveText(['Shape', 'Size', 'Use for']);
   const devtools = await context.newCDPSession(page);
   const swipe = async (target, dx, dy) => {
     const scale = (await page.locator('.crop-sheet').boundingBox()).width / WIDTH;
@@ -315,14 +507,55 @@ test('works on phones with fingers', async ({ browser, browserName, baseURL }) =
     for (const part of [0.3, 0.7, 1]) await touch('touchMove', [{ x: x + dx * scale * part, y: y + dy * scale * part }]);
     await touch('touchEnd', []);
   };
+  // All of each handle can be touched, also at the edge of the screen.
+  const expectHandles = async () => {
+    const area = await page.locator('.crop-area').boundingBox();
+    for (const name of ['nw', 'ne', 'sw', 'se']) {
+      const { x, y, width, height } = await handle(name).boundingBox();
+      expect([width, height]).toEqual([44, 44]);
+      expect(x >= area.x - 0.5 && y >= area.y - 0.5 && x + width <= area.x + area.width + 0.5 && y + height <= area.y + area.height + 0.5, name).toBe(true);
+    }
+  };
+  await expectHandles();
   await swipe(handle('se'), -80, -50);
   await expect(line).toHaveText(/^Crop 120 × 100, saved as 120 × 100/);
   await swipe(frame, 30, 20);
-  await button('More settings').click();
+  await expect(button('Undo: Frame moved')).toBeVisible();
+  await swipe(frame, -90, -90); // Into the corner.
+  await swipe(handle('se'), -105, -85);
+  await expect(line).toHaveText(/^Crop 15 × 15/);
+  await expectHandles();
+  expect(await main.evaluate((node) => node.scrollTop)).toBe(0);
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^Undo: / }).tap();
   await openExact(page);
   expect(await frameOf(page)).toEqual([30, 20, 120, 100]);
-  await page.locator('label', { has: page.getByRole('radio', { name: 'Pixels' }) }).click();
+
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(viewport);
+    for (const [name, inside] of [['Shape', button('Swap wide and tall')], ['Size', page.getByRole('button', { name: /^Common size/ })], ['Use for', page.getByText('Each image keeps its own frame. Drag to move it.')]]) {
+      await tab(name).tap();
+      await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+      await expect(page.getByRole('tabpanel')).toHaveCount(1);
+      await inside.scrollIntoViewIfNeeded();
+      // The picture and its buttons stay where they can be seen.
+      for (const each of [frame, button('Turn right'), button('Preview'), button('Save all (.zip)')]) await expect(each).toBeInViewport({ ratio: 1 });
+      await checkSizes(page);
+      expect(await main.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    }
+  }
+  await tapRadio('This image');
+  await tab('Size').tap();
+  await page.getByRole('button', { name: /^Common size/ }).tap();
+  await page.getByRole('option', { name: /Profile photo/ }).tap();
+  await expect(line).toHaveText(/^Crop \d+ × \d+, saved as/);
+  await expect(page.locator('.thumb-badge svg')).toHaveCount(1);
+  await tapRadio('Percent');
   await checkSizes(page);
+  // The other tools have their own layout.
+  await page.getByRole('link', { name: 'Convert' }).tap();
+  await expect(button('More settings')).toBeVisible();
+  await expect(button('Save this image')).toBeHidden();
   expect(problems).toEqual([]);
   await context.close();
 });
