@@ -2,7 +2,7 @@
   "id": "./",
   "name": "PixelStudio",
   "short_name": "PixelStudio",
-  "description": "Convert images. Everything stays on your device.",
+  "description": "Convert images on your device. The app never uploads them.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

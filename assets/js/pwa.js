@@ -5,10 +5,13 @@
 // shares with it.
 const Pwa = (() => {
   const DISMISSED_KEY = 'installDismissed';
+  // Those with web apps in their Share menu. Only browsers that offer it tell the system
+  // this way, and nothing else tells whether they do.
+  const SHARING_SYSTEMS = ['Android', 'Chrome OS'];
   const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
 
   // nodes: { updateBar, updateNote, updateReload, installOffer, installHeader,
-  // installDismiss, installItem }.
+  // installDismiss, installItem, sharingNote }.
   // - sharedId: the id of shared images in the address, or null.
   // - isBusy(): images are being converted or results are not downloaded, so an
   //   update has to wait.
@@ -59,7 +62,10 @@ const Pwa = (() => {
       ensureWorker();
       // Not earlier: the worker keeps shared images from being sent to the server, so
       // nobody should install the app without it.
-      serviceWorker.ready.then(linkManifest);
+      serviceWorker.ready.then(() => {
+        linkManifest();
+        nodes.sharingNote.hidden = !SHARING_SYSTEMS.includes(window.navigator.userAgentData?.platform);
+      });
       if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) keepData();
     }
 

@@ -121,7 +121,7 @@ async function main() {
         await page.locator('#privacy-pill[title$="Works offline."]').waitFor({ state: 'attached' });
         // Only a browser can offer these, so they are shown here by hand.
         await page.evaluate(() => {
-          for (const id of ['install-offer', 'menu-install', 'update-bar']) document.getElementById(id).hidden = false;
+          for (const id of ['install-offer', 'menu-install', 'menu-sharing', 'update-bar']) document.getElementById(id).hidden = false;
         });
         await shoot('install-update');
         if (size === 'phone') await shoot('install-menu', () => page.getByRole('button', { name: 'More actions' }).click());

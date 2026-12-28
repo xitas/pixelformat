@@ -71,17 +71,31 @@ or the ⋯ menu when the browser offers it.
   | iPhone and iPad | No, Safari doesn't offer this |
   | Windows, macOS and Linux | No |
 
-  Up to 100 images with 500 MB in total can be shared at a time. They go straight to
-  the app on your device, are kept only until it has read them, and are then deleted.
-  On Android, sharing opens the app anew, without the images that were in it.
+  Up to 100 images with 500 MB in total can be shared at a time. The app takes them on
+  your device, keeps them only until it has read them, and then deletes them. There is
+  [one rare exception](#privacy) after the site's data was cleared.
 
 Opened directly as a file, the page works as before, without installing or an offline
 copy.
 
 ## Privacy
 
-Everything happens in your browser. Your images never leave your device, and the
-page's security policy blocks it from sending requests.
+The app never uploads your images. Everything happens in your browser, and the page's
+security policy blocks it from sending requests.
+
+There is one rare exception, which the app can't prevent: if the site's data was
+cleared and you share a photo with the installed app before opening it again, the
+browser may send that photo to the web server. Opening the app once fixes it. This is
+because the part of the app that takes shared images on your device is deleted with the
+site's data. To make that less likely, the installed app asks the browser to keep its
+data, and it checks this part at every start.
+
+## Limitations
+
+- **Sharing after clearing the site's data:** open the app once before you share again.
+  Otherwise the browser may send the photo to the web server, see [Privacy](#privacy).
+- **Sharing on Android** opens the app anew, without the images that were in it.
+- **Sharing on ChromeOS** works only while PixelStudio is closed.
 
 ## Development
 

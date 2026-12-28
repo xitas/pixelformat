@@ -34,6 +34,15 @@ test('the page only points to its own files', () => {
   assert.doesNotMatch(read('assets/css/style.css') + read('assets/css/tokens.css'), /url\(|@import/);
 });
 
+// If the site's data was cleared, a browser may send a shared photo to the server.
+test('no sentence promises more about privacy than is true', () => {
+  const TOO_MUCH = /never (?:leaves?|uploaded)|nothing (?:ever )?leaves|(?:images|photos|files|everything) stays? on (?:this|your) device/i;
+  for (const name of ['index.html', 'README.md', 'manifest.webmanifest', 'package.json', 'assets/js/app.js', 'assets/js/pwa.js']) assert.doesNotMatch(read(name).replace(/\s+/g, ' '), TOO_MUCH, name);
+  const readme = read('README.md').replace(/\s+/g, ' ');
+  for (const section of ['Privacy', 'Limitations']) assert.match(readme.split(`## ${section} `)[1].split(' ## ')[0], /browser may send (?:that|the) photo to the web server/, section);
+  assert.match(html, /id="menu-sharing" hidden>[^<]*open the app once[^<]*may send the photo to the web server/);
+});
+
 // Otherwise browsers get the scripts one after another, which on a slow
 // connection takes several times as long.
 test('the page loads every script once, those at its end ahead and in the same order', () => {

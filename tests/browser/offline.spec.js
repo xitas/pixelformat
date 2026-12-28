@@ -12,7 +12,7 @@ const { readZip } = require('../read-images.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PHOTO = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'photo.jpg'));
-const PRIVACY = 'Your images stay on this device.';
+const PRIVACY = 'The app never uploads your images.';
 const photo = (name) => ({ name, mimeType: 'image/jpeg', buffer: PHOTO });
 
 // Recording a trace fetches the blob: images from the page, which the policy blocks.
@@ -206,6 +206,28 @@ test('takes shared images, keeps nothing of them and sends nothing', async ({ pa
   });
 });
 
+test('brings a deleted service worker back at the next start, and only then offers sharing', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgentData', { value: { platform: 'Android' } }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await publish(context, async ({ url }) => {
+    const isActive = () => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
+    await page.goto(url);
+    await expect.poll(isActive).toBe(true);
+    // As when a person clears the site's data.
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.getRegistration()).unregister();
+      for (const name of await caches.keys()) await caches.delete(name);
+    });
+    await page.reload();
+    await expect.poll(isActive).toBe(true);
+    await expect.poll(() => cacheNames(page)).toEqual([`pixelstudio-shell-${compute().version}`]);
+    await button(page, 'More actions').click();
+    await expect(page.locator('#menu-sharing')).toContainText('open the app once before you share again');
+    await checkSizes(page);
+  });
+});
+
 test('goes on working once a service worker controls it', async ({ page, baseURL }) => {
   const problems = watch(page);
   await page.goto(baseURL);
@@ -264,6 +286,7 @@ test('offers to install, and opens files as an app', async ({ page }) => {
   }
   await openMenu();
   await expect(inMenu).toBeVisible();
+  await expect(page.locator('#menu-sharing')).toBeHidden(); // Not on this system.
   await checkSizes(page);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 720 });

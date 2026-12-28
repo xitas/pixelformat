@@ -44,7 +44,7 @@
   showTheme();
 
   const { $ } = Dom;
-  const PRIVACY = 'Your images stay on this device.';
+  const PRIVACY = 'The app never uploads your images.';
   const sharedId = SharedImages.idFrom(window.location.hash); // Before the tools use the address.
   let pwa = null;
   const shell = Shell.start({ onChange: () => pwa?.refresh() });
@@ -57,6 +57,7 @@
       installHeader: $('install-header'),
       installDismiss: $('install-dismiss'),
       installItem: $('menu-install'),
+      sharingNote: $('menu-sharing'),
     },
     {
       sharedId,

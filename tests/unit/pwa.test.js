@@ -20,7 +20,7 @@ async function start({ register, isInstalled = false, storage, platform }) {
   const links = [];
   const document = { createElement: () => ({}), head: { append: (link) => links.push(link) } };
   const node = () => Object.assign(new EventTarget(), { hidden: true });
-  const nodes = Object.fromEntries(['updateBar', 'updateNote', 'updateReload', 'installOffer', 'installHeader', 'installDismiss', 'installItem'].map((name) => [name, node()]));
+  const nodes = Object.fromEntries(['updateBar', 'updateNote', 'updateReload', 'installOffer', 'installHeader', 'installDismiss', 'installItem', 'sharingNote'].map((name) => [name, node()]));
   if (platform) serviceWorker.ready = Promise.resolve({});
   const { Pwa } = loadScripts(['Settings', 'Labels', 'SharedImages', 'Pwa'], { window, document });
   Pwa.create(nodes, { sharedId: null, isBusy: () => false, getLoss: () => '' });
@@ -88,4 +88,15 @@ test('the installed app asks the browser to keep its data, and takes no for an a
   assert.deepEqual(await ask(true, { persisted: no, persist: fail }), ['persisted', 'persist']);
   assert.deepEqual(await ask(true, undefined), []);
   assert.deepEqual(await ask(false, { persisted: no, persist: no }), [], 'not in a browser tab');
+});
+
+test('the note on sharing is shown where the system has web apps in its Share menu', async () => {
+  const register = async () => fakeRegistration('activated');
+  for (const [platform, isShown] of [['Android', true], ['Chrome OS', true], ['Windows', false], ['macOS', false]]) {
+    const { nodes, links } = await start({ register, platform });
+    assert.equal(!nodes.sharingNote.hidden, isShown, platform);
+    assert.equal(links.length, 1);
+  }
+  const { nodes, links } = await start({ register });
+  assert.deepEqual([nodes.sharingNote.hidden, links.length], [true, 0], 'without an active worker');
 });
