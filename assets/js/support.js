@@ -9,7 +9,7 @@
 //   turns(type, open)         whether openBitmap or openImage follow the EXIF
 //                             orientation of a type
 //   openBitmap(blob), openImage(blob), toBlob(canvas, mime, quality)
-//   makeCanvas(width, height), checkCanvas(width, height), maxSide()
+//   makeCanvas(width, height), checkCanvas(width, height)
 //   shrinksWell()             whether createImageBitmap shrinks without skipping
 //   SAMPLES                   the tiny images all this is tried with
 const Support = (function build() {
@@ -185,7 +185,7 @@ const Support = (function build() {
   });
 
   return {
-    SAMPLES, openBitmap, openImage, turns, makeCanvas, checkCanvas, maxSide, toBlob, readable, writable, canOpen, shrinksWell,
+    SAMPLES, openBitmap, openImage, turns, makeCanvas, checkCanvas, toBlob, readable, writable, canOpen, shrinksWell,
     source: `const Support = (${build})();`,
   };
 })();

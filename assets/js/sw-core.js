@@ -4,7 +4,7 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '749317b02171';
+  const VERSION = '52b56213171e';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',

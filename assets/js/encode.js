@@ -5,7 +5,6 @@
 //
 //   encode(source, format, { width, height }, options)   a promise of { blob, width,
 //                                                        height }
-//   FORMATS                                              what it can save
 //   ICON_SIZES                                           what an icon can hold
 const Encode = (function build() {
   const FORMATS = ['png', 'jpeg', 'webp', 'avif', 'bmp', 'ico', 'tiff'];
@@ -83,5 +82,5 @@ const Encode = (function build() {
     return { blob: await bytesOf(canvas, format, format === 'webp' ? webpQuality(options) : options.quality), width, height };
   }
 
-  return { encode, FORMATS, ICON_SIZES, source: `const Encode = (${build})();` };
+  return { encode, ICON_SIZES, source: `const Encode = (${build})();` };
 })();

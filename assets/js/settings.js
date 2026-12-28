@@ -29,14 +29,5 @@ const Settings = (() => {
     }
   }
 
-  function remove(key) {
-    unsaved.delete(key);
-    try {
-      window.localStorage.removeItem(PREFIX + key);
-    } catch {
-      // Nothing was stored.
-    }
-  }
-
-  return { get, set, remove };
+  return { get, set };
 })();

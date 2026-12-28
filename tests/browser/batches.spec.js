@@ -161,7 +161,7 @@ test('replaces a worker that crashes, and tries its image once more', async ({ p
   });
   await add(page, [photo('once.jpg'), photo('always.jpg'), photo('a.jpg'), photo('b.jpg')]);
   await expect(progress(page)).toHaveText('1 image failed');
-  await expect(tile(page, 'always.jpg: The image could not be worked on. It may be too large for this device.')).toBeVisible();
+  await expect(tile(page, 'always.jpg: This image could not be worked on. It may be too large for this device')).toBeVisible();
   await expect(page.locator('.thumb[data-state="done"]')).toHaveCount(3);
   const begun = await page.evaluate(() => begun);
   expect(begun.filter((name) => name === 'once.jpg')).toHaveLength(2);

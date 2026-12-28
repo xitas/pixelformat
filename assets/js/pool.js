@@ -17,7 +17,7 @@ const Pool = (() => {
   const REST_MS = 10_000;
 
   const stopped = () => new Formats.ImageError('stopped', 'The work on this image was stopped.');
-  const crashed = () => new Formats.ImageError('crashed', 'The image could not be worked on. It may be too large for this device.');
+  const crashed = () => new Formats.ImageError('crashed', 'This image could not be worked on. It may be too large for this device.');
 
   // iPads, and iPhones that ask for desktop pages, say that they are Macs. No Mac has
   // a touch screen. Android devices that ask for desktop pages can't be told apart.

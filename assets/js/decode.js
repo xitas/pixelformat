@@ -8,7 +8,6 @@
 //                                          Formats.ImageError
 //   turn(image, width, height, orientation)   a canvas with the image upright
 //   checkFile(size, type)                  fails when a file is too large
-//   MAX_BYTES, MAX_SVG_BYTES
 const Decode = (function build() {
   const MB = 1024 * 1024;
   const MAX_BYTES = 200 * MB;
@@ -142,5 +141,5 @@ const Decode = (function build() {
     return { image: canvas, width, height, close() {} };
   }
 
-  return { open, turn, checkFile, MAX_BYTES, MAX_SVG_BYTES, source: `const Decode = (${build})();` };
+  return { open, turn, checkFile, source: `const Decode = (${build})();` };
 })();
