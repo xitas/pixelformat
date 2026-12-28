@@ -9,7 +9,7 @@ const zlib = require('node:zlib');
 const { ROOT, loadScripts, readFixture } = require('../unit/helpers.js');
 const { chunk, jpeg, makeTiffs, picture, png, riff, riffChunk, tiffFile, webpWithExif, PHOTO } = require('../../tools/make-fixtures.js');
 
-const { Cleaner, SvgFile, Formats, Metadata, Names, PngPack, Resolution, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'TiffRead', 'Encode']);
+const { Cleaner, Compress, SvgFile, Formats, Metadata, Names, PngPack, Resolution, TiffRead } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Encode', 'Fit', 'Colors', 'Compress']);
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
 const ROUNDS = 20_000;
 
@@ -155,12 +155,60 @@ test(`removing information from damaged files refuses them or is thorough (SEED=
     const metadata = Metadata.read(result, type);
     assert.deepEqual(Metadata.kinds(metadata).filter((kind) => kind !== 'icc'), [], about);
     assert.deepEqual(Cleaner.clean(result, type), result, `${about} is not done`);
+    const resolution = Resolution.read(bytes, type);
+    if (resolution) assert.ok([resolution.x, resolution.y].every((value) => value >= 1 && value <= 30_000 && Number(value.toFixed(3)) === value), about);
     if (type === 'png' && round % 4 === 0) {
       const packed = await PngPack.pack(result);
       assert.ok(!packed || packed.length < result.length, about);
     }
   }
   assert.ok(cleaned > ROUNDS / 10 && cleaned < ROUNDS, `${cleaned} were cleaned`);
+});
+
+// Unlike in damaged files, the packed data is whole here, but says other things than the
+// header: too much, too little, unknown filters, and colors that are not in the palette.
+test(`PNG files that lie about their pixels are refused or keep them (SEED=${SEED})`, async (t) => {
+  t.diagnostic(`SEED=${SEED}`);
+  const header = (width, height, ...rest) => {
+    const bytes = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, ...rest]);
+    bytes.writeUInt32BE(width);
+    bytes.writeUInt32BE(height, 4);
+    return bytes;
+  };
+  const some = (length) => Buffer.from(Array.from({ length }, () => random(256)));
+  let used = 0;
+  for (let round = 0; round < 2000; round++) {
+    const about = `round ${round} with SEED=${SEED}`;
+    const [width, height] = [1 + random(40), 1 + random(40)];
+    const color = [0, 2, 3, 4, 6, 3, random(256)][random(7)];
+    const depth = [8, 8, 8, 1, 2, 4, 16, random(256)][random(8)];
+    const isInterlaced = random(3) === 0;
+    const rowBytes = Math.ceil((width * depth * ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[color] ?? 1)) / 8);
+    const rows = isInterlaced ? [some(random(2) ? width * height * 4 : 60)] : Array.from({ length: height + (random(8) ? 0 : random(3) - 1) }, () => Buffer.concat([Buffer.from([random(200) ? random(5) : random(256)]), random(4) ? Buffer.alloc(rowBytes, random(256)) : some(rowBytes)]));
+    const extra = [
+      ...(color === 3 || random(6) === 0 ? [chunk('PLTE', some(random(4) ? 3 * random(257) : random(900)))] : []),
+      ...(random(2) ? [chunk('tRNS', some(random(300)))] : []),
+      ...(random(8) ? [] : [chunk('acTL', some(random(12)))]),
+    ];
+    const dimensions = random(12) ? [width, height] : [random(3) ? random(2 ** 31) : 0, 1 + random(70_000)];
+    const start = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
+    const bytes = new Uint8Array(Buffer.concat([start, chunk('IHDR', header(...dimensions, depth, color, 0, 0, Number(isInterlaced))), ...extra, chunk('IDAT', zlib.deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]));
+    const began = performance.now();
+    const before = await PngPack.read(bytes);
+    const options = random(2) ? { quality: random(101) / 100 } : { limit: 1 + random(bytes.length) };
+    const { blob } = await Compress.save({ width, height }, bytes, 'png', { ...options, colors: 'lossless' });
+    const reduced = await Compress.save({ width, height }, bytes, 'png', { ...options, colors: 'reduce', isDithered: random(2) === 1 });
+    assert.ok(performance.now() - began < 2000, `${about} is slow`);
+    assert.ok(blob.size <= bytes.length && reduced.blob.size <= bytes.length, about);
+    const after = new Uint8Array(await blob.arrayBuffer());
+    if (before) {
+      used++;
+      assert.deepEqual((await PngPack.read(after)).data, before.data, about);
+      const { width: across, height: down } = await PngPack.read(new Uint8Array(await reduced.blob.arrayBuffer()));
+      assert.deepEqual([across, down], [width, height], about);
+    }
+  }
+  assert.ok(used > 300 && used < 2000, `${used} were read`);
 });
 
 // What a file can be called on another system, or in a folder someone sent.

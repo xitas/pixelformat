@@ -113,6 +113,8 @@ test('reads no pixels where some would be lost, or the file makes no sense', asy
     'no palette': file({ color: 3, width: 160, data }),
     'too little data': file({ data: data.subarray(0, -1) }),
     'an unknown filter': file({ data: Buffer.from(data).fill(9, 0, 1) }),
+    // Its rows have 18 MB, but its pixels would take 576 MB.
+    'a huge area': file({ depth: 1, color: 0, width: 12_000, height: 12_000, data: Buffer.alloc(1501 * 12_000) }),
   };
   for (const [name, bytes] of Object.entries(cases)) assert.equal(await PngPack.read(bytes), null, name);
 });
