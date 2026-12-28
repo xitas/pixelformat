@@ -27,6 +27,21 @@ test('can be used once, within ten seconds', (t) => {
   assert.deepEqual([shown, undone], [['a', null, 'b', null], ['a']]);
 });
 
+test('tells when an offer ends without being used', (t) => {
+  const { undo, wait } = start(t);
+  const ends = [];
+  const show = (text) => undo.show(text, () => ends.push(`${text} used`), () => ends.push(text));
+  show('a');
+  wait(10_000);
+  show('b');
+  show('c');
+  undo.use();
+  show('d');
+  undo.drop();
+  undo.drop();
+  assert.deepEqual(ends, ['a', 'b', 'c used', 'd']);
+});
+
 test('the time stands still while the message is pointed at or focused', (t) => {
   const { undo, shown, offer, wait } = start(t);
   offer('a');

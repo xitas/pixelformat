@@ -17,8 +17,21 @@
 //                      place of the comparison, except for an image that can't be
 //                      opened. show() is then called with null when there is none.
 //                      What is done there to one image is no setting: process() gets
-//                      it from the tool, and host.redo(image) makes the result again
+//                      it from the tool, and host.renew(image) makes the result again
 //                      after a short pause.
+//                      More for tools that need it: `tiles`, with inView(images), told
+//                      which small pictures can be seen, none when the tool is left,
+//                      and of(image), which returns { picture, text, isMarked } for
+//                      one: a canvas or null, words for screen readers or null, and
+//                      whether it has a mark. `hasTabs` when the panel has tabs of its
+//                      own on phones, and so all of it is always there.
+//                      The host has images(), learn(image, result) for facts and a
+//                      `thumbnail` that were found besides, hasRoom(image) for work in
+//                      the background, which tells whether that fits beside what the
+//                      app is doing, isResting() when it does nothing, and refresh().
+//                      With `hasSteps`, host.steps has add(step) and end() as in
+//                      steps.js, back() and forth(), and next(). Removed images are
+//                      steps too, in the same order.
 //   process(image, settings, { signal })   promises a result: { blob, name } and,
 //                      where it has them, `original`, `metadata`, `thumbnail` and `notes` as
 //                      Engine.convert gives them, and view(), which promises a
@@ -37,6 +50,8 @@
 //                      given as { png: true, … }.
 //   isLazy             optional: only the chosen image is worked on, and the others
 //                      when they are downloaded
+//   hasSteps           optional: what is done in it can be undone, step by step
+//   shortcuts          optional: more rows for the list of shortcuts
 //   zoomNote           optional: "check quality", a reason to look at 100%
 //   elsewhere          optional: the id of the tool for images that this one can't
 //                      take. For those process() fails with a Formats.ImageError

@@ -2,7 +2,8 @@
 
 // Keyboard shortcuts, and the list of them. Those that are letters, digits or signs
 // can be turned off, as some people speak to their computer or press keys by
-// accident. None has Ctrl, Alt or ⌘, which belong to browsers and screen readers.
+// accident. Only undo and redo have Ctrl or ⌘, which otherwise belong to browsers and
+// screen readers, as Alt does.
 const Shortcuts = (() => {
   const LETTERS = { a: 'add', d: 'download', 0: 'zoom-fit', 1: 'zoom-1', 2: 'zoom-2', '?': 'help' };
   // Where another control has the focus, it needs these itself.
@@ -21,14 +22,22 @@ const Shortcuts = (() => {
     ['This list', '?'],
     ['Close a dialog or menu', 'Esc'],
   ];
-  const MAC = { Ctrl: '⌘', Shift: '⇧', Delete: '⌫' };
+  const MAC = { Ctrl: '⌘', Shift: '⇧', Alt: '⌥', Delete: '⌫' };
 
   // The name of what a key does, or null. `event` is that of a pressed key;
   // `isTyping`, `isMoving` and `isInDialog` tell what has the focus: a field, a
   // control that uses the arrow keys, a dialog or menu. Pure.
+  // Undo and redo are left to fields that are typed in, which have their own.
+  function historyOf({ key, code, ctrlKey, metaKey, shiftKey, altKey, isComposing, defaultPrevented }) {
+    if (ctrlKey === metaKey || altKey || isComposing || defaultPrevented) return null;
+    const letter = /^[a-z]$/i.test(key) ? key.toLowerCase() : { KeyZ: 'z', KeyY: 'y' }[code];
+    return letter === 'z' ? (shiftKey ? 'redo' : 'undo') : letter === 'y' && !shiftKey ? 'redo' : null;
+  }
+
   function actionOf(event, { isMac = false, hasLetters = true, isTyping = false, isMoving = false, isInDialog = false } = {}) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || event.defaultPrevented) return null;
     if (isTyping || isInDialog) return null;
+    if (event.ctrlKey || event.metaKey) return historyOf(event);
+    if (event.altKey || event.isComposing || event.defaultPrevented) return null;
     if (Object.hasOwn(OTHERS, event.key)) return event.shiftKey || (isMoving && event.key !== 'Delete') ? null : OTHERS[event.key];
     if (isMac && event.key === 'Backspace' && !event.shiftKey) return 'remove';
     if (!hasLetters || event.repeat) return null;
@@ -63,12 +72,13 @@ const Shortcuts = (() => {
     });
   }
 
-  function table() {
+  // `more` has the rows of the open tool, as those of LIST.
+  function table(more = []) {
     const { make } = Dom;
     const keysOf = (text, names) => text.split('+').flatMap((key, i) => [...(i ? [' + '] : []), make('kbd', {}, names[key] ?? key)]);
     const cell = (all, names = {}) => make('td', {}, ...all.flatMap((text, i) => [...(i ? [' or '] : []), make('span', { class: 'keys' }, ...keysOf(text, names))]));
     const head = make('tr', {}, ...['Action', 'Windows and Linux', 'Mac'].map((text) => make('th', { scope: 'col' }, text)));
-    const rows = LIST.map(([action, ...keys]) => make('tr', {}, make('th', { scope: 'row' }, action), cell(keys), cell(keys, MAC)));
+    const rows = [...LIST, ...more].map(([action, ...keys]) => make('tr', {}, make('th', { scope: 'row' }, action), cell(keys), cell(keys, MAC)));
     return make('table', { class: 'shortcuts' }, make('thead', {}, head), make('tbody', {}, ...rows));
   }
 

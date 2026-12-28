@@ -21,25 +21,28 @@ const Images = (() => {
     return all;
   }
 
-  // What the first bytes tell, promised as { type, pixels }: one of Formats.TYPES or
-  // null, and how many pixels the file has, or may have where only its size can
-  // tell.
+  // What the first bytes tell, promised as { type, pixels, sides }: one of
+  // Formats.TYPES or null; how many pixels the file has, or may have where only its
+  // size can tell; and { width, height } as it is shown, upright, or null.
   async function look(file) {
     try {
       let bytes = new Uint8Array(await file.slice(0, HEAD).arrayBuffer());
       const { type } = Formats.detect(bytes);
       if (type === 'tiff' && file.size > HEAD) bytes = await directoryOf(file, bytes);
-      if (!type) return { type, pixels: 0 };
+      if (!type) return { type, pixels: 0, sides: null };
       const size = Formats.dimensions(bytes, type);
-      return { type, pixels: size ? size.width * size.height : file.size * 4 };
+      if (!size) return { type, pixels: file.size * 4, sides: null };
+      const { width, height } = size;
+      const isOnItsSide = Metadata.read(bytes, type).orientation >= 5;
+      return { type, pixels: width * height, sides: isOnItsSide ? { width: height, height: width } : { width, height } };
     } catch {
-      return { type: null, pixels: 0 }; // Working on it will tell what is wrong.
+      return { type: null, pixels: 0, sides: null }; // Working on it will tell what is wrong.
     }
   }
 
   // Calls `onChange` after each change. An image is { id, file, name, folder, size,
-  // type, pixels, facts, thumbnail }: `folder` is the path it came with, or "";
-  // `type` and `pixels` are those of look(), and `pixels` is null until then;
+  // type, pixels, sides, facts, thumbnail }: `folder` is the path it came with, or "";
+  // `type`, `pixels` and `sides` are those of look(), and `pixels` is null until then;
   // `facts` and `thumbnail` come with the first result of any tool.
   function create(onChange = () => {}) {
     let images = [];
@@ -56,10 +59,10 @@ const Images = (() => {
       }
     }
 
-    // items: [{ file, folder, type, pixels }], the last three where they are known.
+    // items: [{ file, folder, type, pixels, sides }], the last four where they are known.
     function add(items) {
-      const added = items.map(({ file, folder = '', type = null, pixels = null }) => ({
-        id: ++lastId, file, name: file.name || 'image', folder, size: file.size, type, pixels, facts: null, thumbnail: null,
+      const added = items.map(({ file, folder = '', type = null, pixels = null, sides = null }) => ({
+        id: ++lastId, file, name: file.name || 'image', folder, size: file.size, type, pixels, sides, facts: null, thumbnail: null,
       }));
       if (!added.length) return added;
       images = [...images, ...added];
@@ -70,11 +73,12 @@ const Images = (() => {
     }
 
     // The next one is chosen in the place of the chosen one.
-    function remove(id) {
-      const at = images.findIndex((image) => image.id === id);
-      if (at < 0) return;
-      images = images.filter((image) => image.id !== id);
-      if (chosen === id) chosen = (images[at] ?? images[at - 1])?.id ?? null;
+    function remove(...ids) {
+      const isLeft = ({ id }) => !ids.includes(id);
+      const at = images.findIndex(({ id }) => id === chosen);
+      const next = images.slice(at).find(isLeft) ?? images.slice(0, Math.max(at, 0)).findLast(isLeft);
+      images = images.filter(isLeft);
+      chosen = next?.id ?? null;
       onChange();
     }
 
@@ -84,11 +88,13 @@ const Images = (() => {
       onChange();
     }
 
-    // What restore() needs to bring the images, their order and the choice back.
+    // What restore() needs to bring the images, their order and the choice back. Those
+    // that were added since then stay, after them.
     const save = () => ({ images, chosen });
 
     function restore(saved) {
-      ({ images, chosen } = saved);
+      images = [...saved.images, ...images.filter((image) => !saved.images.includes(image))];
+      ({ chosen } = saved);
       onChange();
     }
 

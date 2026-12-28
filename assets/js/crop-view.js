@@ -11,7 +11,8 @@ const CropView = (() => {
   const MARGIN = 24; // Around the picture, for the handles at its edges.
   const MOST_SCALE = 8; // Small pictures are enlarged up to this, to hit their pixels.
 
-  // onFrame(frame) gets each new frame. Returns { node, show, showResult, clear }.
+  // onFrame(frame, drag) gets each new frame, and for all of one drag the same object,
+  // or none for a key. Returns { node, show, showResult, clear }.
   function create({ onFrame }) {
     const { make } = Dom;
     const picture = make('div', { class: 'crop-picture', 'aria-hidden': 'true' });
@@ -54,6 +55,9 @@ const CropView = (() => {
       const { x, y, width, height } = state.plan.frame;
       const [w, h] = [width * scale, height * scale];
       for (const { style } of [frameNode, hole]) Object.assign(style, { left: px(x * scale), top: px(y * scale), width: px(w), height: px(h) });
+      // None reaches out of the area, where it could not be touched.
+      const [left, top] = [(node.clientWidth - state.plan.bounds.width * scale) / 2 + x * scale, (node.clientHeight - state.plan.bounds.height * scale) / 2 + y * scale];
+      const within = (place, before, whole) => Math.max(-before, Math.min(place, whole - before - size));
       // In a small frame the handles move outwards, so that there is room left to move
       // it, and those of the sides make way for the corners.
       const size = handles[0].offsetWidth;
@@ -61,12 +65,14 @@ const CropView = (() => {
       for (const handle of handles) {
         const name = handle.dataset.handle;
         const at = (length, inside, isFirst, isLast) => (isFirst ? inside - size : isLast ? length - inside : (length - size) / 2);
-        handle.style.left = px(at(w, across, name.includes('w'), name.includes('e')));
-        handle.style.top = px(at(h, down, name.includes('n'), name.includes('s')));
+        const wished = [at(w, across, name.includes('w'), name.includes('e')), at(h, down, name.includes('n'), name.includes('s'))];
+        const placed = [within(wished[0], left, node.clientWidth), within(wished[1], top, node.clientHeight)];
+        handle.style.left = px(placed[0]);
+        handle.style.top = px(placed[1]);
         // Where the mark is in it: on the line of the frame.
         const mark = (inside, isFirst, isLast) => (isFirst ? size - inside : isLast ? inside : size / 2);
-        handle.style.setProperty('--x', px(mark(across, name.includes('w'), name.includes('e'))));
-        handle.style.setProperty('--y', px(mark(down, name.includes('n'), name.includes('s'))));
+        handle.style.setProperty('--x', px(mark(across, name.includes('w'), name.includes('e')) + wished[0] - placed[0]));
+        handle.style.setProperty('--y', px(mark(down, name.includes('n'), name.includes('s')) + wished[1] - placed[1]));
         if (name.length === 1) handle.hidden = (['n', 's'].includes(name) ? w : h) < size * 2.5;
       }
     }
@@ -113,9 +119,10 @@ const CropView = (() => {
       const handle = event.target.dataset.handle ?? null;
       const { frame } = state.plan;
       const { canvas } = state;
+      const drag = {};
       const move = ({ clientX, clientY, pointerId }) => {
         // Another picture may have been chosen by a key meanwhile.
-        if (pointerId === event.pointerId && state?.canvas === canvas) onFrame(dragged(frame, handle, (clientX - event.clientX) / scale, (clientY - event.clientY) / scale));
+        if (pointerId === event.pointerId && state?.canvas === canvas) onFrame(dragged(frame, handle, (clientX - event.clientX) / scale, (clientY - event.clientY) / scale), drag);
       };
       const end = ({ pointerId }) => {
         if (pointerId !== event.pointerId) return;
@@ -125,6 +132,9 @@ const CropView = (() => {
       frameNode.addEventListener('pointermove', move);
       for (const type of ['pointerup', 'pointercancel']) frameNode.addEventListener(type, end);
     });
+
+    // At the edge of a screen a finger would leave the page, where it can be prevented.
+    frameNode.addEventListener('touchstart', (event) => event.cancelable && event.preventDefault(), { passive: false });
 
     frameNode.addEventListener('keydown', (event) => {
       if (!Object.hasOwn(KEYS, event.key) || event.ctrlKey || event.metaKey || !state) return;

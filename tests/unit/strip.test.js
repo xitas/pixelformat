@@ -21,6 +21,11 @@ test('draws only the tiles in view and a few beside them', () => {
   assert.deepEqual(range(99_999, 5), [5, 5], 'after most images were removed');
 });
 
+test('knows which tiles can be seen', () => {
+  const inView = (scroll, count = 1000, width = 720) => Strip.inView({ count, step: 72, scroll, width });
+  assert.deepEqual([inView(0), inView(7201), inView(0, 3), inView(0, 1000, 0), inView(99_999, 5)], [[0, 10], [100, 111], [0, 3], [0, 0], [5, 5]]);
+});
+
 test('scrolls to a tile no further than needed', () => {
   const reveal = (at, scroll) => Strip.reveal({ at, step: 72, scroll, width: 720 });
   assert.deepEqual([reveal(0, 0), reveal(9, 0), reveal(10, 0), reveal(999, 0), reveal(5, 720), reveal(12, 720)], [0, 0, 72, 71_280, 360, 720]);

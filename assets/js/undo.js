@@ -7,7 +7,7 @@ const Undo = (() => {
 
   // onChange(text) gets the text of the offer, or null when there is none.
   function create(onChange, { time = TIME_MS } = {}) {
-    let offer = null; // { text, undo }; undo holds on to all that would come back.
+    let offer = null; // { undo, onEnd }; undo holds on to all that would come back.
     let left = 0;
     let startedAt = 0;
     let timer = null;
@@ -30,24 +30,30 @@ const Undo = (() => {
     function drop() {
       stop();
       if (!offer) return;
+      const { onEnd } = offer;
       offer = null;
       holds.clear();
       onChange(null);
+      onEnd();
     }
 
-    // Takes the place of an earlier offer.
-    function show(text, undo) {
+    // Takes the place of an earlier offer. onEnd() is called when it is over without
+    // having been used.
+    function show(text, undo, onEnd = () => {}) {
       stop();
-      offer = { text, undo };
+      offer?.onEnd();
+      offer = { undo, onEnd };
       left = time;
       onChange(text);
       go();
     }
 
     function use() {
-      const undo = offer?.undo;
+      if (!offer) return;
+      const { undo } = offer;
+      offer.onEnd = () => {};
       drop();
-      undo?.();
+      undo();
     }
 
     function hold(reason, isHeld) {

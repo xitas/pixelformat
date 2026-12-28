@@ -32,8 +32,9 @@
 //              "n", "se", … What lies opposite stays
 //   resize(turned, angle, frame, { width } or { height }, shape)   from its top left
 //   size(frame, shape, wanted)   what is saved: { width, height, wanted, isLimited }.
-//              `wanted` is { percent }, { width } or { height }, or null, with
-//              `mayEnlarge`; the other side follows from the shape
+//              `wanted` is { percent }, { width }, { height } or { longest }, for the
+//              longer one of the two, or null, with `mayEnlarge`; the other side
+//              follows from the shape
 //   plan(picture, edit, shape, wanted)   all of it: { turned, bounds, angle, frame,
 //              size, isUntouched, matrix }, where the matrix leads from the picture to
 //              its bounds, as setTransform takes it
@@ -230,10 +231,12 @@ const Crop = (function build() {
 
   function size(frame, shape, wanted) {
     const whole = { width: frame.width, height: frame.height };
-    const { percent = null, width = null, height = null, mayEnlarge = false } = wanted ?? {};
-    if (percent === null && width === null && height === null) return { ...whole, wanted: whole, isLimited: false };
+    const { percent = null, longest = null, mayEnlarge = false } = wanted ?? {};
+    let { width = null, height = null } = wanted ?? {};
     const least = (value) => Math.max(1, Math.round(value));
     const ratio = shape ?? frame;
+    if (longest !== null) [width, height] = ratio.width >= ratio.height ? [longest, null] : [null, longest];
+    if (percent === null && width === null && height === null) return { ...whole, wanted: whole, isLimited: false };
     let result;
     if (percent !== null) result = { width: least((frame.width * percent) / 100), height: least((frame.height * percent) / 100) };
     else if (width !== null) result = { width: least(width), height: least((width * ratio.height) / ratio.width) };

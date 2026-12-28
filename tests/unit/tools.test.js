@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const load = (...more) => loadScripts(['SvgFile', 'Formats', 'Names', 'Zip', 'Labels', 'Images', 'Queue', 'Tools', ...more]);
+const load = (...more) => loadScripts(['SvgFile', 'Formats', 'Names', 'Zip', 'Labels', 'Metadata', 'Images', 'Queue', 'Tools', ...more]);
 const dummy = (id = 'echo') => ({
   id,
   name: 'Echo',

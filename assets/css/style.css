@@ -795,8 +795,22 @@ button.menu-item:hover {
   padding: 0 1.25rem 0.5rem;
 }
 
-.crop-tools > :nth-child(4) {
+.crop-reset {
   margin-left: auto;
+}
+
+/* The icon takes the place of the word on narrow phones. */
+.crop-word svg {
+  display: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.icon-button[aria-disabled="true"] {
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.6;
+  cursor: default;
 }
 
 .button[aria-pressed="true"] {
@@ -999,6 +1013,11 @@ button.menu-item:hover {
   object-fit: cover;
 }
 
+/* All of a result is shown, as its shape is what matters. */
+.thumb .thumb-result {
+  object-fit: contain;
+}
+
 .thumb[aria-current] {
   border-color: var(--bg);
   box-shadow: 0 0 0 2px var(--focus);
@@ -1019,11 +1038,25 @@ button.menu-item:hover {
   border-radius: 50%;
 }
 
-.thumb-mark:empty {
+.thumb-mark:empty,
+.thumb-badge:empty {
   display: none;
 }
 
-.thumb-mark svg {
+/* A mark of the tool, in the other corner. */
+.thumb-badge {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  display: flex;
+  padding: 0.125rem;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 1px var(--control-border);
+}
+
+.thumb :is(.thumb-mark, .thumb-badge) svg {
   width: 0.75rem;
   height: 0.75rem;
 }
@@ -1341,6 +1374,71 @@ button.menu-item:hover {
 .shapes ~ .button svg {
   width: 1rem;
   height: 1rem;
+}
+
+.segmented.halves {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* On phones these are behind tabs. */
+@media not all and (max-width: 40rem) {
+  .tab-group {
+    display: contents;
+  }
+
+  /* It belongs to the size, and is read last where all is shown at once. */
+  .privacy {
+    order: 1;
+  }
+}
+
+.use .button {
+  margin-top: 0.5rem;
+}
+
+.use .button,
+.common .button {
+  width: 100%;
+}
+
+.common {
+  margin-top: 0.5rem;
+}
+
+.common-list {
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  background: var(--field);
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  list-style: none;
+}
+
+.common-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.5rem 0 1.75rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.common-list li:hover {
+  background: var(--button-hover);
+}
+
+.common-list [aria-selected="true"] {
+  position: relative;
+  font-weight: 600;
+}
+
+.common-list [aria-selected="true"]::before {
+  position: absolute;
+  left: 0.5rem;
+  content: "✓" / "";
 }
 
 /* Two numbers beside each other. */
@@ -1674,14 +1772,106 @@ kbd {
     font-size: 0.75rem;
   }
 
+  /* The picture and its buttons stay in sight while the settings below are scrolled. */
+  main:has(.has-tabs) {
+    --crop-height: max(38vh, 11rem);
+    --crop-height: max(38dvh, 11rem);
+
+    scroll-padding: calc(var(--crop-height) + 3.25rem) 0 4.5rem;
+  }
+
+  .viewer:has(> .stage:not([hidden])),
+  .stage,
+  .crop {
+    display: contents;
+  }
+
   .crop-area {
-    height: 38vh;
-    height: 38dvh;
-    min-height: 13rem;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex: none;
+    height: var(--crop-height);
+    touch-action: pan-y;
   }
 
   .crop-tools {
-    padding: 0 0.75rem 0.25rem;
+    position: sticky;
+    top: var(--crop-height);
+    z-index: 2;
+    flex: none;
+    justify-content: space-between;
+    gap: 0.125rem;
+    padding: 0.25rem 0.375rem;
+    background: var(--bg);
+  }
+
+  .crop-tools .button {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .crop-reset {
+    margin-left: 0;
+  }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tab {
+    flex: 1;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    background: transparent;
+    color: var(--text-muted);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tab[aria-selected="true"] {
+    color: var(--text);
+    border-bottom-color: var(--text);
+    font-weight: 600;
+  }
+
+  .tab-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .tab-group:not(.is-shown) {
+    display: none;
+  }
+
+  .common-list li {
+    min-height: 2.75rem;
+  }
+
+  .panel.has-tabs .sheet-toggle {
+    display: none;
+  }
+
+  .panel.has-tabs .panel-foot {
+    flex-flow: row wrap;
+  }
+
+  .panel.has-tabs .panel-foot > * {
+    flex: 1 0 100%;
+  }
+
+  .panel.has-tabs .panel-foot > .button {
+    display: inline-flex;
+    flex: 1 1 0;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .panel.has-tabs #download-status:empty {
+    display: none;
   }
 
   .crop-handle {
@@ -1792,6 +1982,29 @@ kbd {
     max-width: none;
     font-size: 0.875rem;
     text-align: center;
+  }
+}
+
+@media (max-width: 23.9375rem) {
+  .crop-tools {
+    gap: 0;
+    padding: 0.25rem;
+  }
+
+  .crop-word svg {
+    display: block;
+  }
+
+  .crop-word span {
+    display: none;
+  }
+}
+
+/* With little height the settings need more of it. */
+@media (max-width: 40rem) and (max-height: 43rem) {
+  main:has(.has-tabs) {
+    --crop-height: max(32vh, 11rem);
+    --crop-height: max(32dvh, 11rem);
   }
 }
 

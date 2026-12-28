@@ -49,7 +49,7 @@ const Folders = (() => {
     for (const { file, folder, path } of all) if (!path.some(isOfSystem)) yield { file, folder };
   }
 
-  // Keeps the images, at most `room` of them. look(file) promises { type, pixels }.
+  // Keeps the images, at most `room` of them. look(file) promises { type, pixels, … }.
   // Returns { items, skipped, isOver }: how many files are no images, and whether
   // there are more images than that.
   async function pick(files, { look, room }) {
