@@ -115,6 +115,33 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
   }
 });
 
+test('opens HEIC where the browser can, and says what to do elsewhere', async ({ page }) => {
+  await page.goto('');
+  const convertSample = () => page.evaluate(() => convert(Support.SAMPLES.heic, 'png', {}, 'IMG_1.HEIC'));
+  const opened = { type: 'image/png', name: 'IMG_1.png', width: 64, height: 64, original: { type: 'heic' }, notes: [] };
+  if (await page.evaluate(() => Support.canOpen('heic'))) {
+    expect(await convertSample()).toMatchObject(opened);
+    return;
+  }
+  expect(await convertSample()).toEqual({
+    code: 'unsupported',
+    message: 'This browser can’t open HEIC photos. Open this page in Safari 17 or later, or export the photo as JPEG first. On an iPhone, Settings > Camera > Formats > Most Compatible makes new photos JPEG.',
+  });
+  await expect(page.locator('#can-open')).toContainText('PNG');
+  await expect(page.locator('#can-open')).not.toContainText('HEIC');
+
+  // As in a browser that can, but only on the page and with an <img>.
+  await page.addInitScript(() => {
+    const picture = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+    const png = new Blob([Uint8Array.from(atob(picture.toDataURL().split(',')[1]), (char) => char.charCodeAt(0))], { type: 'image/png' });
+    const create = URL.createObjectURL;
+    URL.createObjectURL = (blob) => create.call(URL, blob.type === 'image/heic' ? png : blob);
+  });
+  await page.reload();
+  await expect(page.locator('#can-open')).toContainText('HEIC');
+  expect(await convertSample()).toMatchObject({ ...opened, isInWorker: false });
+});
+
 test('saves every format, without hidden information', async ({ page }) => {
   await page.goto('');
   const writable = await page.evaluate(() => Support.writable());

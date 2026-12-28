@@ -60,10 +60,14 @@ const Decode = (function build() {
     return new Blob([header, content], { type: Formats.TYPES.ico.mime });
   }
 
+  // iPhones save photos in this format, so many people have such files.
+  const NO_HEIC = 'This browser can’t open HEIC photos. Open this page in Safari 17 or later, or export the photo as JPEG first. '
+    + 'On an iPhone, Settings > Camera > Formats > Most Compatible makes new photos JPEG.';
+
   async function explain(type) {
     const { name } = Formats.TYPES[type];
     const isKnown = type in Support.SAMPLES && (await Support.canOpen(type));
-    if (['heic', 'jxl', 'avif', 'webp'].includes(type) && !isKnown) return new Formats.ImageError('unsupported', `This browser can’t open ${name} images.`);
+    if (['heic', 'jxl', 'avif', 'webp'].includes(type) && !isKnown) return new Formats.ImageError('unsupported', type === 'heic' ? NO_HEIC : `This browser can’t open ${name} images.`);
     return new Formats.ImageError('damaged', `This ${name} file is damaged and can’t be opened.`);
   }
 

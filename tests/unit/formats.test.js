@@ -26,6 +26,8 @@ test('knows the formats without a fixture', () => {
   assert.equal(Formats.detect(sample('avif')).type, 'avif');
   assert.deepEqual(Formats.dimensions(sample('avif'), 'avif'), { width: 2, height: 2 });
   assert.equal(Formats.detect(sample('jxl')).type, 'jxl');
+  assert.equal(Formats.detect(sample('heic')).type, 'heic');
+  assert.deepEqual(Formats.dimensions(sample('heic'), 'heic'), { width: 64, height: 64 });
   assert.equal(Formats.detect(ascii('\0\0\0\x0cJXL \r\n\x87\n')).type, 'jxl');
   const boxes = (...brands) => ascii(`\0\0\0${String.fromCharCode(12 + brands.length * 4)}ftyp${brands[0]}\0\0\0\0${brands.slice(1).join('')}`);
   assert.equal(Formats.detect(boxes('heic', 'mif1')).type, 'heic');
