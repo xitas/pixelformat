@@ -21,7 +21,7 @@ const Views = (() => {
   async function differs({ type, facts }) {
     if (type === 'ico' || facts?.isAnimated) return true;
     const orientation = facts?.metadata?.orientation ?? 1;
-    return orientation !== 1 && !(await Support.turns(type, Support.openImage));
+    return orientation !== 1 && !((await Support.showsImages()) && (await Support.turns(type, Support.openImage)));
   }
 
   async function original(image) {
@@ -30,5 +30,18 @@ const Views = (() => {
     return image.file.slice(0, image.size, Formats.TYPES[image.type].mime);
   }
 
-  return { original, pixels, forget };
+  // The picture of a file on a canvas, for browsers where an <img> can't show a Blob.
+  async function canvas(blob) {
+    const image = await Support.openBitmap(blob);
+    try {
+      Support.checkCanvas(image.width, image.height);
+      const node = Support.makeCanvas(image.width, image.height);
+      node.getContext('2d').drawImage(image, 0, 0);
+      return node;
+    } finally {
+      image.close();
+    }
+  }
+
+  return { original, pixels, canvas, forget };
 })();

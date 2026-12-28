@@ -8,7 +8,6 @@
 //                                          Formats.ImageError
 //   turn(image, width, height, orientation)   a canvas with the image upright
 //   checkFile(size, type)                  fails when a file is too large
-//   MAX_BYTES, MAX_SVG_BYTES
 const Decode = (function build() {
   const MB = 1024 * 1024;
   const MAX_BYTES = 200 * MB;
@@ -66,6 +65,7 @@ const Decode = (function build() {
 
   async function explain(type) {
     const { name } = Formats.TYPES[type];
+    if (type === 'svg' && !(await Support.showsImages())) return new Formats.ImageError('unsupported', 'This browser can’t open SVG images on this page.');
     const isKnown = type in Support.SAMPLES && (await Support.canOpen(type));
     if (['heic', 'jxl', 'avif', 'webp'].includes(type) && !isKnown) return new Formats.ImageError('unsupported', type === 'heic' ? NO_HEIC : `This browser can’t open ${name} images.`);
     return new Formats.ImageError('damaged', `This ${name} file is damaged and can’t be opened.`);
@@ -142,5 +142,5 @@ const Decode = (function build() {
     return { image: canvas, width, height, close() {} };
   }
 
-  return { open, turn, checkFile, MAX_BYTES, MAX_SVG_BYTES, source: `const Decode = (${build})();` };
+  return { open, turn, checkFile, source: `const Decode = (${build})();` };
 })();

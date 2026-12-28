@@ -355,7 +355,7 @@ test('saves one image or all, and leaves out what fails', async ({ page }) => {
 
   await allDone(page, 2);
   const failed = tiles(page).nth(2);
-  await expect(failed).toHaveAccessibleName('notes.txt: This file is not an image of a known format.');
+  await expect(failed).toHaveAccessibleName('notes.txt: This file is not an image of a known format, TXT');
   await failed.hover();
   await expect(page.locator('#tip')).toHaveText('notes.txt: This file is not an image of a known format.');
   await failed.click();
@@ -395,7 +395,7 @@ test('has an address for each tool, and room for new ones', async ({ page }) => 
   await expect(page.locator('#toast')).toHaveText(/^Compress is not available yet/);
   const row = page.getByRole('navigation', { name: 'Tools' });
   await expect(row.getByRole('link', { name: 'Convert' })).toHaveAttribute('aria-current', 'page');
-  const soon = row.getByRole('button', { name: /^Inspect, soon\. Inspect is not available yet/ });
+  const soon = row.getByRole('button', { name: /^Inspect soon\. Inspect is not available yet/ });
   await row.getByRole('link', { name: 'Convert' }).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   await expect(soon).toBeFocused();

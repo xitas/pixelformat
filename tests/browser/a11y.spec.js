@@ -1,0 +1,262 @@
+'use strict';
+
+// Accessibility: axe on every screen, menu, dialog and message in both themes, a
+// walk with only the keyboard, the focus after dialogs, and 200% zoom.
+const fs = require('node:fs');
+const { test, expect } = require('@playwright/test');
+const { fixture, photos, largePicture, parts } = require('./parts.js');
+const { readZip } = require('../read-images.js');
+
+const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 860 };
+const TEXT = { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('No image') };
+
+test.use({ trace: 'off' });
+
+// Reports the serious and critical problems on the page as it is now.
+async function audit(page, where, problems) {
+  // The bar of a running batch moves without an end.
+  await page.waitForFunction(() => document.getAnimations().every(({ playState, effect }) => playState !== 'running' || effect.getTiming().iterations === Infinity));
+  // Not as a script of the page, whose policy would rightly refuse it.
+  if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(AXE);
+  const found = await page.evaluate(async () => {
+    const { violations } = await window.axe.run(document, { resultTypes: ['violations'] });
+    return violations.map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target.join(' ')) }));
+  });
+  for (const { id, impact, nodes } of found) {
+    if (impact === 'serious' || impact === 'critical') problems.push(`${where}: ${id} (${impact}) ${nodes.slice(0, 3).join(', ')}`);
+  }
+}
+
+// Shows what depends on the browser, the system or a new version.
+const showBars = (page) => page.evaluate(() => {
+  for (const id of ['install-offer', 'menu-install', 'menu-sharing', 'update-bar']) document.getElementById(id).hidden = false;
+  document.getElementById('update-note').textContent = 'This takes the images off the page.';
+});
+
+const dialog = (page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+const openMenu = (page) => parts(page).button('More actions').click();
+async function openShortcuts(page) {
+  await openMenu(page);
+  await page.locator('#menu-shortcuts').click();
+  await expect(dialog(page)).toBeVisible();
+}
+
+// Every screen, each as `check` should see it. Starts on the empty page.
+async function eachScreen(page, check, { isPhone }) {
+  const { add, button, choose, inState, tiles, format, hold, progress } = parts(page);
+  await expect(page.locator('#can-save')).toContainText('PNG');
+  await check('empty page');
+  await showBars(page);
+  await check('install and update bars');
+  await openMenu(page);
+  await check('menu');
+  await page.keyboard.press('Escape');
+  await openShortcuts(page);
+  await check('shortcuts');
+  await page.keyboard.press('Escape');
+
+  await add(largePicture(), fixture('alpha.png'), fixture('animated.gif'), fixture('truncated.jpg'), TEXT);
+  await expect(inState('failed')).toHaveCount(1);
+  await expect(progress).toHaveText('1 image failed');
+  await expect(inState('done')).toHaveCount(4);
+  await check('images');
+  if (isPhone) {
+    await button('More settings').click();
+    await check('sheet');
+  } else {
+    await tiles.nth(2).hover();
+    await expect(page.locator('#tip')).toBeVisible();
+    await check('tip');
+  }
+  await choose('JPEG');
+  await expect(page.getByLabel('Background color')).toBeVisible();
+  await check('JPEG');
+  await button('More').click();
+  await check('more formats');
+  if (await format('AVIF').isDisabled()) await expect(page.getByText('This browser can’t save AVIF images.')).toBeVisible();
+  await choose('ICO');
+  for (const size of ['256', '32', '16']) await page.getByRole('checkbox', { name: size }).uncheck();
+  await page.getByRole('checkbox', { name: '48' }).click();
+  await expect(page.getByText('An icon needs at least one size.')).toBeVisible();
+  await check('icon sizes');
+  await choose('TIFF');
+  await expect(inState('done')).toHaveCount(4);
+  if (isPhone) await button('Fewer settings').click();
+  await choose('200%');
+  await check('zoomed');
+  await choose('Fit');
+  await tiles.nth(4).click();
+  await expect(page.locator('.compare-message')).toBeVisible();
+  await check('failed image');
+  await tiles.first().click();
+  await page.locator('#remove').click();
+  await expect(button('Undo')).toBeVisible();
+  await check('undo');
+
+  await hold(1);
+  await add(...photos(12));
+  await expect(progress).toHaveText('5 of 16 done');
+  await check('running');
+  await button('Cancel').click();
+  await expect(button('Continue')).toBeVisible();
+  await check('stopped');
+  await choose('PNG');
+  await expect(inState('outdated')).not.toHaveCount(0);
+  await check('out of date');
+  await page.evaluate(() => {
+    release();
+    const { parts: cut } = Zip;
+    Zip.parts = (all) => cut(all, { maxFiles: 9 });
+  });
+  await button('Continue').click();
+  await expect(progress).toHaveText('1 image failed');
+  await button(isPhone ? 'Save all (.zip)' : 'Download all (.zip)').click();
+  await expect(page.locator('#parts')).toBeVisible();
+  await check('ZIP file in parts');
+}
+
+for (const theme of ['dark', 'light']) {
+  for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
+    test(`axe: every screen ${name}, ${theme}`, async ({ page }) => {
+      const problems = [];
+      await page.addInitScript((choice) => localStorage.setItem('pixelstudio.theme', JSON.stringify(choice)), theme);
+      await page.setViewportSize(size);
+      await page.goto('#compress'); // Also a message, as this tool is not there yet.
+      await expect(page.locator('#toast')).toBeVisible();
+      await eachScreen(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test(`axe: inside another page, ${theme}`, async ({ page, baseURL }) => {
+    const problems = [];
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setContent(`<!DOCTYPE html><html lang="en"><title>Other</title><main><h1>Other</h1><iframe src="${baseURL}" width="800" height="400" title="Embedded"></iframe></main>`);
+    const frame = page.frames()[1];
+    await expect(page.frameLocator('iframe').getByRole('link')).toBeVisible();
+    await audit(frame, 'refused', problems);
+    expect(problems).toEqual([]);
+  });
+}
+
+test('works with only the keyboard: add, compare, change the format, cancel, continue and download', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  page.on('filechooser', () => {}); // Asks for them now, as a key is faster than that.
+  await page.goto('');
+  const { button, format, hold, inState, progress, result } = parts(page);
+  await expect(page.locator('#can-save')).toContainText('PNG');
+  // Presses Tab until something has the focus.
+  const tabTo = async (target, key = 'Tab') => {
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press(key);
+      if (await target.evaluateAll((nodes) => nodes.includes(document.activeElement))) return;
+    }
+    throw new Error(`Tab does not reach ${target}`);
+  };
+  const pickBy = async (key, files) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(key)]);
+    await chooser.setFiles(files);
+  };
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to the content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await tabTo(button('choose files'));
+  await pickBy('Enter', [largePicture()]);
+  await expect(result).toHaveText(/^WebP · /);
+
+  const handle = page.getByRole('slider', { name: 'Divider between original and result' });
+  await tabTo(handle);
+  await page.keyboard.press('ArrowLeft');
+  await expect(handle).toHaveAttribute('aria-valuetext', 'Showing 48% original');
+  await tabTo(page.locator('#zoom input'), 'Shift+Tab');
+  await page.keyboard.press('ArrowRight');
+  await expect(format('100%')).toBeChecked();
+
+  await tabTo(format('WebP'));
+  await page.keyboard.press('ArrowRight');
+  await expect(format('JPEG')).toBeChecked();
+  await expect(result).toHaveText(/^JPEG · /);
+  await tabTo(page.getByRole('slider', { name: 'Quality' }));
+  await page.keyboard.press('Home');
+  await expect(page.locator('output')).toHaveText('1');
+
+  await hold(2);
+  await tabTo(button('Add images'), 'Shift+Tab');
+  await pickBy('Enter', photos(5));
+  await expect(progress).toHaveText('3 of 6 done');
+  await tabTo(button('Cancel'));
+  await page.keyboard.press('Enter');
+  await expect(button('Continue')).toBeFocused();
+  await expect(progress).toHaveText('Stopped. 3 of 6 done');
+  await page.evaluate(() => release());
+  await page.keyboard.press('Enter');
+  await expect(inState('done')).toHaveCount(6);
+  // The button that was pressed is gone.
+  await expect(button('Download all (.zip)')).toBeFocused();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  expect(readZip(new Uint8Array(fs.readFileSync(await file.path()))).map(({ name }) => name)).toEqual(['large.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg']);
+});
+
+test('gives the focus back after every dialog, menu and message', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto('');
+  const { add, button, tiles, inState } = parts(page);
+  const more = button('More actions');
+  for (const [open, back] of [
+    [() => openShortcuts(page), more],
+    // By a key, back to where that was.
+    [async () => (await button('Add images').focus(), await page.keyboard.press('?')), button('Add images')],
+  ]) {
+    await open();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(back).toBeFocused();
+    await open();
+    await button('Close').click();
+    await expect(back).toBeFocused();
+  }
+  await more.click();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+
+  await add(...photos(2), TEXT);
+  await expect(inState('done')).toHaveCount(2);
+  await tiles.first().click();
+  await page.locator('#remove').click();
+  await expect(page.locator('#remove')).toBeFocused(); // Now for the next one.
+  await button('Undo').click();
+  await expect(page.locator('#strip :focus')).toHaveAccessibleName(/^1\.jpg/);
+  await tiles.nth(2).click();
+  await button('Retry').click();
+  await expect(page.locator('#strip :focus')).toHaveAccessibleName(/^notes\.txt/);
+  await more.click();
+  await page.locator('#menu-clear').click();
+  await expect(button('choose files')).toBeFocused();
+});
+
+test('at 200% zoom nothing is cut off', async ({ page }) => {
+  // What a window of 1280 by 800 has left at that zoom.
+  await page.setViewportSize({ width: 640, height: 400 });
+  await page.goto('');
+  const cutOff = () => page.evaluate(() => {
+    const names = [];
+    if (document.documentElement.scrollWidth > window.innerWidth) names.push(`page, ${document.documentElement.scrollWidth} wide`);
+    const scrolls = document.scrollingElement.scrollHeight > window.innerHeight;
+    for (const node of document.querySelectorAll('button, a, label, input, h1, h2')) {
+      if (!node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || node.closest('.sr-only, .skip-link, #strip')) continue;
+      const { left, right, bottom, width } = node.getBoundingClientRect();
+      const name = node.id || node.getAttribute('aria-label') || node.textContent.trim().slice(0, 30);
+      if (width > 1 && (left < -1 || right > window.innerWidth + 1)) names.push(`${name}, beside the page`);
+      // Below the window it has to be possible to scroll there.
+      let box = node.parentElement;
+      while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+      if (bottom > window.innerHeight + 1 && !box && !scrolls) names.push(`${name}, below the page`);
+      if (node.matches('button') && node.scrollWidth > node.clientWidth + 1) names.push(`${name}, text cut off`);
+    }
+    return names;
+  });
+  await eachScreen(page, (where) => expect.poll(cutOff, where).toEqual([]), { isPhone: true });
+});

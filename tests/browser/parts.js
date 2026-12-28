@@ -1,6 +1,54 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { expect } = require('@playwright/test');
+const { png } = require('../../tools/make-fixtures.js');
+
+const fixture = (name, as = name) => ({ name: as, mimeType: '', buffer: fs.readFileSync(path.join(__dirname, '..', 'fixtures', name)) });
+const photos = (count) => Array.from({ length: count }, (_, i) => fixture('photo.jpg', `${i + 1}.jpg`));
+// Large enough to be zoomed, and with enough in it for the quality to matter.
+const noise = (x, y) => (Math.imul(x * 374761393 + y * 668265263, 1274126177) >>> 16) & 63;
+const largePicture = () => ({ name: 'large.png', mimeType: 'image/png', buffer: png({ width: 1600, height: 1000, at: (x, y) => [x >> 3, y >> 3, noise(x, y), 255] }) });
+
+// The parts of the page that most tests use.
+const parts = (page) => ({
+  add: (...files) => page.locator('#files').setInputFiles(files),
+  button: (name) => page.getByRole('button', { name, exact: true }),
+  tiles: page.getByRole('list', { name: 'Images' }).getByRole('button'),
+  inState: (state) => page.locator(`.thumb[data-state="${state}"]`),
+  format: (name) => page.getByRole('radio', { name, exact: true }),
+  // The radio buttons themselves can't be seen; their labels are clicked.
+  choose: (name) => page.locator('label', { has: page.getByRole('radio', { name, exact: true }) }).click(),
+  result: page.locator('.label-after'),
+  progress: page.locator('#progress-text'),
+  // Lets the engine finish only the first images. release() lets it do the others,
+  // also those it has begun.
+  hold: (count) => page.evaluate((first) => {
+    const { convert } = Engine;
+    let left = first;
+    const held = [];
+    window.release = () => {
+      Engine.convert = convert;
+      for (const goOn of held) goOn();
+    };
+    Engine.convert = (file, format, options) => (left-- > 0 ? convert(file, format, options) : new Promise((resolve, reject) => {
+      held.push(() => !options.signal.aborted && convert(file, format, options).then(resolve, reject));
+      options.signal.addEventListener('abort', () => reject(new Error('stopped')));
+    }));
+  }, count),
+  async download(name) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name, exact: true }).click()]);
+    return { name: file.suggestedFilename(), bytes: new Uint8Array(fs.readFileSync(await file.path())) };
+  },
+});
+
+// Collects the errors of a page.
+function watch(page, problems = []) {
+  page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  return problems;
+}
 
 // Every control that can be seen has room for a finger, and nothing is wider than
 // the screen. Also with letters that take hardly any room, as a control must not
@@ -26,4 +74,4 @@ async function checkSizes(page) {
   expect(found).toEqual({ small: [], sideways: false });
 }
 
-module.exports = { checkSizes };
+module.exports = { checkSizes, fixture, photos, largePicture, parts, watch };

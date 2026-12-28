@@ -16,6 +16,10 @@ test('the browser jobs use the image of the installed Playwright version', () =>
   assert.doesNotMatch(workflow, /playwright install/);
 });
 
+test('accessibility is checked in Chromium, once', () => {
+  assert.match(workflow, /^      - run: npm run test:a11y\n        if: matrix\.browser == 'chromium'$/m);
+});
+
 test('every slow test runs in a job that has what it needs', () => {
   const [unit, browser] = workflow.split(/^  browser:$/m);
   assert.match(unit, /^      - run: npm run test:slow:node$/m);
@@ -31,5 +35,5 @@ test('every slow test runs in a job that has what it needs', () => {
 test('the jobs keep the names that merging requires', () => {
   assert.match(workflow, /^    name: unit$/m);
   assert.match(workflow, /^    name: browser-\$\{\{ matrix\.browser \}\}$/m);
-  assert.match(workflow, /^        browser: \[chromium, firefox\]$/m);
+  assert.match(workflow, /^        browser: \[chromium, firefox, webkit\]$/m);
 });

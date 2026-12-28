@@ -8,8 +8,9 @@
 //   canOpen(type)             a promise of whether files of a type open
 //   turns(type, open)         whether openBitmap or openImage follow the EXIF
 //                             orientation of a type
+//   showsImages()             a promise of whether an <img> can show a Blob at all
 //   openBitmap(blob), openImage(blob), toBlob(canvas, mime, quality)
-//   makeCanvas(width, height), checkCanvas(width, height), maxSide()
+//   makeCanvas(width, height), checkCanvas(width, height)
 //   shrinksWell()             whether createImageBitmap shrinks without skipping
 //   SAMPLES                   the tiny images all this is tried with
 const Support = (function build() {
@@ -26,6 +27,7 @@ const Support = (function build() {
     heic: 'AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAVZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAABegABAAAAAAAAABwAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAA5waXRtAAAAAAABAAAA1mlwcnAAAAC3aXBjbwAAAHhodmNDAQNwAAAAkAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAAAAMAAAMAHroCQGEAAQArQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbqSSmubgIaDAgAAAMAyAAAAwAIQGIAAQAHRAHBcrAiQAAAABNjb2xybmNseAABAA0ABoAAAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAXaXBtYQAAAAAAAAABAAEEgQIDBAAAACRtZGF0AAAAGCgBrxOA5TPAn//l4o//qxzw+zICtUPU+A==',
   };
   const SIDES = [65535, 32767, 16384, 8192, 4096];
+  const LOAD_MS = 30_000;
   const SAFE = { side: 4096, area: 4096 * 4096 }; // Every browser has these.
 
   const cache = new Map();
@@ -55,17 +57,23 @@ const Support = (function build() {
   async function openImage(blob) {
     const image = new Image();
     const url = URL.createObjectURL(blob);
+    let timer = 0;
     try {
       await new Promise((resolve, reject) => {
+        const fail = () => reject(new Error('The browser can’t read the image'));
+        timer = setTimeout(fail, LOAD_MS); // A refused address may give no error.
         image.onload = resolve;
-        image.onerror = () => reject(new Error('The browser can’t read the image'));
+        image.onerror = fail;
         image.src = url;
       });
     } finally {
+      clearTimeout(timer);
       URL.revokeObjectURL(url);
     }
     return image;
   }
+
+  const showsImages = () => once('shows', () => openImage(sample('png')).then(() => true, () => false));
 
   // Whether opening an image with `open` already turns it as its EXIF data says.
   // Formats without a sample hold that in another way, which browsers do follow.
@@ -138,8 +146,8 @@ const Support = (function build() {
 
   // TIFF files are read by TiffRead.
   async function readable() {
-    const [webp, avif, jxl, heic] = await Promise.all(['webp', 'avif', 'jxl', 'heic'].map(canOpen));
-    return { png: true, jpeg: true, gif: true, bmp: true, ico: true, svg: true, tiff: true, webp, avif, jxl, heic };
+    const [svg, webp, avif, jxl, heic] = await Promise.all([showsImages(), ...['webp', 'avif', 'jxl', 'heic'].map(canOpen)]);
+    return { png: true, jpeg: true, gif: true, bmp: true, ico: true, svg, tiff: true, webp, avif, jxl, heic };
   }
 
   const saved = (type, quality) => once(`save ${type} ${quality}`, async () => {
@@ -185,7 +193,7 @@ const Support = (function build() {
   });
 
   return {
-    SAMPLES, openBitmap, openImage, turns, makeCanvas, checkCanvas, maxSide, toBlob, readable, writable, canOpen, shrinksWell,
+    SAMPLES, showsImages, openBitmap, openImage, turns, makeCanvas, checkCanvas, toBlob, readable, writable, canOpen, shrinksWell,
     source: `const Support = (${build})();`,
   };
 })();

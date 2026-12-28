@@ -13,8 +13,9 @@ const Compare = (() => {
     const [before, after] = ['compare-before', 'compare-after'].map(part);
     const [beforeLabel, afterLabel, busy, message] = ['label-before', 'label-after', 'compare-busy', 'compare-message'].map(part);
     // What each side shows: `key` changes with the picture. `url` is let go of when
-    // another one takes its place.
-    const sides = { before: { node: before, key: null, url: null, isShown: false }, after: { node: after, key: null, url: null, isShown: false } };
+    // another one takes its place. `node` is `image`, or a canvas in its place.
+    const sideOf = (image) => ({ image, node: image, key: null, url: null, isShown: false });
+    const sides = { before: sideOf(before), after: sideOf(after) };
     let share = 50; // Of the original, in percent.
     let zoom = 'fit';
     let size = null; // Of the original, in pixels.
@@ -40,8 +41,8 @@ const Compare = (() => {
       const isSplit = sides.after.isShown;
       const width = sheet.offsetWidth;
       const at = Math.min(Math.max(x + scroller.scrollLeft - sheet.offsetLeft, 0), width);
-      before.style.clipPath = isSplit ? `inset(0 ${width - at}px 0 0)` : 'none';
-      after.style.clipPath = `inset(0 0 0 ${at}px)`;
+      sides.before.node.style.clipPath = isSplit ? `inset(0 ${width - at}px 0 0)` : 'none';
+      sides.after.node.style.clipPath = `inset(0 0 0 ${at}px)`;
     }
 
     function setShare(value) {
@@ -68,10 +69,46 @@ const Compare = (() => {
     // ===== Pictures =====
 
     function drop(side) {
-      if (side.url) URL.revokeObjectURL(side.url);
-      side.node.removeAttribute('src');
-      Object.assign(side, { url: null, isShown: false });
+      showNode(side, side.image, null);
+      side.image.removeAttribute('src');
+      side.isShown = false;
       side.node.hidden = true;
+    }
+
+    function showNode(side, node, url) {
+      if (side.url) URL.revokeObjectURL(side.url);
+      if (side.node !== node) side.node.replaceWith(node);
+      Object.assign(side, { node, url, isShown: true });
+      node.hidden = false;
+    }
+
+    // Shows a blob by its address, or on a canvas where the browser refuses those.
+    async function load(side, key, blob) {
+      const url = URL.createObjectURL(blob);
+      const stop = () => {
+        if (side.key !== key) throw new Error('No longer needed');
+      };
+      try {
+        const probe = new Image();
+        probe.src = url;
+        await probe.decode();
+        stop();
+        side.image.src = url;
+        showNode(side, side.image, url);
+        return { width: probe.naturalWidth, height: probe.naturalHeight };
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        stop();
+        if (await Support.showsImages()) throw error;
+      }
+      const canvas = await Views.canvas(blob);
+      stop();
+      canvas.className = side.image.className;
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', side.image.alt);
+      showNode(side, canvas, null);
+      side.image.removeAttribute('src');
+      return canvas;
     }
 
     // open() promises the blob for a key; instead(), if given, another one for when
@@ -85,25 +122,15 @@ const Compare = (() => {
       if (key === null) return;
       for (const source of [open, instead]) {
         if (!source) break;
-        let url = null;
         try {
           const blob = await source();
           if (side.key !== key) return;
-          url = URL.createObjectURL(blob);
-          const probe = new Image();
-          probe.src = url;
-          await probe.decode();
-          if (side.key !== key) throw new Error('No longer needed');
-          if (side.url) URL.revokeObjectURL(side.url);
-          side.node.src = url;
-          Object.assign(side, { url, isShown: true });
-          side.node.hidden = false;
-          if (side === sides.before && !size) size = { width: probe.naturalWidth || 300, height: probe.naturalHeight || 150 };
+          const { width, height } = await load(side, key, blob);
+          if (side === sides.before && !size) size = { width: width || 300, height: height || 150 };
           updateBusy();
           place();
           return;
         } catch {
-          if (url) URL.revokeObjectURL(url);
           if (side.key !== key) return;
         }
       }
