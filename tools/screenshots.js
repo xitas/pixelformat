@@ -1,16 +1,18 @@
 'use strict';
 
 // Saves the page in both themes at desktop and phone size to screenshots/: empty,
-// with images, during a batch, after cancelling it, with the list of shortcuts, and
-// with the offer to install and a new version. Also the icon in several sizes. The
+// with images, during a batch, after cancelling it, with the list of shortcuts, with
+// the offer to install and a new version, and Compress. Also the icon in several sizes. The
 // images are drawn here.
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('@playwright/test');
+const { drawPhotos } = require('./pictures.js');
 const { createServer, listen } = require('./serve.js');
 
 const OUTPUT = path.join(__dirname, '..', 'screenshots');
-const PHOTO = path.join(__dirname, '..', 'tests', 'fixtures', 'photo.jpg');
+const FIXTURES = path.join(__dirname, '..', 'tests', 'fixtures');
+const PHOTO = path.join(FIXTURES, 'photo.jpg');
 const SIZES = {
   desktop: { viewport: { width: 1280, height: 860 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -125,6 +127,29 @@ async function main() {
         });
         await shoot('install-update');
         if (size === 'phone') await shoot('install-menu', () => page.getByRole('button', { name: 'More actions' }).click());
+        // Compress, with a photo that gets smaller, one that is kept, and one left out.
+        await page.goto(`${url}#compress`);
+        await page.reload();
+        const drawn = await page.evaluateHandle(drawPhotos, { count: 2, width: 2400, height: 1800, names: ['evening.jpg', 'meadow.jpg'] });
+        await page.evaluate(drop, await page.evaluateHandle(async ([first, second]) => [first, new File([(await Engine.compress(second, { quality: 0.6 })).blob], second.name)], drawn));
+        await page.locator('#files').setInputFiles(path.join(FIXTURES, 'animated.gif'));
+        await page.locator('.thumb[data-state="left-out"]').waitFor();
+        await page.locator('.thumb[data-state="done"]').nth(1).waitFor();
+        await page.locator('.compare-after').waitFor();
+        await shoot('compress');
+        await page.locator('#zoom-real').click();
+        await shoot('compress-100');
+        await page.getByRole('radio', { name: 'Fit' }).check();
+        if (size === 'phone') {
+          await page.getByRole('button', { name: 'More settings' }).click();
+          await shoot('compress-sheet');
+          await page.getByRole('button', { name: 'Fewer settings' }).click();
+        }
+        for (const [at, name] of [[1, 'compress-kept'], [2, 'compress-left-out']]) {
+          await page.locator('.thumb[data-state]').nth(at).click();
+          await page.locator(at === 1 ? '.compare-after' : '#retry').waitFor();
+          await shoot(name);
+        }
         await page.close();
       }),
     );

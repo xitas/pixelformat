@@ -314,7 +314,11 @@ const Shell = (() => {
         const own = session.queue.entry(id);
         return { state: isLeftOut(own) ? 'left-out' : own?.state, before: size, after: own?.result?.blob.size, result: own?.result };
       });
-      for (const node of document.querySelectorAll('.totals')) Dom.setText(node, (session.tool.totals ?? Labels.totals)(entries));
+      // Lines may break only between the parts.
+      const totals = (session.tool.totals ?? Labels.totals)(entries);
+      for (const node of document.querySelectorAll('.totals')) {
+        if (node.textContent !== totals) node.replaceChildren(...totals.split(/(?<= · )/).map((part) => Dom.make('span', {}, part)));
+      }
       Dom.setText($('retry'), elsewhere(entry) ? `Open in ${elsewhere(entry).name}` : 'Retry');
       $('retry').hidden = isLeftOut(entry) && !elsewhere(entry);
       $('download-one').disabled = entry?.state === 'failed';

@@ -928,6 +928,12 @@ button.menu-item:hover {
   max-width: 24rem;
   margin: 0;
   text-align: right;
+  text-wrap: balance;
+}
+
+.totals span {
+  display: inline-block;
+  white-space: pre;
 }
 
 /* ===== The panel of the tool ===== */
