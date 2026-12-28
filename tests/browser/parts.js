@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { expect } = require('@playwright/test');
 const { png } = require('../../tools/make-fixtures.js');
 
@@ -10,6 +11,10 @@ const photos = (count) => Array.from({ length: count }, (_, i) => fixture('photo
 // Large enough to be zoomed, and with enough in it for the quality to matter.
 const noise = (x, y) => (Math.imul(x * 374761393 + y * 668265263, 1274126177) >>> 16) & 63;
 const largePicture = () => ({ name: 'large.png', mimeType: 'image/png', buffer: png({ width: 1600, height: 1000, at: (x, y) => [x >> 3, y >> 3, noise(x, y), 255] }) });
+
+// Smooth with some grain, as photos are, so that fewer colors make it smaller.
+const grain = createHash('shake256', { outputLength: 800 * 600 }).update('grain').digest();
+const grainyPicture = (name = 'grainy.png') => ({ name, mimeType: 'image/png', buffer: png({ width: 800, height: 600, at: (x, y) => [(x >> 2) + (grain[y * 800 + x] & 15), y >> 2, 90, 255] }) });
 
 // The parts of the page that most tests use.
 const parts = (page) => ({
@@ -74,4 +79,4 @@ async function checkSizes(page) {
   expect(found).toEqual({ small: [], sideways: false });
 }
 
-module.exports = { checkSizes, fixture, photos, largePicture, parts, watch };
+module.exports = { checkSizes, fixture, grainyPicture, photos, largePicture, parts, watch };

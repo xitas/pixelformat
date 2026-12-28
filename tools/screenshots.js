@@ -150,6 +150,34 @@ async function main() {
           await page.locator(at === 1 ? '.compare-after' : '#retry').waitFor();
           await shoot(name);
         }
+        // With a target: met, not met, met with fewer pixels. And a PNG with fewer colors.
+        await page.locator('#files').setInputFiles({ name: 'screenshot.png', mimeType: 'image/png', buffer: await page.screenshot() });
+        const [amount, after] = [page.getByLabel('At most, for each image'), page.locator('.label-after')];
+        const shootDone = async (name) => {
+          await page.locator('.thumb:is([data-state="working"], [data-state="waiting"])').first().waitFor({ state: 'detached' });
+          await page.locator('#progress').waitFor({ state: 'hidden' });
+          await shoot(name);
+        };
+        const pick = (radio) => page.locator('label', { has: page.getByRole('radio', { name: radio, exact: true }) }).click();
+        await page.locator('.thumb[data-state]').first().click();
+        await pick('File size');
+        await after.filter({ hasText: /quality \d+$/ }).waitFor();
+        await shootDone('compress-target');
+        await amount.fill('30');
+        await after.filter({ hasText: 'Smallest possible' }).waitFor();
+        await shootDone('compress-target-over');
+        await page.getByRole('checkbox', { name: /smaller in pixels/ }).check();
+        await after.filter({ hasText: '×' }).waitFor();
+        await shootDone('compress-target-smaller');
+        await page.getByRole('checkbox', { name: /smaller in pixels/ }).uncheck();
+        await page.locator('.thumb[data-state]').nth(3).click();
+        await amount.fill('5');
+        await after.filter({ hasText: 'Smallest possible' }).waitFor();
+        await shootDone('compress-target-png');
+        await pick('Quality');
+        await after.filter({ hasText: /^PNG/ }).waitFor();
+        if (size === 'phone') await page.getByRole('button', { name: 'More settings' }).click();
+        await shootDone('compress-png');
         await page.close();
       }),
     );

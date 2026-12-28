@@ -51,6 +51,10 @@ test('adding, converting, compressing and downloading never load anything outsid
   await expect(inState('done')).toHaveCount(3);
   await page.getByRole('slider', { name: 'Quality' }).fill('30');
   await expect(inState('done')).toHaveCount(3);
+  await choose('File size');
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('1');
+  await page.getByRole('checkbox', { name: /smaller in pixels/ }).check();
+  await expect(inState('done')).toHaveCount(3);
   await expect(inState('left-out')).toHaveCount(2);
   await tiles.first().click();
   await download('Download this image');

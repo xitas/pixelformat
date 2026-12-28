@@ -131,6 +131,16 @@ async function compressScreens(page, check, { isPhone }) {
     await check('sheet of Compress');
     await button('Fewer settings').click();
   }
+  await choose('File size');
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('1');
+  await expect(page.getByText(/^Smallest possible/).last()).toBeVisible();
+  await check('a file size that can’t be met');
+  if (isPhone) await button('More settings').click();
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('0');
+  await expect(page.getByText(/^Enter a size/)).toBeVisible();
+  await check('a file size that makes no sense');
+  if (isPhone) await button('Fewer settings').click();
+  await choose('Quality');
   await tiles.nth(1).click();
   await expect(page.locator('.label-after')).toHaveText(/^Already small/);
   await check('a kept image');

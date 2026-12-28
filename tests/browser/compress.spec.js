@@ -1,7 +1,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { checkSizes, fixture, largePicture, parts, watch } = require('./parts.js');
+const { checkSizes, fixture, grainyPicture, largePicture, parts, watch } = require('./parts.js');
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
 const { chunk, picture, png, riff, riffChunk, tiffOf } = require('../../tools/make-fixtures.js');
@@ -22,6 +22,7 @@ test.beforeEach(({ page, baseURL }) => {
 test.afterEach(({ page }) => expect(page.problems).toEqual([]));
 
 const quality = (page) => page.getByRole('slider', { name: 'Quality' });
+const amount = (page) => page.getByRole('spinbutton', { name: 'At most, for each image' });
 const label = (page) => page.locator('.label-after');
 const openTool = (page, name) => page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name }).click();
 const chooseFile = (page, name) => page.locator(`#strip button[aria-label*="${name}"]`).click();
@@ -52,10 +53,11 @@ const decode = (page, bytes) => page.evaluate(async (base64) => {
 
 test('compresses each format in place: same format, same size, fewer bytes', async ({ page }) => {
   await page.goto('#compress');
-  const { add, inState, download } = parts(page);
+  const { add, choose, inState, download } = parts(page);
   const files = [file('a.jpeg', await photo(page, 'jpeg')), file('b.webp', await photo(page, 'webp')), { ...largePicture(), name: 'c.png' }, file('d.tiff', LARGE_TIFF)];
   await add(...files);
   await expect(quality(page)).toHaveValue('75');
+  await choose('Lossless');
   await expect(inState('done')).toHaveCount(4);
   const single = { 'a.jpeg': 'a-compressed.jpg', 'b.webp': 'b-compressed.webp', 'c.png': 'c-compressed.png', 'd.tiff': 'd-compressed.tif' };
   for (const { name, buffer } of files) {
@@ -171,10 +173,113 @@ test('shares the images with Convert, and each tool keeps its results', async ({
   await expect(format('100%')).toBeChecked();
   await openTool(page, 'Compress');
   await expect(label(page)).toHaveText(/^PNG · /);
-  // A PNG is not worked on again for another quality, the photo is.
+  // A PNG without loss is not worked on again for another quality, the photo is.
+  await choose('Lossless');
+  await expect(inState('done')).toHaveCount(2);
+  await expect(label(page)).toHaveText(/%$/);
+  await page.evaluate(() => (window.calls = ['compress', 'compress']));
   await quality(page).fill('60');
   await expect.poll(() => page.evaluate(() => calls)).toEqual(['compress', 'compress', 'compress']);
   await expect(inState('done')).toHaveCount(2);
+});
+
+test('fits a photo into a file size, with the best quality that does', async ({ page }) => {
+  await page.goto('#compress');
+  const { add, choose, format, download } = parts(page);
+  await add(file('a.jpg', await photo(page, 'jpeg')));
+  await choose('File size');
+  await expect(amount(page)).toHaveValue('200');
+  await expect(format('KB')).toBeChecked();
+  await amount(page).fill('60');
+  await expect(label(page)).toHaveText(/^JPEG · \d+ KB · quality \d\d$/);
+  const { bytes } = await download('Download this image');
+  expect(bytes.length).toBeLessThanOrEqual(60_000);
+  expect(bytes.length).toBeGreaterThan(50_000);
+  expect(Formats.dimensions(bytes, 'jpeg')).toEqual({ width: 800, height: 600 });
+  await amount(page).fill('9');
+  await choose('MB');
+  await expect(label(page)).toHaveText(/^Already fits, kept as it was · /);
+  await amount(page).fill('');
+  await expect(page.getByText(/^Enter a size .* stays at 9 MB\.$/)).toBeVisible();
+  await expect(label(page)).toHaveText(/^Already fits/);
+
+  await page.getByRole('checkbox', { name: /smaller in pixels/ }).check();
+  await choose('Lossless');
+  await page.reload();
+  await add(fixture('photo.jpg'));
+  for (const name of ['File size', 'MB', 'Lossless']) await expect(format(name)).toBeChecked();
+  await expect(amount(page)).toHaveValue('9');
+  await expect(page.getByRole('checkbox', { name: /smaller in pixels/ })).toBeChecked();
+});
+
+test('says what the smallest file is, and makes the picture smaller in pixels when that is allowed', async ({ page }) => {
+  await page.goto('#compress');
+  const { add, button, choose, download } = parts(page);
+  await add(file('a.jpg', await photo(page, 'jpeg')), grainyPicture());
+  await choose('File size');
+  await amount(page).fill('5');
+  await expect(label(page)).toHaveText(/^Smallest possible: \d+ KB · quality 40$/);
+  await expect(page.getByText(/^Smallest possible: \d+ KB\. With fewer pixels/)).toBeVisible();
+  await expect(button('Open in Convert')).toBeHidden();
+  await chooseFile(page, 'grainy.png');
+  await expect(label(page)).toHaveText(/^Smallest possible: \d+ KB · \d+ colors$/);
+  await expect(page.locator('.strip-side .totals')).toContainText('2 larger than asked');
+
+  await page.getByRole('checkbox', { name: /smaller in pixels/ }).check();
+  for (const [name, type, width, height] of [['grainy.png', 'png', 800, 600], ['a.jpg', 'jpeg', 800, 600]]) {
+    await chooseFile(page, name);
+    await expect(label(page)).toHaveText(/ · \d+ × \d+$/);
+    const { bytes } = await download('Download this image');
+    expect(bytes.length).toBeLessThanOrEqual(5000);
+    const size = Formats.dimensions(bytes, type);
+    expect(await label(page).textContent()).toContain(` · ${size.width} × ${size.height}`);
+    expect(size.width).toBeLessThan(width);
+    expect(Math.abs(size.width / size.height - width / height)).toBeLessThan(0.05);
+    await expect.poll(() => page.locator('.compare-after').evaluate(({ naturalWidth }) => naturalWidth)).toBe(size.width);
+  }
+
+  await page.getByRole('checkbox', { name: /smaller in pixels/ }).uncheck();
+  await chooseFile(page, 'grainy.png');
+  await button('Open in Convert').click();
+  await expect(page).toHaveURL(/#convert$/);
+  await expect(page.locator('#image-name')).toHaveText('grainy.png');
+});
+
+test('gives PNG files a palette, and loses nothing where they have few colors', async ({ page }) => {
+  await page.goto('#compress');
+  const { add, choose, download } = parts(page);
+  const few = png({ width: 300, height: 200, at: (x, y) => [((x * y) % 50) * 4, x > 150 ? 90 : 0, 40, y > 100 ? 128 : 255] });
+  await add(grainyPicture(), file('few.png', few));
+  await expect(label(page)).toHaveText(/^PNG · .* · −\d+% · \d+ colors$/);
+  const reduced = (await download('Download this image')).bytes;
+  expect([reduced[24], reduced[25]]).toEqual([8, 3]);
+  expect(await decode(page, reduced)).toMatchObject({ width: 800, height: 600, corner: 255 });
+  await chooseFile(page, 'few.png');
+  await expect(label(page)).toHaveText(/^PNG · .* · −\d+%$/);
+  const exact = (await download('Download this image')).bytes;
+  expect(exact[25]).toBe(3);
+  expect(await decode(page, exact)).toEqual(await decode(page, few));
+  await chooseFile(page, 'grainy.png');
+  await quality(page).fill('100');
+  await expect(page.locator('#image-notes')).toHaveText(/too different at this quality/);
+  await choose('Lossless');
+  await expect(label(page)).toHaveText(/^PNG · .* · −\d+%$/);
+  await expect(page.locator('#image-notes')).toBeHidden();
+});
+
+test('stops during a search, and goes on', async ({ page }) => {
+  await page.goto('#compress');
+  const { add, button, choose, inState } = parts(page);
+  await add(...Array.from({ length: 8 }, (_, i) => grainyPicture(`${i}.png`)));
+  await expect(inState('done')).not.toHaveCount(0);
+  await choose('File size');
+  await amount(page).fill('20');
+  await expect(inState('working')).not.toHaveCount(0);
+  await button('Cancel').click();
+  await expect(button('Continue')).toBeVisible();
+  await expect(inState('working')).toHaveCount(0);
+  await button('Continue').click();
+  await expect(inState('done')).toHaveCount(8, { timeout: 20_000 });
 });
 
 test('the ZIP file has the original names, folders and all', async ({ page }) => {
@@ -197,7 +302,7 @@ test('an animated PNG keeps moving', async ({ page }) => {
   const frame = chunk('fcTL', Buffer.from([0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0]));
   await add(file('move.png', png(picture(16, 8), chunk('acTL', Buffer.from([0, 0, 0, 1, 0, 0, 0, 0])), frame)));
   await expect(inState('done')).toHaveCount(1);
-  await expect(page.locator('#image-notes')).toHaveText('This image is animated. All its pictures are kept.');
+  await expect(page.locator('#image-notes')).toHaveText('This image is animated. All its pictures are kept. Animated images keep all their colors.');
   const { bytes } = await download('Download this image');
   expect(Formats.isAnimated(bytes, 'png')).toBe(true);
 });
@@ -207,7 +312,7 @@ test('has the phone layout', async ({ browser, browserName, baseURL }) => {
   const page = await context.newPage();
   const problems = watch(page);
   await page.goto('#compress');
-  const { add, inState, button } = parts(page);
+  const { add, choose, inState, button } = parts(page);
   await add(largePicture(), fixture('photo.jpg'), fixture('animated.gif'));
   await expect(inState('done')).toHaveCount(2);
   await expect(page.getByText('Better picture')).toBeVisible();
@@ -217,8 +322,14 @@ test('has the phone layout', async ({ browser, browserName, baseURL }) => {
   await expect(page.getByText('Hidden information such as location')).toBeVisible();
   await expect(page.locator('.panel-foot .totals')).toContainText('saved');
   await expect(button('Save this image')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('PNG files', { exact: true })).toBeVisible();
+  await choose('File size');
+  await amount(page).fill('1');
+  await expect(page.getByText(/^Smallest possible: .* As JPEG or WebP/)).toBeVisible();
   await checkSizes(page);
   await button('Fewer settings').click();
+  await checkSizes(page);
+  await expect(page.locator('.compare-after')).toBeInViewport();
   await chooseFile(page, 'animated.gif');
   await expect(button('Open in Convert')).toBeInViewport({ ratio: 1 });
   await checkSizes(page);
