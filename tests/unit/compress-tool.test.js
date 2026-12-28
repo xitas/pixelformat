@@ -5,24 +5,8 @@ const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
 const NAMES = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Pool', 'Engine', 'Labels', 'Views', 'Tools', 'CompressTool'];
-const load = (hostname) => loadScripts(NAMES, { window: { location: { hostname } } });
-const { CompressTool, Engine, Formats, Support } = load('127.0.0.1');
+const { CompressTool, Engine, Formats, Support } = loadScripts(NAMES);
 const ALL = { webp: true, avif: true };
-
-test('is there only on this computer until it is released', () => {
-  for (const hostname of ['localhost', '127.0.0.1']) {
-    const { Tools, CompressTool: tool } = load(hostname);
-    assert.equal(Tools.get('compress'), tool, hostname);
-    assert.equal(Tools.resolve('#compress').id, 'compress');
-  }
-  // A page opened from a file has no host.
-  for (const hostname of ['xitas.github.io', '', 'localhost.example.com', '127.0.0.1.example.com', 'example.com', '192.168.1.5']) {
-    const { Tools } = load(hostname);
-    assert.equal(Tools.get('compress'), null, hostname);
-    const { missing } = Tools.resolve('#compress');
-    assert.match(missing.reason, /^Compress is not available yet/);
-  }
-});
 
 test('says for each format whether and why it is left out', () => {
   const left = (writable) => Object.keys(Formats.TYPES).filter((type) => CompressTool.whyNot(type, writable));

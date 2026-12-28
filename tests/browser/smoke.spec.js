@@ -5,7 +5,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect, devices } = require('@playwright/test');
-const { checkSizes, fixture, photos, largePicture, parts, watch } = require('./parts.js');
+const { checkSizes, fixture, grainyPicture, photos, largePicture, parts, watch } = require('./parts.js');
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
 
@@ -210,10 +210,9 @@ test('works opened from disk', async ({ page }) => {
   // On a page opened from a file, WebKit lets no worker read a Blob. Each worker finds
   // that out by trying once, which WebKit logs, and the page does the work instead.
   page.allowed = /^Cannot load blob:null\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.$/;
-  await page.goto(`${FILE_URL}#compress`);
+  await page.goto(FILE_URL);
   await expect(page).toHaveURL(/#convert$/);
-  await expect(page.locator('#toast')).toHaveText(/^Compress is not available yet/); // Not here, and not on the public site.
-  const { add, inState, choose, download } = parts(page);
+  const { add, inState, choose, download, result } = parts(page);
   await add(fixture('photo.jpg'), fixture('picture.tif'));
   await choose('PNG');
   await expect(inState('done')).toHaveCount(2);
@@ -227,6 +226,18 @@ test('works opened from disk', async ({ page }) => {
   // One for each worker that was tried, and none for the images.
   expect(page.problems.length).toBeLessThanOrEqual(3);
   await page.reload();
-  await add(fixture('alpha.png'));
+  await add(fixture('alpha.png'), grainyPicture());
   await expect(parts(page).format('PNG')).toBeChecked();
+
+  await page.getByRole('link', { name: 'Compress' }).click();
+  await expect(inState('done')).toHaveCount(2);
+  await page.locator('#strip button[aria-label*="grainy.png"]').click();
+  await expect(result).toHaveText(/^PNG · .* · −\d+% · \d+ colors$/);
+  await expect.poll(() => naturalSize(page, 'after')).toEqual([800, 600]);
+  await choose('File size');
+  await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('130');
+  await expect(result).toHaveText(/^PNG · \d+ KB · \d+ colors$/);
+  const small = await download('Download this image');
+  expect([small.name, Formats.detect(small.bytes).type, small.bytes[25]]).toEqual(['grainy-compressed.png', 'png', 3]);
+  expect(small.bytes.length).toBeLessThanOrEqual(130_000);
 });
