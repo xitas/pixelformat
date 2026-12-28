@@ -3,7 +3,7 @@
 // What people do to a picture, at random, for the tests of cropping.
 const { loadScripts } = require('../unit/helpers.js');
 
-const { Crop } = loadScripts(['Crop']);
+const { Crop, ResizeChoices, Steps } = loadScripts(['Crop', 'ResizeChoices', 'Steps']);
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
 const HANDLES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 const SHAPES = [null, null, 'original', 'swapped', { width: 1, height: 1 }, { width: 16, height: 9 }, { width: 9, height: 16 }, { width: 1.91, height: 1 }, { width: 1, height: 500 }];
@@ -52,4 +52,4 @@ async function rounds(t, count, work) {
   }
 }
 
-module.exports = { Crop, SEED, change, pick, rounds, sizeWanted, whole };
+module.exports = { Crop, ResizeChoices, SEED, Steps, change, pick, rounds, sizeWanted, whole };
