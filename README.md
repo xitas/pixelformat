@@ -281,6 +281,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── colors.js          # Engine: reduces an image to 256 colors or fewer (global: Colors)
 │       ├── compress.js        # Engine: makes files smaller in their own format (global: Compress)
 │       ├── crop.js            # Engine: frames, turns, straightening and sizes, as numbers (global: Crop)
+│       ├── cut.js             # Engine: saves a part of an image, turned and in another size (global: Cut)
 │       ├── pool.js            # Engine: several workers (global: Pool)
 │       ├── engine.js          # Engine: converts and compresses files, in workers where it can (global: Engine)
 │       ├── settings.js        # Saved settings (global: Settings)

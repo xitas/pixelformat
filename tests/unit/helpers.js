@@ -14,6 +14,7 @@ const FILES = {
   CompressTool: 'compress-tool.js',
   ConvertTool: 'convert-tool.js',
   Crop: 'crop.js',
+  Cut: 'cut.js',
   Decode: 'decode.js',
   Dom: 'dom.js',
   Downloads: 'downloads.js',
@@ -51,7 +52,7 @@ const FILES = {
 };
 
 // Those that know nothing of the page or the app, in the order they load.
-const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Fit', 'Colors', 'Compress', 'Crop', 'Pool', 'Engine'];
+const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Fit', 'Colors', 'Compress', 'Crop', 'Cut', 'Pool', 'Engine'];
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.

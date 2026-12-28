@@ -4,7 +4,7 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '3dca0d6459d8';
+  const VERSION = 'd664bfd334d7';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
@@ -18,6 +18,7 @@ const SwCore = (() => {
     'assets/js/compress.js',
     'assets/js/convert-tool.js',
     'assets/js/crop.js',
+    'assets/js/cut.js',
     'assets/js/decode.js',
     'assets/js/dom.js',
     'assets/js/downloads.js',
