@@ -104,7 +104,7 @@ tools and tests need Node.js 22 or later:
 
 ```sh
 npm ci
-npx playwright install chromium firefox
+npx playwright install chromium firefox webkit
 ```
 
 | Command | What it does |
@@ -117,6 +117,8 @@ npx playwright install chromium firefox
 | `npm run test:browser` | Browser tests in Chromium and Firefox |
 | `npm run test:browser:chromium` | Browser tests in Chromium only |
 | `npm run test:browser:firefox` | Browser tests in Firefox only |
+| `npm run test:browser:webkit` | A shorter run in WebKit, the engine of Safari |
+| `npm run test:a11y` | Accessibility tests in Chromium |
 | `npm run screenshots` | Saves screenshots of both themes to `screenshots/` |
 | `node tools/make-fixtures.js` | Makes the test images in `tests/fixtures/` |
 | `node tools/make-icons.js` | Makes all icons from `assets/icons/icon.svg` |

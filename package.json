@@ -12,13 +12,16 @@
     "test:slow": "node --test \"tests/slow/**/*.test.js\"",
     "test:slow:node": "node --test \"tests/slow/*.test.js\"",
     "test:slow:browser": "node --test \"tests/slow/browser/*.test.js\"",
-    "test:browser": "playwright test",
+    "test:browser": "playwright test --project=chromium --project=firefox",
     "test:browser:chromium": "playwright test --project=chromium",
     "test:browser:firefox": "playwright test --project=firefox",
+    "test:browser:webkit": "playwright test --project=webkit",
+    "test:a11y": "playwright test --project=a11y",
     "serve": "node tools/serve.js",
     "screenshots": "node tools/screenshots.js"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "axe-core": "4.14.1"
   }
 }
