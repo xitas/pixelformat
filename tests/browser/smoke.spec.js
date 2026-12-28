@@ -69,10 +69,10 @@ test('converts to every format it offers, with the chosen quality', async ({ pag
 test('compresses, keeps what is small already, and leaves out the rest', async ({ page }) => {
   await page.goto('#compress');
   const { add, choose, tiles, inState, result, button, download } = parts(page);
-  await add(largePicture(), fixture('photo.jpg'), fixture('picture.tif'), fixture('animated.gif'));
+  await add(grainyPicture(), fixture('photo.jpg'), fixture('picture.tif'), fixture('animated.gif'));
   await expect(inState('done')).toHaveCount(3);
-  await expect(result).toHaveText(/^PNG · [\d.]+ [KM]B · −\d+%$/);
-  await expect.poll(() => naturalSize(page, 'after')).toEqual([1600, 1000]);
+  await expect(result).toHaveText(/^PNG · [\d.]+ [KM]B · −\d+% · \d+ colors$/);
+  await expect.poll(() => naturalSize(page, 'after')).toEqual([800, 600]);
   await choose('File size');
   await page.getByRole('spinbutton', { name: 'At most, for each image' }).fill('30');
   await page.getByRole('checkbox', { name: /smaller in pixels/ }).check();
@@ -84,7 +84,7 @@ test('compresses, keeps what is small already, and leaves out the rest', async (
   const { name, bytes } = await download('Download this image');
   expect([name, Metadata.read(bytes, 'jpeg').hasLocation, Metadata.read(bytes, 'jpeg').orientation]).toEqual(['photo-compressed.jpg', false, 6]);
   const zip = await download('Download all (.zip)');
-  expect(readZip(zip.bytes).map((file) => file.name)).toEqual(['large.png', 'photo.jpg', 'picture.tif']);
+  expect(readZip(zip.bytes).map((file) => file.name)).toEqual(['grainy.png', 'photo.jpg', 'picture.tif']);
   await tiles.nth(3).click();
   await button('Open in Convert').click();
   await expect(page).toHaveURL(/#convert$/);
