@@ -168,6 +168,7 @@ test('sizes follow the shape, and nothing is enlarged unless it may be', () => {
   assert.deepEqual(sizeOf({ height: 1080 }, WIDE, box(0, 0, 4000, 2250)), [1920, 1080, false]);
   assert.deepEqual(sizeOf({ width: 1080 }, WIDE, box(0, 0, 3143, 1768)), [1080, 608, false], 'the shape counts, not the rounded frame');
   assert.deepEqual(sizeOf({ width: 1080 }, WIDE, box(0, 0, 1080, 607)), [1080, 608, false]);
+  assert.deepEqual([sizeOf({ longest: 1000 }, WIDE), sizeOf({ longest: 1000 }, { width: 9, height: 16 })], [[1000, 563, false], [563, 1000, false]]);
   assert.deepEqual(sizeOf({ percent: 50 }), [1572, 1572, false]);
   assert.deepEqual(sizeOf({ percent: 0.001 }), [1, 1, false]);
   assert.deepEqual(sizeOf({ width: 5000 }), [3143, 3143, true]);

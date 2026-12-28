@@ -37,7 +37,7 @@ function change(picture, edit, shape) {
   }
 }
 
-const sizeWanted = () => pick([null, { percent: random() * 250 + 0.1 }, { width: whole(1, 400) }, { height: whole(1, 400) }].map((wanted) => wanted && { ...wanted, mayEnlarge: random() < 0.5 }));
+const sizeWanted = () => pick([null, { percent: random() * 250 + 0.1 }, { width: whole(1, 400) }, { height: whole(1, 400) }, { longest: whole(1, 400) }].map((wanted) => wanted && { ...wanted, mayEnlarge: random() < 0.5 }));
 
 // Tells the seed and the round with any error.
 async function rounds(t, count, work) {

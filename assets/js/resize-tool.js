@@ -8,10 +8,6 @@ const ResizeTool = (() => {
   const HOSTS = ['localhost', '127.0.0.1'];
   const isOffered = (hostname) => HOSTS.includes(hostname);
 
-  const SHAPES = ['free', 'original', '1:1', '4:3', '3:2', '16:9', '9:16', 'other'];
-  const DEFAULTS = { shape: 'free', isSwapped: false, otherWidth: 5, otherHeight: 4, size: 'keep', by: 'width', side: 1080, percent: 50, mayEnlarge: false };
-  const CHOICES = { shape: SHAPES, size: ['keep', 'pixels', 'percent'], by: ['width', 'height'] };
-  const [MOST_SIDE, MOST_PERCENT, MOST_PART] = [65_535, 1000, 100_000];
   const THUMBNAIL = 160;
   const SHOWN = 2000; // The longest side of the copy that is shown, in pixels.
   const COPIES = 3; // How many of these are kept.
@@ -19,43 +15,7 @@ const ResizeTool = (() => {
 
   // ===== Without the page =====
 
-  const isPart = (value) => typeof value === 'number' && value > 0 && value <= MOST_PART;
-  const isSide = (value) => Number.isInteger(value) && value >= 1 && value <= MOST_SIDE;
-  const isPercent = (value) => typeof value === 'number' && value > 0 && value <= MOST_PERCENT;
-
-  // Saved choices can be damaged.
-  function clean(saved) {
-    const choice = { ...DEFAULTS };
-    for (const [key, values] of Object.entries(CHOICES)) if (values.includes(saved[key])) choice[key] = saved[key];
-    for (const key of ['isSwapped', 'mayEnlarge']) if (typeof saved[key] === 'boolean') choice[key] = saved[key];
-    for (const [key, isGood] of [['otherWidth', isPart], ['otherHeight', isPart], ['side', isSide], ['percent', isPercent]]) if (isGood(saved[key])) choice[key] = saved[key];
-    return choice;
-  }
-
-  // As Crop takes it.
-  function shapeOf({ shape, isSwapped, otherWidth, otherHeight }) {
-    if (shape === 'free') return null;
-    if (shape === 'original') return isSwapped ? 'swapped' : 'original';
-    if (shape === 'other') return { width: otherWidth, height: otherHeight };
-    const [width, height] = shape.split(':').map(Number);
-    return isSwapped && ['4:3', '3:2'].includes(shape) ? { width: height, height: width } : { width, height };
-  }
-
-  function wantedOf({ size, by, side, percent, mayEnlarge }) {
-    if (size === 'keep') return null;
-    return size === 'percent' ? { percent, mayEnlarge } : { [by]: side, mayEnlarge };
-  }
-
-  const settingsOf = (choice) => ({ shape: shapeOf(choice), wanted: wantedOf(choice) });
-
-  // The choice with wide and tall changed. Free has no shape to change.
-  function swapped(choice) {
-    const { shape, isSwapped, otherWidth, otherHeight } = choice;
-    if (shape === 'other') return { ...choice, otherWidth: otherHeight, otherHeight: otherWidth };
-    if (shape === '16:9' || shape === '9:16') return { ...choice, shape: shape === '16:9' ? '9:16' : '16:9' };
-    return ['original', '4:3', '3:2'].includes(shape) ? { ...choice, isSwapped: !isSwapped } : choice;
-  }
-
+  const { SHAPES, DEFAULTS, isPart, isSide, isPercent, clean, settingsOf, swapped } = ResizeChoices;
   const sizeText = ({ width, height }) => `${width} × ${height}`;
 
   // The names for one file and for the ZIP file, which has those of the originals.
@@ -434,7 +394,7 @@ const ResizeTool = (() => {
 
   return {
     id: 'resize', name: 'Resize & Crop', isLazy: true, busyText: 'Working…', intro,
-    settingsPanel, process, describeResult, totals, isOffered, clean, settingsOf, swapped, namesOf, lineOf,
+    settingsPanel, process, describeResult, totals, isOffered, namesOf, lineOf,
   };
 })();
 
