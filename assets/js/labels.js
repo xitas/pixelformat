@@ -51,6 +51,17 @@ const Labels = (() => {
     return text ? `${text[0].toUpperCase()}${text.slice(1)} removed` : 'No hidden information found';
   }
 
+  // What a file still has, of a result as Engine gives it, when only its picture could
+  // be kept as it was; or null.
+  function leftInside({ isCleaned, metadata, original }) {
+    if (isCleaned) return null;
+    const { name } = Formats.TYPES[original.type];
+    if (metadata.isChecked && ['jpeg', 'png', 'webp'].includes(original.type)) return 'This file is damaged, so hidden information can’t be removed from it. It may still have some.';
+    if (!metadata.isChecked) return `Hidden information can’t be removed from ${name} files that are kept. This one may still have some.`;
+    const found = information(Metadata.kinds(metadata));
+    return !found ? null : `Hidden information can’t be removed from ${name} files that are kept. This one still has ${found === 'hidden information' ? 'some' : `its ${found}`}.`;
+  }
+
   // entries: [{ state, before, after }]. Only finished images count in the sizes.
   function totals(entries) {
     const of = (state) => entries.filter((entry) => entry.state === state);
@@ -66,5 +77,5 @@ const Labels = (() => {
     return words.join(' · ');
   }
 
-  return { size, change, changeInWords, count, list, information, removed, totals };
+  return { size, change, changeInWords, count, list, information, removed, leftInside, totals };
 })();
