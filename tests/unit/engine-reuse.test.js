@@ -6,10 +6,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, FILES, ENGINE, loadScripts } = require('./helpers.js');
+const { ROOT, FILES, ENGINE, READING, allScripts, loadScripts } = require('./helpers.js');
 
 const read = (name) => fs.readFileSync(path.join(ROOT, 'assets', 'js', FILES[name]), 'utf8');
-const others = Object.keys(FILES).filter((name) => !ENGINE.includes(name));
+const others = Object.keys(FILES).filter((name) => !ENGINE.includes(name) && !READING.includes(name));
 const PAGE = /getElementById|querySelector|document\.(?:body|title|documentElement|addEventListener)|(?<!\.)\baddEventListener|localStorage|sessionStorage|\b(?:location|history)\.|\bwindow\b|pixel\s?studio/i;
 
 // What a script refers to outside its comments.
@@ -19,7 +19,7 @@ function problems(source) {
 }
 
 test('the engine refers to no page and no part of the app', () => {
-  for (const name of ENGINE) {
+  for (const name of [...ENGINE, ...READING]) {
     assert.deepEqual(problems(read(name)), [], name);
     assert.doesNotMatch(read(name), /pixel\s?studio/i, name);
   }
@@ -28,7 +28,7 @@ test('the engine refers to no page and no part of the app', () => {
 });
 
 test('every script of the app is known here', () => {
-  const files = fs.readdirSync(path.join(ROOT, 'assets', 'js')).filter((name) => name !== 'app.js');
+  const files = allScripts().filter((name) => name !== 'app.js');
   assert.deepEqual(files.sort(), Object.values(FILES).sort());
 });
 

@@ -27,6 +27,7 @@ function shellFiles(root = ROOT) {
     'manifest.webmanifest',
     ...list('assets/css', (name) => name.endsWith('.css')),
     ...list('assets/js', (name) => name.endsWith('.js')),
+    ...list('assets/js/inspect', (name) => name.endsWith('.js')),
     // Only the source of the others.
     ...list('assets/icons', (name) => name !== 'icon.svg'),
   ];

@@ -4,7 +4,7 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '2ca0da0c865f';
+  const VERSION = 'a1e8e57095e4';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
@@ -59,6 +59,26 @@ const SwCore = (() => {
     'assets/js/views.js',
     'assets/js/writers.js',
     'assets/js/zip.js',
+    'assets/js/inspect/bytes.js',
+    'assets/js/inspect/exif.js',
+    'assets/js/inspect/file-info.js',
+    'assets/js/inspect/findings.js',
+    'assets/js/inspect/geo.js',
+    'assets/js/inspect/gif-info.js',
+    'assets/js/inspect/heif-info.js',
+    'assets/js/inspect/hidden-data.js',
+    'assets/js/inspect/icc.js',
+    'assets/js/inspect/iptc.js',
+    'assets/js/inspect/isobmff.js',
+    'assets/js/inspect/jpeg-info.js',
+    'assets/js/inspect/part-reader.js',
+    'assets/js/inspect/png-info.js',
+    'assets/js/inspect/previews.js',
+    'assets/js/inspect/tiff-info.js',
+    'assets/js/inspect/tiff.js',
+    'assets/js/inspect/webp-info.js',
+    'assets/js/inspect/world.js',
+    'assets/js/inspect/xmp.js',
     'assets/icons/apple-touch-icon.png',
     'assets/icons/favicon-32.png',
     'assets/icons/favicon.svg',
