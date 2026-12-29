@@ -8,8 +8,8 @@
   <meta name="color-scheme" content="dark light">
   <title>PixelStudio</title>
   <!-- The files this page was made for. Written by tools/sw-version.js. -->
-  <meta name="pixelstudio-version" content="af97c2580069">
-  <meta name="description" content="Convert images and make them smaller in your browser. The app never uploads them.">
+  <meta name="pixelstudio-version" content="2ca0da0c865f">
+  <meta name="description" content="Convert, compress, crop and resize images in your browser. The app never uploads them.">
   <!-- theme.js keeps these in step with the chosen theme. -->
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f2" data-bg="#f2f2f2">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1c1c" data-bg="#1c1c1c">
@@ -47,6 +47,7 @@
   <link rel="preload" as="script" href="assets/js/undo.js">
   <link rel="preload" as="script" href="assets/js/tools.js">
   <link rel="preload" as="script" href="assets/js/views.js">
+  <link rel="preload" as="script" href="assets/js/tool-parts.js">
   <link rel="preload" as="script" href="assets/js/convert-tool.js">
   <link rel="preload" as="script" href="assets/js/compress-tool.js">
   <link rel="preload" as="script" href="assets/js/steps.js">
@@ -207,7 +208,7 @@
     </div>
     <div class="shortcuts-scroller" id="shortcuts-list" tabindex="0" role="region" aria-label="List of shortcuts"></div>
     <label class="check dialog-foot"><input type="checkbox" id="shortcuts-on">Shortcuts with letters, digits and ?</label>
-    <p class="note" id="app-version">PixelStudio 1.1.0</p>
+    <p class="note" id="app-version">PixelStudio 1.2.0</p>
   </dialog>
   <p class="toast" id="toast" aria-hidden="true" hidden></p>
   <div class="tip" id="tip" aria-hidden="true" hidden></div>
@@ -242,6 +243,7 @@
   <script src="assets/js/undo.js"></script>
   <script src="assets/js/tools.js"></script>
   <script src="assets/js/views.js"></script>
+  <script src="assets/js/tool-parts.js"></script>
   <script src="assets/js/convert-tool.js"></script>
   <script src="assets/js/compress-tool.js"></script>
   <script src="assets/js/steps.js"></script>

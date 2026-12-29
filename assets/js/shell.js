@@ -60,6 +60,7 @@ const Shell = (() => {
     }
 
     function makeSession(tool) {
+      const told = new WeakSet(); // The images whose first result was read out.
       const queue = Queue.create({
         process: (image, settings, options) => run(tool, image, settings, options),
         slots: capacity.workers,
@@ -70,7 +71,9 @@ const Shell = (() => {
         onChange(image, entry) {
           // Of many images, only the chosen one is worth listening to.
           if (image && image === images.chosen()) {
-            if (entry.state === 'done') Dom.announce(tool.describeResult(image, entry.result).spoken);
+            // A tool with steps tells of each change itself.
+            if (entry.state === 'done' && !(tool.hasSteps && told.has(image))) Dom.announce(tool.describeResult(image, entry.result).spoken);
+            if (entry.state === 'done') told.add(image);
             if (entry.state === 'failed') Dom.announce(`${image.name}: ${entry.error.message}`);
           }
           hideParts();
@@ -312,7 +315,9 @@ const Shell = (() => {
           strip.focus(images.chosen().id);
         }, () => {
           work = [];
-          if (!images.all().length) steps.clear();
+          if (images.all().length) return;
+          steps.clear();
+          for (const { panel } of sessions.values()) panel?.forget?.();
         });
       };
       const bringBack = () => {

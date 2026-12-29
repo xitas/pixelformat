@@ -15,6 +15,8 @@ const Decode = (function build() {
   // Four bytes each: more than this is likely to end the tab.
   const MAX_PIXELS = 16384 * 16384;
 
+  const DAMAGED = { code: 'damaged-parts', text: 'This file is damaged, so parts of the image are missing.' };
+
   const isPage = () => typeof document !== 'undefined';
 
   function checkFile(size, type) {
@@ -71,7 +73,22 @@ const Decode = (function build() {
     return new Formats.ImageError('damaged', `This ${name} file is damaged and can’t be opened.`);
   }
 
-  // Returns { image, width, height, close }, with `isTurned` when the browser would
+  // Of a damaged file some browsers draw what there is, but can do nothing else with
+  // it. Then this is a copy on a canvas.
+  async function drawable(image) {
+    try {
+      (await createImageBitmap(image, 0, 0, 1, 1)).close();
+      return image;
+    } catch {
+      const { naturalWidth: width, naturalHeight: height } = image;
+      Support.checkCanvas(width, height);
+      const canvas = Support.makeCanvas(width, height);
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      return canvas;
+    }
+  }
+
+  // Returns { image, width, height, notes, close }, with `isTurned` when the browser would
   // show the file without following its EXIF orientation. In a worker, a file that
   // needs an <img> fails with the code "needs-page".
   async function open(blob, bytes, type, orientation = 1) {
@@ -85,6 +102,7 @@ const Decode = (function build() {
     if (!file) throw await explain(type);
 
     let image;
+    let notes = [];
     let opener = Support.openBitmap;
     try {
       image = await opener(file);
@@ -96,14 +114,17 @@ const Decode = (function build() {
       } catch {
         throw await explain(type);
       }
+      const whole = await drawable(image);
+      if (whole !== image && !Formats.isCutOff(bytes, type)) notes = [DAMAGED];
+      image = whole;
     }
     const width = image.naturalWidth ?? image.width;
     const height = image.naturalHeight ?? image.height;
     const close = () => image.close?.();
-    if (orientation === 1 || (await Support.turns(type, opener))) return { image, width, height, close };
+    if (orientation === 1 || (await Support.turns(type, opener))) return { image, width, height, notes, close };
     const turned = turn(image, width, height, orientation);
     close();
-    return { image: turned, width: turned.width, height: turned.height, isTurned: true, close() {} };
+    return { image: turned, width: turned.width, height: turned.height, isTurned: true, notes, close() {} };
   }
 
   // In every browser with the same code, as most can't open these.
@@ -111,7 +132,7 @@ const Decode = (function build() {
     const { width, height, data, orientation, page, pages, isDamaged } = TiffRead.read(bytes);
     const notes = [];
     if (pages > 1) notes.push({ code: 'pages', text: `Page ${page} of ${pages}. The other pages were not converted.` });
-    if (isDamaged) notes.push({ code: 'damaged-parts', text: 'This file is damaged, so parts of the image are missing.' });
+    if (isDamaged) notes.push(DAMAGED);
     const image = await createImageBitmap(new ImageData(data, width, height));
     if (orientation === 1) return { image, width, height, notes, close: () => image.close() };
     const turned = turn(image, width, height, orientation);

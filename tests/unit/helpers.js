@@ -49,6 +49,7 @@ const FILES = {
   SwCore: 'sw-core.js',
   Theme: 'theme.js',
   TiffRead: 'tiff-read.js',
+  ToolParts: 'tool-parts.js',
   Tools: 'tools.js',
   Undo: 'undo.js',
   Views: 'views.js',

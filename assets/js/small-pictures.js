@@ -9,7 +9,8 @@ const SmallPictures = (() => {
   // make(image, { signal }) promises { blob, width, height, isClear }, with the size
   // of the image itself. open(blob) promises its canvas. canBegin(image) tells whether
   // there is time and room now; call next() when that may have changed. onReady() is
-  // called when there is one more. Returns { want, next, stop, put, of, working }.
+  // called when there is one more. clear() lets go of all
+  // pixels. Returns { want, next, stop, clear, put, of, working }.
   function create({ make, open, canBegin, onReady }) {
     const made = new WeakMap(); // By the image: what make() gave, or null if it failed.
     const opened = new Map(); // { canvas, width, height, isClear }, the last used at the end.
@@ -54,6 +55,12 @@ const SmallPictures = (() => {
       controller?.abort();
     }
 
+    function clear() {
+      stop();
+      wanted = [];
+      opened.clear();
+    }
+
     // One that was made elsewhere, with a promise of its file.
     async function put(image, copy, file) {
       if (made.get(image)) return;
@@ -81,7 +88,7 @@ const SmallPictures = (() => {
       return null;
     }
 
-    return { want, next, stop, put, of, working: () => work?.image ?? null };
+    return { want, next, stop, clear, put, of, working: () => work?.image ?? null };
   }
 
   return { create };

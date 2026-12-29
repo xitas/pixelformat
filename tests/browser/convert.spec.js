@@ -322,6 +322,51 @@ test('converts again with other settings, and remembers them', async ({ page }) 
   });
 });
 
+// All that 1.1.0 could save, by the names it had there.
+const SAVED = {
+  theme: 'light', tool: 'compress', shortcuts: false, installDismissed: true,
+  'convert.format': 'jpeg', 'convert.quality': 42, 'convert.lossless': true, 'convert.background': '#123456', 'convert.iconSizes': [16, 256],
+  'compress.aim': 'size', 'compress.quality': 61, 'compress.size': 1.5, 'compress.unit': 'MB', 'compress.mayShrink': true, 'compress.colors': 'lossless', 'compress.isDithered': false,
+};
+
+test('keeps the settings of 1.1.0, and works with damaged ones', async ({ page }) => {
+  const save = (all) => page.evaluate((entries) => {
+    localStorage.clear();
+    for (const [key, value] of entries) localStorage.setItem(`pixelstudio.${key}`, value);
+  }, Object.entries(all));
+  const visit = async (hash) => {
+    await page.goto('about:blank');
+    await page.goto(hash);
+    await expect(page.locator('#can-open')).toContainText('PNG');
+  };
+  const tool = (name) => page.getByRole('link', { name }).click();
+  const values = () => page.evaluate(() => [...document.querySelectorAll('.panel input')].map((input) => (['radio', 'checkbox'].includes(input.type) ? input.checked && input.value : input.value)).filter((value) => value !== false));
+  await visit('');
+  await save(Object.fromEntries(Object.entries(SAVED).map(([key, value]) => [key, JSON.stringify(value)])));
+  await visit('');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect.poll(values).toEqual(['jpeg', '42', 'on', '#123456', '16', '256']);
+  await tool('Resize & Crop');
+  await expect(page.getByRole('radio', { name: 'Free', includeHidden: true })).toBeChecked();
+  await tool('Compress');
+  await expect.poll(values).toEqual(['size', '61', '1.5', 'MB', 'on', 'lossless']);
+  await page.keyboard.press('a'); // Turned off.
+  expect(await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((key) => [key.replace('pixelstudio.', ''), JSON.parse(localStorage[key])])))).toEqual(SAVED);
+
+  // Each of them damaged, in several ways.
+  for (const bad of ['{oops', 'null', '[]', '{"a":1}', '-1', '1e999', '"constructor"', '']) {
+    await save(Object.fromEntries([...Object.keys(SAVED), 'resize.shape', 'resize.side', 'resize.common', 'resize.isSwapped'].map((key) => [key, bad])));
+    await visit('');
+    await expect.poll(values).toEqual(expect.arrayContaining(['webp', '80']));
+    await tool('Compress');
+    await expect.poll(values).toEqual(expect.arrayContaining(['quality', '75']));
+    await tool('Resize & Crop');
+    await expect.poll(values).toEqual(expect.arrayContaining(['free', 'keep']));
+  }
+  await add(page, fixture('photo.jpg'));
+  await expect(page.locator('.crop-line')).toHaveText(/^Crop 16 × 32, kept as it was/);
+});
+
 test('saves one image or all, and leaves out what fails', async ({ page }) => {
   await page.goto('');
   await page.evaluate(() => {

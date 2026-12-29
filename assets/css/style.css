@@ -2029,6 +2029,17 @@ kbd {
   .thumb[aria-current] {
     outline: 3px solid Highlight;
   }
+
+  /* No line is transparent here. */
+  .tool,
+  .tab {
+    border-bottom-color: Canvas;
+  }
+
+  .tool[aria-current],
+  .tab[aria-selected="true"] {
+    border-bottom-color: Highlight;
+  }
 }
 
 /* Short motion only; none when reduced motion is asked for. */

@@ -15,15 +15,15 @@ const TEXT = { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('N
 test.use({ trace: 'off' });
 
 // Reports the serious and critical problems on the page as it is now.
-async function audit(page, where, problems) {
+async function audit(page, where, problems, rules = {}) {
   // The bar of a running batch moves without an end.
   await page.waitForFunction(() => document.getAnimations().every(({ playState, effect }) => playState !== 'running' || effect.getTiming().iterations === Infinity));
   // Not as a script of the page, whose policy would rightly refuse it.
   if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(AXE);
-  const found = await page.evaluate(async () => {
-    const { violations } = await window.axe.run(document, { resultTypes: ['violations'] });
+  const found = await page.evaluate(async (which) => {
+    const { violations } = await window.axe.run(document, { resultTypes: ['violations'], rules: which });
     return violations.map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target.join(' ')) }));
-  });
+  }, rules);
   for (const { id, impact, nodes } of found) {
     if (impact === 'serious' || impact === 'critical') problems.push(`${where}: ${id} (${impact}) ${nodes.slice(0, 3).join(', ')}`);
   }
@@ -171,6 +171,9 @@ async function resizeScreens(page, check, { isPhone }) {
   await add(grainyPicture(), fixture('alpha.png'), fixture('photo.jpg'));
   await expect(inState('done')).toHaveCount(1);
   await check('Resize & Crop');
+  await button('Flip').click();
+  await page.getByRole('button', { name: 'Undo: Flipped' }).click();
+  await check('a step undone');
   await choose('Other');
   const openTab = async (name) => isPhone && page.getByRole('tab', { name, exact: true }).click();
   await page.getByText('Exact frame', { exact: true }).click();
@@ -254,6 +257,30 @@ for (const theme of ['dark', 'light']) {
     expect(problems).toEqual([]);
   });
 }
+
+for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) test(`axe: Resize & Crop in high contrast, and with less motion, ${name}`, async ({ page }) => {
+  const problems = [];
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.setViewportSize(size);
+  await page.goto('#resize');
+  await resizeScreens(page, async (where) => {
+    // The colors are those of the system, and axe looks at the ones they replace.
+    await audit(page, where, problems, { 'color-contrast': { enabled: false } });
+    expect(await page.evaluate(() => document.getAnimations().length), where).toBe(0);
+    // What is chosen has to look different from what is not.
+    const looks = await page.evaluate(() => [['.tool', '[aria-current]'], ['.tab', '[aria-selected="true"]'], ['.segmented input', ':checked'], ['.crop-word', '[aria-pressed="true"]']].map(([all, chosen]) => {
+      const look = (node) => {
+        const { backgroundColor, borderBottomColor, outlineColor } = getComputedStyle(node.matches('input') ? node.nextElementSibling : node);
+        return [backgroundColor, borderBottomColor, outlineColor].join();
+      };
+      const seen = [...document.querySelectorAll(all)].filter((node) => (node.matches('input') ? node.parentElement : node).checkVisibility() && !node.disabled);
+      const others = new Set(seen.filter((node) => !node.matches(chosen)).map(look));
+      return seen.filter((node) => node.matches(chosen) && others.has(look(node))).map((node) => node.textContent || node.value);
+    }));
+    expect(looks.flat(), where).toEqual([]);
+  }, { isPhone: size === PHONE });
+  expect(problems).toEqual([]);
+});
 
 // Presses Tab until something has the focus.
 const tabber = (page) => async (target, key = 'Tab') => {

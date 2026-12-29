@@ -105,6 +105,11 @@ test('opens every fixture, upright, in the worker', async ({ page, browserName }
   const cut = await convert(page, 'truncated.jpg', 'png');
   if (cut.code) expect(cut).toEqual({ code: 'damaged', message: 'This JPEG file is damaged and can’t be opened.' });
   else expect(cut.notes.map(({ code }) => code)).toEqual(['cut-off']);
+  // What there is of it can also be shrunk.
+  const part = fixture('alpha.png').slice(0, 400);
+  const small = await page.evaluate((base64) => convert(base64, 'png', { resize: { width: 8, height: 8 }, thumbnail: 8 }), part);
+  expect(small).toMatchObject({ width: 8, height: 4 });
+  expect(small.notes.map(({ code }) => code)).toEqual(['cut-off']);
   // The first three are wide and say that they have to be turned. Browsers don't do
   // that for WebP.
   for (const [type, size] of [['jpeg', [8, 16]], ['png', [1, 2]], ['webp', [1, 2]], ['avif', [2, 2]], ...(readable.jxl ? [['jxl', [2, 2]]] : [])]) {

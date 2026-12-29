@@ -65,6 +65,11 @@ test('adding, converting, compressing, cropping and downloading never load anyth
   await page.getByRole('link', { name: 'Resize & Crop' }).click();
   await expect(page.locator('.crop-line')).toHaveText(/^Crop .* · /);
   for (const name of ['Turn right', 'Preview', 'Preview']) await button(name).click();
+  await choose('This image');
+  await button('Common sizes').click();
+  await page.getByRole('option', { name: /^Square post/ }).click();
+  await page.getByRole('slider', { name: 'Straighten' }).fill('5');
+  for (const name of [/^Undo: Straightened/, /^Redo: Straightened/]) await page.getByRole('button', { name }).click();
   await expect(page.locator('.crop-line')).toHaveText(/saved as .* · PNG · /);
   await download('Download this image');
   await download('Download all (.zip)');

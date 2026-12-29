@@ -122,6 +122,9 @@ test('crops, turns, straightens and resizes', async ({ page }) => {
   await button('Preview').click();
   await tiles.nth(1).click();
   await expect(line).toHaveText(/^Crop 16 × 16, saved as 16 × 16 · JPEG · /);
+  await button('Common sizes').click();
+  await page.getByRole('option', { name: /^Full HD/ }).click();
+  await expect(line).toHaveText(/^Crop 16 × 9, saved as 16 × 9 · JPEG · /);
   const zip = await download('Download all (.zip)');
   expect(readZip(zip.bytes).map((file) => file.name)).toEqual(['grainy.png', 'photo.jpg', 'animated.png']);
 });

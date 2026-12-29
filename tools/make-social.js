@@ -33,7 +33,7 @@ const html = `<!DOCTYPE html><meta charset="utf-8"><style>
   .knob svg { display: block; width: 36px; margin: 10px; }
 </style><body>
   <div><div class="brand">${icon}<h1>PixelStudio</h1></div>
-  <p>Convert and compress images<br>in your browser. The app<br>never uploads them.</p></div>
+  <p>Convert, compress, crop and<br>resize images in your browser.<br>The app never uploads them.</p></div>
   <div class="compare"><canvas width="1000" height="800"></canvas><canvas width="50" height="40"></canvas><div class="line"></div>
   <div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="#1c1c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div></div>
 </body>`;
