@@ -2,6 +2,23 @@
 
 All notable changes to PixelStudio. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.2.0 — 2026-12-29
+
+A third tool: Resize & Crop cuts out the part of an image you need, and changes its size.
+
+- Crop with a frame, by mouse, finger, keyboard or exact numbers. Turn, flip and straighten the picture without empty corners. A preview shows only the result.
+- Shapes such as 1:1 and 16:9, or your own. Sizes in percent, in pixels or by the longest side, and common sizes such as a square post. Small images are not enlarged unless you allow it.
+- One shape and size for all images, or own ones for single images. Each image keeps its own frame.
+- Every step can be undone and redone.
+- Images keep their format where the browser can save it. What you don't change is not saved again.
+- Works with a keyboard and with screen readers, which hear each change once and briefly. On phones the settings are in tabs below the picture.
+
+Fixed:
+
+- Images over 16,383 pixels on a side lost a part when saved as WebP, and are now refused with a message.
+- Chrome and Edge refused some damaged images that other browsers open. Now they show what is left, with a note.
+- In high contrast mode, the open tool now stands out in the top row.
+
 ## 1.1.0 — 2026-12-28
 
 A second tool: Compress makes image files smaller in the format they have.
