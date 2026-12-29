@@ -29,6 +29,15 @@ const Metadata = (function build() {
 
   const latin = (bytes) => new TextDecoder('latin1').decode(bytes);
 
+  // UTF-8 where it is that, and otherwise Latin-1, which older cameras write.
+  function decode(bytes) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return latin(bytes);
+    }
+  }
+
   // Reads the directories of a TIFF file, which is also the form of EXIF data.
   function openTiff(bytes) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -62,9 +71,12 @@ const Metadata = (function build() {
         case 1: return bytes[at];
         case 3: return view.getUint16(at, isLittle);
         case 4: return view.getUint32(at, isLittle);
+        case 9: return view.getInt32(at, isLittle);
+        case 10:
         case 5: {
-          const below = view.getUint32(at + 4, isLittle);
-          return below ? view.getUint32(at, isLittle) / below : null;
+          const whole = entry.type === 5 ? 'getUint32' : 'getInt32';
+          const below = view[whole](at + 4, isLittle);
+          return below ? view[whole](at, isLittle) / below : null;
         }
         default: return null;
       }
@@ -72,8 +84,9 @@ const Metadata = (function build() {
 
     function text(entry) {
       if (entry?.type !== 2) return null;
-      const all = new TextDecoder().decode(bytes.subarray(entry.start, Math.min(entry.end, entry.start + MAX_TEXT)));
-      return all.split('\0')[0].replace(/\p{Cc}/gu, ' ').trim() || null;
+      const all = bytes.subarray(entry.start, entry.end);
+      const end = all.indexOf(0);
+      return decode(end < 0 ? all : all.subarray(0, end)).slice(0, MAX_TEXT).replace(/\p{Cc}/gu, ' ').trim() || null;
     }
 
     // Whether there is nothing at all but this directory with how to show the picture:
@@ -97,21 +110,22 @@ const Metadata = (function build() {
     return { first: view.getUint32(4, isLittle), directory, number, text, isDisplayOnly };
   }
 
-  // "2024:05:06 07:08:09" as "2024-05-06 07:08:09". Cameras without a clock write zeros.
+  // "2024:05:06 07:08:09" as "2024-05-06 07:08:09", also without a time. Cameras without
+  // a clock write zeros.
   function readDate(text) {
-    const [, year, month, day, time] = text?.match(/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d:\d\d)$/) ?? [];
-    return Number(year) && Number(month) && Number(day) ? `${year}-${month}-${day} ${time}` : null;
+    const [, year, month, day, time] = text?.match(/^(\d{4})[:-](\d\d)[:-](\d\d)(?:[ T](\d\d:\d\d(?::\d\d)?))?/) ?? [];
+    return Number(year) && Number(month) && Number(day) ? `${year}-${month}-${day}${time ? ` ${time}` : ''}` : null;
   }
 
   function readPosition(tiff, gps) {
     const angle = (refTag, tag, letters, limit) => {
-      const ref = tiff.text(gps.get(refTag))?.toUpperCase();
+      const ref = tiff.text(gps.get(refTag))?.[0].toUpperCase();
       const entry = gps.get(tag);
-      const [degrees, minutes, seconds] = [0, 1, 2].map((i) => tiff.number(entry, i));
-      if (!letters.includes(ref) || degrees === null) return null;
-      const value = degrees + (minutes ?? 0) / 60 + (seconds ?? 0) / 3600;
-      if (value > limit) return null;
-      return value && ref === letters[1] ? -value : value;
+      const numbers = Array.from({ length: Math.min(entry?.length ?? 0, 3) }, (_, i) => tiff.number(entry, i));
+      if (!numbers.length || numbers.includes(null)) return null;
+      const value = numbers.reduce((sum, number, i) => sum + number / 60 ** i, 0);
+      if (Math.abs(value) > limit) return null;
+      return value && ref === letters[1] ? -Math.abs(value) : value;
     };
     const latitude = angle(1, 2, ['N', 'S'], 90);
     const longitude = angle(3, 4, ['E', 'W'], 180);
@@ -126,20 +140,26 @@ const Metadata = (function build() {
     const gps = tiff.directory(tiff.number(main.get(TAG.gps)));
     const orientation = tiff.number(main.get(TAG.orientation));
     if (orientation >= 1 && orientation <= 8) result.orientation = orientation;
-    result.make = tiff.text(main.get(TAG.make));
-    result.model = tiff.text(main.get(TAG.model));
-    result.software = tiff.text(main.get(TAG.software));
-    result.date = readDate(tiff.text(details.get(TAG.taken))) ?? readDate(tiff.text(main.get(TAG.changed)));
-    // Any of them, as a position that can't be read may still say something.
-    if ([1, 2, 3, 4].some((tag) => gps.has(tag))) result.hasLocation = true;
+    result.make = tiff.text(main.get(TAG.make)) ?? result.make;
+    result.model = tiff.text(main.get(TAG.model)) ?? result.model;
+    result.software = tiff.text(main.get(TAG.software)) ?? result.software;
+    result.date = readDate(tiff.text(details.get(TAG.taken))) ?? readDate(tiff.text(main.get(TAG.changed))) ?? result.date;
+    // Cameras that didn't know where they were write a position that is no number.
     result.position = readPosition(tiff, gps);
+    if (result.position) result.hasLocation = true;
     result.hasExif = !tiff.isDisplayOnly(main);
     return main;
   }
 
   function readXmp(bytes, result) {
     result.hasXmp = true;
-    if (latin(bytes).includes('GPSLatitude')) result.hasLocation = true;
+    const all = decode(bytes);
+    const value = (name) => all.match(new RegExp(`\\s?${name}(?:=["']|>)([^"'<]{1,${MAX_TEXT}})`))?.[1].trim() || null;
+    if (value('exif:GPSLatitude') && value('exif:GPSLongitude')) result.hasLocation = true;
+    result.make ??= value('tiff:Make');
+    result.model ??= value('tiff:Model');
+    result.software ??= value('xmp:CreatorTool');
+    result.date ??= readDate(value('exif:DateTimeOriginal') ?? value('photoshop:DateCreated'));
   }
 
   function readInto(result, bytes, type) {
@@ -173,7 +193,13 @@ const Metadata = (function build() {
         if (id === 'eXIf') exif(part);
         else if (id === 'iCCP') result.hasIcc = true;
         else if (id === 'iTXt' && begins(part, 'XML:com.adobe.xmp\0')) readXmp(part, result);
-        else if (id === 'tEXt' || id === 'zTXt' || id === 'iTXt') result.hasText = true;
+        else if (id === 'tEXt' || id === 'zTXt' || id === 'iTXt') {
+          result.hasText = true;
+          // Older programs write EXIF as text, in hexadecimal digits.
+          const [, digits] = begins(part, 'Raw profile type ') ? latin(part).match(/^.{17}(?:exif|APP1)\0\s*\w+\s+\d+\s([\da-f\s]+)/i) ?? [] : [];
+          const raw = Uint8Array.from(digits?.replace(/\s/g, '').match(/../g) ?? [], (pair) => parseInt(pair, 16));
+          if (begins(raw, 'Exif\0\0')) exif(raw.subarray(6));
+        }
       } else if (id === 'EXIF') exif(begins(part, 'Exif\0\0') ? part.subarray(6) : part);
       else if (id === 'XMP ') readXmp(part, result);
       else if (id === 'ICCP') result.hasIcc = true;

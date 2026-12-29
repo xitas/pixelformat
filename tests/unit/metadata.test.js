@@ -45,21 +45,21 @@ test('finds color profiles, XMP, IPTC and comments', () => {
   const segment = (id, text) => Buffer.concat([Buffer.from([0xff, id, 0, text.length + 2]), Buffer.from(text, 'latin1')]);
   const file = jpeg(picture());
   const withParts = (...parts) => Buffer.concat([file.subarray(0, 2), ...parts, file.subarray(2)]);
-  const xmp = 'http://ns.adobe.com/xap/1.0/\0<x exif:GPSLatitude="51,30N"/>';
+  const xmp = 'http://ns.adobe.com/xap/1.0/\0<x exif:GPSLatitude="51,30N" exif:GPSLongitude="0,30W" tiff:Make="Lumen" exif:DateTimeOriginal="2026-06-21T18:42:10"/>';
   const all = Metadata.read(withParts(segment(0xe1, xmp), segment(0xe2, 'ICC_PROFILE\0\x01\x01'), segment(0xed, 'Photoshop 3.0\0'), segment(0xfe, 'hi')), 'jpeg');
-  assert.deepEqual(Metadata.kinds(all), ['location', 'xmp', 'iptc', 'text', 'icc']);
+  assert.deepEqual(Metadata.kinds(all), ['location', 'camera', 'date', 'xmp', 'iptc', 'text', 'icc']);
   assert.equal(all.position, null);
   const chunks = [['iCCP', 'x'], ['iTXt', 'XML:com.adobe.xmp\0\0\0\0\0<x/>'], ['tEXt', 'Comment\0hi']].map(([id, text]) => chunk(id, Buffer.from(text)));
   assert.deepEqual(Metadata.kinds(Metadata.read(png(picture(2, 2), ...chunks), 'png')), ['xmp', 'text', 'icc']);
   assert.deepEqual(Metadata.kinds(Metadata.read(riff(riffChunk('ICCP', Buffer.from('x')), riffChunk('XMP ', Buffer.from('<x/>'))), 'webp')), ['xmp', 'icc']);
 });
 
-test('gives a position only when it makes sense, but says that there is one', () => {
+test('finds a location only where it makes sense', () => {
   const at = (latitude, longitude, north = 'N', east = 'W') => readExif({ main: [], gps: [[1, ASCII, north], [2, RATIONAL, latitude], [3, ASCII, east], [4, RATIONAL, longitude]] });
   assert.deepEqual(at([[51, 1], [303, 10], [0, 1]], [[1, 2], [0, 1], [0, 1]]).position, { latitude: 51.505, longitude: -0.5 });
   assert.deepEqual(at([[0, 1]], [[0, 1]]).position, { latitude: 0, longitude: 0 });
-  for (const bad of [at([[91, 1]], [[0, 1]]), at([[1, 0]], [[0, 1]]), at([[1, 1]], [[181, 1]]), at([[1, 1]], [[1, 1]], 'X')]) {
-    assert.deepEqual([bad.hasLocation, bad.position], [true, null]);
+  for (const bad of [at([[91, 1]], [[0, 1]]), at([[1, 0]], [[0, 1]]), at([[1, 1]], [[181, 1]]), at([[1, 1], [0, 0], [0, 0]], [[1, 1]])]) {
+    assert.deepEqual([bad.hasLocation, bad.position, bad.hasExif], [false, null, true]);
   }
 });
 
@@ -67,11 +67,13 @@ test('leaves out values that make no sense', () => {
   const { orientation, make, date } = readExif({ main: [[0x10f, ASCII, ' A\nB\x07  '], [0x112, SHORT, [9]], [0x132, ASCII, '0000:00:00 00:00:00']] });
   assert.deepEqual([orientation, make, date], [1, 'A B', null]);
   assert.equal(readExif({ main: [[0x10f, ASCII, 'x'.repeat(5000)]] }).make.length, 200);
+  assert.equal(readExif({ main: [[0x10f, ASCII, 'Caf\xe9']] }).make, 'Café', 'in Latin-1');
+  assert.equal(readExif({ main: [[0x132, ASCII, '2026:06:21']] }).date, '2026-06-21', 'without a time');
 });
 
 test('survives offsets that loop or lead outside', () => {
   const result = Metadata.read(readFixture('hostile-exif.jpg'), 'jpeg');
-  assert.deepEqual(result, { ...NOTHING, hasExif: true, hasLocation: true });
+  assert.deepEqual(result, { ...NOTHING, hasExif: true });
 });
 
 test('survives a file cut off anywhere, and any single wrong byte', () => {

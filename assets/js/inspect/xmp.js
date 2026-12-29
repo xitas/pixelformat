@@ -157,6 +157,21 @@ const Xmp = (function build() {
     return { events, photoshopHistory: !!photoshop, ids };
   }
 
+  // "48,51.5N" or "48,51,30N" as degrees, or null.
+  function degrees(text, letters, limit) {
+    const [, whole, minutes, seconds = 0, letter] = /^\s*(\d{1,3}),(\d{1,2}(?:\.\d+)?)(?:,(\d{1,2}(?:\.\d+)?))?\s*([NSEW])\s*$/i.exec(text ?? '') ?? [];
+    const at = letters.indexOf(letter?.toUpperCase() ?? '-');
+    const value = Number(whole) + Number(minutes) / 60 + Number(seconds) / 3600;
+    return at < 0 || value > limit ? null : at ? -value : value;
+  }
+
+  // The position in exif:GPSLatitude and exif:GPSLongitude, or null.
+  function xmpPosition(xml) {
+    const [latitude, longitude] = [['exif:GPSLatitude', 'NS', 90], ['exif:GPSLongitude', 'EW', 180]]
+      .map(([name, letters, limit]) => degrees(findAttribute(xml, name) ?? findElement(xml, name)?.content, letters, limit));
+    return latitude === null || longitude === null ? null : { latitude, longitude };
+  }
+
   function parseXmp(xml) {
     const result = { size: utf8Length(xml), fields: [], history: xmpHistory(xml), thumbnail: xmpThumbnail(xml) };
     for (const [prop, label] of XMP_PROPS) {
@@ -169,7 +184,7 @@ const Xmp = (function build() {
   }
 
   return {
-    XMP_PROPS, DOCUMENT_IDS, MAX_THUMBNAIL_BYTES, decodeEntities, findAttribute, findElement, listItems, xmpThumbnail, xmpHistory, parseXmp,
+    XMP_PROPS, DOCUMENT_IDS, MAX_THUMBNAIL_BYTES, decodeEntities, findAttribute, findElement, listItems, xmpThumbnail, xmpHistory, xmpPosition, parseXmp,
     source: `const Xmp = (${build})();`,
   };
 })();

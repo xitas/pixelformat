@@ -9,9 +9,9 @@
 //     Formats.ImageError where the format can't be read: "left-out" or "unknown"
 //   detectFormat(bytes)                  its kind, or null
 const FileInfo = (function build() {
-  const { ascii, fmtInt, MAX_TEXT_ENTRIES } = Bytes;
-  const { interpretExif, interpretGps } = Exif;
-  const { parseXmp } = Xmp;
+  const { ascii, fmtInt, round, MAX_TEXT_ENTRIES } = Bytes;
+  const { interpretExif, interpretGps, formatDms } = Exif;
+  const { parseXmp, xmpPosition } = Xmp;
   const { getTag } = Tiff;
   const { parseIptc, iptcInResources } = Iptc;
   const { parse: parseJpeg } = JpegInfo;
@@ -162,6 +162,14 @@ const FileInfo = (function build() {
         out.xmp = parseXmp(out.xmpString);
         if (out.xmp.thumbnail) out.thumbnails.push({ source: 'XMP', bytes: out.xmp.thumbnail });
         delete out.xmp.thumbnail;
+        const position = xmpPosition(out.xmpString);
+        if (position && !(out.gps && out.gps.coordinates)) {
+          const { latitude, longitude } = position;
+          out.gps = {
+            ...out.gps, latitude: round(latitude, 6), longitude: round(longitude, 6), latitudeDms: formatDms(latitude, 'N', 'S'),
+            longitudeDms: formatDms(longitude, 'E', 'W'), coordinates: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+          };
+        }
       } catch {
         out.xmp = { size: out.xmpString.length, fields: [] };
       }
