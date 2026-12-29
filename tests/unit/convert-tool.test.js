@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const { ConvertTool, Tools } = loadScripts(['SvgFile', 'Formats', 'Encode', 'Labels', 'Tools', 'ConvertTool']);
+const { ConvertTool, Tools } = loadScripts(['SvgFile', 'Formats', 'Encode', 'Labels', 'Tools', 'ToolParts', 'ConvertTool']);
 const ALL = { png: true, jpeg: true, webp: true, avif: true, bmp: true, ico: true, tiff: true, webpLossless: true };
 const FEW = { ...ALL, webp: false, avif: false, webpLossless: false };
 

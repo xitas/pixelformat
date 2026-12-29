@@ -5,7 +5,6 @@
 // belong to one image. What belongs to one is kept while it is open. See tools.js for
 // what a tool is, resize-choices.js for the settings, and crop.js for the math.
 const ResizeTool = (() => {
-  const THUMBNAIL = 160;
   const SHOWN = 2000; // The longest side of the copy that is shown, in pixels.
   const COPIES = 3; // How many of these are kept.
   const CALM_MS = 500; // After the last change by keys, until it is read out and is a step.
@@ -26,7 +25,7 @@ const ResizeTool = (() => {
   const intro = {
     note: 'Images are cut and resized on this device. The app never uploads them.',
     formats: ({ readable, writable }) => [
-      ['Opens', Object.keys(readable).filter((type) => readable[type])],
+      ['Opens', ToolParts.typesIn(readable)],
       ['Saves', Object.keys(Formats.TYPES).filter((type) => Cut.formatFor(type, writable) === type)],
     ],
   };
@@ -39,10 +38,8 @@ const ResizeTool = (() => {
   async function process(image, shared, { signal } = {}) {
     const { edit, own } = entryOf(state, image);
     const settings = own ? settingsOf(own) : shared;
-    const made = await Engine.crop(image.file, { ...settings, edit, thumbnail: image.thumbnail ? 0 : THUMBNAIL, signal });
-    const inside = Labels.leftInside(made);
-    const notes = inside ? [...made.notes, { code: 'information-left', text: inside }] : made.notes;
-    return { ...made, ...namesOf(image.name, made), notes, frame: Crop.plan(made.original, edit, settings.shape, settings.wanted).frame, madeWith: { edit, settings } };
+    const made = await Engine.crop(image.file, { ...settings, edit, thumbnail: ToolParts.thumbnail(image), signal });
+    return { ...ToolParts.withNote(made), ...namesOf(image.name, made), frame: Crop.plan(made.original, edit, settings.shape, settings.wanted).frame, madeWith: { edit, settings } };
   }
 
   function describeResult(image, { format, width, height, blob, frame, isKept }) {
@@ -152,7 +149,7 @@ const ResizeTool = (() => {
 
   function settingsPanel(host) {
     const { make } = Dom;
-    state = ResizeChoices.start(clean(Object.fromEntries(Object.keys(DEFAULTS).map((key) => [key, host.get(key)]))));
+    state = ResizeChoices.start(clean(ToolParts.saved(host, DEFAULTS)));
     let choice = state.shared; // Of the open image, and as the engine takes it.
     let settings = settingsOf(choice);
     let isLocked = true; // The width and height of the result to the shape.
@@ -204,8 +201,7 @@ const ResizeTool = (() => {
 
     // ===== The settings =====
 
-    const radios = (key, values, more = '') => make('div', { class: `segmented wide ${more}` }, ...values.map(([value, text]) => make('label', {},
-      make('input', { type: 'radio', name: `resize-${key}`, value }), make('span', {}, text))));
+    const radios = (key, values, look) => ToolParts.radios(`resize-${key}`, values, null, look);
     const check = (group, value) => (group.querySelector(`[value="${value}"]`).checked = true);
     const shapes = radios('shape', SHAPES.map((shape) => [shape, SHAPE_NAMES[shape] ?? shape]), 'shapes');
     const swap = textButton('', swapShape);
@@ -241,9 +237,7 @@ const ResizeTool = (() => {
     });
     const use = make('fieldset', { class: 'part use' }, make('legend', {}, 'Use this for'), uses, make('p', { class: 'note small' }, 'Each image keeps its own frame. Drag to move it.'), useNote, share);
 
-    const summary = make('p', { class: 'privacy-summary' });
-    const privacy = make('section', { class: 'part box privacy', 'aria-label': 'Hidden information' },
-      make('p', {}, 'Hidden information such as location, camera and date is removed, also from files that are kept as they were.'), summary);
+    const privacy = ToolParts.hiddenInformation('resize-removed', 'Hidden information such as location, camera and date is removed, also from files that are kept as they were.');
 
     // The common sizes: a button that opens a list below it.
     function makeCommon() {
@@ -286,7 +280,7 @@ const ResizeTool = (() => {
 
     // ===== Tabs, on phones =====
 
-    const groups = [['shape', 'Shape', [shape, straighten, exactPart]], ['size', 'Size', [size, privacy]], ['use', 'Use for', [use]]].map(([id, name, nodes]) => {
+    const groups = [['shape', 'Shape', [shape, straighten, exactPart]], ['size', 'Size', [size, privacy.node]], ['use', 'Use for', [use]]].map(([id, name, nodes]) => {
       const tab = make('button', { type: 'button', class: 'tab', id: `resize-tab-${id}` }, name);
       tab.addEventListener('click', () => {
         openTab(id);
@@ -424,8 +418,7 @@ const ResizeTool = (() => {
         input.disabled = !plan;
         fill(input, plan ? plan.frame[key] : '', isForced);
       }
-      Dom.setText(summary, latest.result ? Labels.leftInside(latest.result) ?? Labels.removed(latest.result) : '');
-      summary.hidden = !summary.textContent;
+      privacy.show(latest.result);
       renderUse();
       renderSteps();
 
@@ -493,7 +486,7 @@ const ResizeTool = (() => {
     const small = SmallPictures.create({
       async make(each, { signal }) {
         // Photos stay small as JPEG files, and others may be transparent.
-        const { blob, ...facts } = await Engine.convert(each.file, each.type === 'jpeg' ? 'jpeg' : 'png', { resize: { width: SMALL, height: SMALL }, thumbnail: each.thumbnail ? 0 : THUMBNAIL, signal });
+        const { blob, ...facts } = await Engine.convert(each.file, each.type === 'jpeg' ? 'jpeg' : 'png', { resize: { width: SMALL, height: SMALL }, thumbnail: ToolParts.thumbnail(each), signal });
         host.learn(each, facts);
         const { original } = facts;
         return { blob, width: original.width, height: original.height, isClear: original.hasTransparency };

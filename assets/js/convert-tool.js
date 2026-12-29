@@ -5,7 +5,6 @@ const ConvertTool = (() => {
   const MAIN = ['webp', 'jpeg', 'png'];
   const MORE = ['bmp', 'ico', 'tiff', 'avif'];
   const DEFAULTS = { format: 'webp', quality: 80, lossless: false, background: '#ffffff', iconSizes: [16, 32, 48, 256] };
-  const THUMBNAIL = 160;
 
   const HAS_QUALITY = ['webp', 'jpeg', 'avif'];
   const NEEDS_BACKGROUND = ['jpeg', 'bmp'];
@@ -20,10 +19,9 @@ const ConvertTool = (() => {
     });
   }
 
-  const typesIn = (support) => Object.keys(Formats.TYPES).filter((type) => support[type]);
   const intro = {
     note: 'Images are converted on this device. The app never uploads them.',
-    formats: ({ readable, writable }) => [['Opens', typesIn(readable)], ['Saves', typesIn(writable)]],
+    formats: ({ readable, writable }) => [['Opens', ToolParts.typesIn(readable)], ['Saves', ToolParts.typesIn(writable)]],
   };
 
   // Saved choices can be damaged, or made in another browser.
@@ -50,7 +48,7 @@ const ConvertTool = (() => {
   }
 
   async function process(image, { format, options }, { signal } = {}) {
-    const result = await Engine.convert(image.file, format, { ...options, thumbnail: image.thumbnail ? 0 : THUMBNAIL, signal });
+    const result = await Engine.convert(image.file, format, { ...options, thumbnail: ToolParts.thumbnail(image), signal });
     return { ...result, format, view: viewOf(image, result, format) };
   }
 
@@ -79,7 +77,7 @@ const ConvertTool = (() => {
     const { make } = Dom;
     const writable = await Support.writable();
     const offered = formats(writable);
-    const choice = clean(Object.fromEntries(Object.keys(DEFAULTS).map((key) => [key, host.get(key)])), writable);
+    const choice = clean(ToolParts.saved(host, DEFAULTS), writable);
 
     // The formats. All are one group of radio buttons, on two rows.
     const radio = ({ format, name, reason }) => make('label', { title: reason },
@@ -110,9 +108,8 @@ const ConvertTool = (() => {
     const iconPart = make('fieldset', { class: 'part sheet-more' }, make('legend', {}, 'Icon sizes'),
       make('div', { class: 'checks' }, ...sizeBoxes.map((box) => make('label', { class: 'check' }, box, box.value))), sizeNote);
 
-    const summary = make('p', { class: 'privacy-summary', id: 'convert-removed' });
-    const privacy = make('section', { class: 'part box sheet-more', 'aria-label': 'Hidden information' },
-      make('p', {}, 'Hidden information such as location, camera and date is removed from every file.'), summary);
+    const privacy = ToolParts.hiddenInformation('convert-removed', 'Hidden information such as location, camera and date is removed from every file.');
+    privacy.node.classList.add('sheet-more');
 
     function render() {
       const isMore = MORE.includes(choice.format);
@@ -156,15 +153,10 @@ const ConvertTool = (() => {
       if (sizes.length) save('iconSizes', sizes);
     });
 
-    function show(image, result, error, isPaused) {
-      if (result) Dom.setText(summary, Labels.removed(result));
-      else Dom.setText(summary, error || isPaused || !image ? '' : 'Looking at this image…');
-      summary.hidden = !summary.textContent;
-    }
+    const show = (image, result, error, isPaused) => privacy.show(result, Boolean(image) && !error && !isPaused);
 
     render();
-    show(null, null, null);
-    return { node: make('div', { class: 'parts' }, formatPart, qualityPart, colorPart, iconPart, privacy), settings: settingsOf(choice), show };
+    return { node: make('div', { class: 'parts' }, formatPart, qualityPart, colorPart, iconPart, privacy.node), settings: settingsOf(choice), show };
   }
 
   return { id: 'convert', name: 'Convert', busyText: 'Converting…', intro, settingsPanel, process, describeResult, formats, clean, settingsOf };

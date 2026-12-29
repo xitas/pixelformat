@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const { Engine, ResizeChoices, ResizeTool } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Crop', 'Cut', 'Engine', 'Labels', 'Tools', 'SmallPictures', 'ResizeChoices', 'CropView', 'ResizeTool']);
+const { Engine, ResizeChoices, ResizeTool } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Crop', 'Cut', 'Engine', 'Labels', 'Tools', 'ToolParts', 'SmallPictures', 'ResizeChoices', 'CropView', 'ResizeTool']);
 const settings = (saved) => ResizeChoices.settingsOf(ResizeChoices.clean(saved));
 
 test('names one file by its size, and leaves the names in the ZIP file as they were', () => {

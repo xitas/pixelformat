@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const NAMES = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Pool', 'Engine', 'Labels', 'Views', 'Tools', 'CompressTool'];
+const NAMES = ['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Pool', 'Engine', 'Labels', 'Views', 'Tools', 'ToolParts', 'CompressTool'];
 const { CompressTool, Engine, Formats, Support } = loadScripts(NAMES);
 const ALL = { webp: true, avif: true };
 

@@ -18,7 +18,7 @@
 //   resolve(turned, shape)     { width, height } for a name
 //   START                      the edit of a picture that nobody has touched
 //   MOST_ANGLE
-//   turnedSize(picture, turns), bounds(turned, angle)   { width, height }
+//   bounds(turned, angle)      { width, height } around a picture turned by an angle
 //   canStraighten(picture)     not when it is only a few pixels wide or tall
 //   fits(turned, angle, frame)   whether a frame has no empty corner
 //   frameOf(picture, edit, shape)   the frame there is now. Another shape or angle than
@@ -272,7 +272,7 @@ const Crop = (function build() {
   }
 
   return {
-    START, MOST_ANGLE, turnedSize, bounds, canStraighten, fits, frameOf, withFrame, turn, flip, straighten, move, drag, resize, resolve, size, plan,
+    START, MOST_ANGLE, bounds, canStraighten, fits, frameOf, withFrame, turn, flip, straighten, move, drag, resize, resolve, size, plan,
     source: `const Crop = (${build})();`,
   };
 })();

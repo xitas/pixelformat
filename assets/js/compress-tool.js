@@ -9,7 +9,6 @@ const CompressTool = (() => {
   // Decimal, so a result also fits where 1 KB counts as 1,024 bytes.
   const UNITS = { KB: 1000, MB: 1_000_000 };
   const [LEAST_LIMIT, MOST_LIMIT] = [1000, 1_000_000_000];
-  const THUMBNAIL = 160;
 
   const LOSSLESS = ['png', 'tiff'];
   const NEEDS_BROWSER = ['webp', 'avif'];
@@ -68,7 +67,7 @@ const CompressTool = (() => {
 
   const intro = {
     note: 'Images get smaller on this device and keep their format. The app never uploads them.',
-    formats: ({ readable, writable }) => [['Makes smaller', Object.keys(Formats.TYPES).filter((type) => readable[type] && !whyNot(type, writable))]],
+    formats: ({ readable, writable }) => [['Makes smaller', ToolParts.typesIn(readable).filter((type) => !whyNot(type, writable))]],
   };
 
   // The last results of files that take long, with the options they were made with, as
@@ -81,10 +80,8 @@ const CompressTool = (() => {
     const options = optionsFor(image.type, settings);
     const key = JSON.stringify(options);
     if (lasting.get(image.file)?.key === key) return lasting.get(image.file).result;
-    const made = await Engine.compress(image.file, { ...options, suffix: '-compressed', thumbnail: image.thumbnail ? 0 : THUMBNAIL, signal });
-    const inside = Labels.leftInside(made);
-    const notes = inside ? [...made.notes, { code: 'information-left', text: inside }] : made.notes;
-    const result = { ...made, notes, limit: options.limit ?? null, nameInZip: image.name, view: viewOf(image, made) };
+    const made = await Engine.compress(image.file, { ...options, suffix: '-compressed', thumbnail: ToolParts.thumbnail(image), signal });
+    const result = { ...ToolParts.withNote(made), limit: options.limit ?? null, nameInZip: image.name, view: viewOf(image, made) };
     if (LOSSLESS.includes(made.original.type)) lasting.set(image.file, { key, result });
     return result;
   }
@@ -158,9 +155,8 @@ const CompressTool = (() => {
 
   function settingsPanel(host) {
     const { make } = Dom;
-    const choice = clean(Object.fromEntries(Object.keys(DEFAULTS).map((key) => [key, host.get(key)])));
-    const radios = (key, values) => make('div', { class: 'segmented wide' }, ...values.map(([value, text]) => make('label', {},
-      make('input', { type: 'radio', name: `compress-${key}`, value, checked: choice[key] === value }), make('span', {}, text))));
+    const choice = clean(ToolParts.saved(host, DEFAULTS));
+    const radios = (key, values) => ToolParts.radios(`compress-${key}`, values, choice[key]);
 
     const aim = make('fieldset', { class: 'part' }, make('legend', {}, 'Aim for'), radios('aim', [['quality', 'Quality'], ['size', 'File size']]));
 
@@ -191,9 +187,8 @@ const CompressTool = (() => {
     const colors = make('fieldset', { class: 'part sheet-more' }, make('legend', {}, 'PNG files'),
       radios('colors', [['reduce', 'Reduce colors'], ['lossless', 'Lossless']]), ditherPart);
 
-    const summary = make('p', { class: 'privacy-summary', id: 'compress-removed' });
-    const privacy = make('section', { class: 'part box sheet-more', 'aria-label': 'Hidden information' },
-      make('p', {}, 'Hidden information such as location, camera and date is removed, also from files that are kept as they were.'), summary);
+    const privacy = ToolParts.hiddenInformation('compress-removed', 'Hidden information such as location, camera and date is removed, also from files that are kept as they were.');
+    privacy.node.classList.add('sheet-more');
 
     function render() {
       quality.hidden = choice.aim !== 'quality';
@@ -236,9 +231,7 @@ const CompressTool = (() => {
     convert.addEventListener('click', () => (window.location.hash = '#convert')); // The image stays chosen.
 
     function show(image, result, error, isPaused) {
-      if (result) Dom.setText(summary, Labels.leftInside(result) ?? Labels.removed(result));
-      else Dom.setText(summary, error || isPaused || !image ? '' : 'Looking at this image…');
-      summary.hidden = !summary.textContent;
+      privacy.show(result, Boolean(image) && !error && !isPaused);
       Dom.setText(advice, (result && adviceFor(result, choice)) ?? '');
       over.hidden = !advice.textContent;
       // On phones only while it is of use.
@@ -248,7 +241,7 @@ const CompressTool = (() => {
 
     render();
     show(null, null, null);
-    return { node: make('div', { class: 'parts' }, aim, quality, size, colors, privacy), settings: settingsOf(choice), show };
+    return { node: make('div', { class: 'parts' }, aim, quality, size, colors, privacy.node), settings: settingsOf(choice), show };
   }
 
   return {

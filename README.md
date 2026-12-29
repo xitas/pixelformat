@@ -300,6 +300,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── downloads.js       # Page UI: saves results (global: Downloads)
 │       ├── shortcuts.js       # Page UI: keyboard shortcuts and their list (global: Shortcuts)
 │       ├── shell.js           # Page UI: what all tools share (global: Shell)
+│       ├── tool-parts.js      # Page UI: what several tools need in the same way (global: ToolParts)
 │       ├── convert-tool.js    # Page UI: the Convert tool (global: ConvertTool)
 │       ├── compress-tool.js   # Page UI: the Compress tool (global: CompressTool)
 │       ├── steps.js           # Page UI: what was done, in order, for undo and redo (global: Steps)
