@@ -306,7 +306,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── small-pictures.js  # Page UI: small copies of images, made while there is time (global: SmallPictures)
 │       ├── resize-choices.js  # Page UI: shapes and sizes for all images or for one (global: ResizeChoices)
 │       ├── crop-view.js       # Page UI: a picture with a frame to crop it (global: CropView)
-│       ├── resize-tool.js     # Page UI: the Resize & Crop tool, so far only on localhost (global: ResizeTool)
+│       ├── resize-tool.js     # Page UI: the Resize & Crop tool (global: ResizeTool)
 │       ├── shared-images.js   # Images from the Share menu (global: SharedImages)
 │       ├── pwa.js             # Installing, updates, opened and shared files (global: Pwa)
 │       ├── sw-core.js         # What the service worker keeps and how it answers (global: SwCore)

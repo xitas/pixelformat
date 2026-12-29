@@ -4,23 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const load = (hostname) => loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Crop', 'Cut', 'Engine', 'Labels', 'Tools', 'SmallPictures', 'ResizeChoices', 'CropView', 'ResizeTool'], { window: { location: { hostname } } });
-const { Engine, ResizeChoices, ResizeTool } = load('localhost');
+const { Engine, ResizeChoices, ResizeTool } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Names', 'Support', 'Crop', 'Cut', 'Engine', 'Labels', 'Tools', 'SmallPictures', 'ResizeChoices', 'CropView', 'ResizeTool']);
 const settings = (saved) => ResizeChoices.settingsOf(ResizeChoices.clean(saved));
-
-test('is there only on this computer until it is released', () => {
-  for (const hostname of ['localhost', '127.0.0.1']) {
-    const { Tools, ResizeTool: tool } = load(hostname);
-    assert.equal(Tools.get('resize'), tool, hostname);
-    assert.equal(Tools.resolve('#resize').id, 'resize');
-  }
-  // A page opened from a file has no host.
-  for (const hostname of ['xitas.github.io', '', undefined, 'localhost.example.com', '127.0.0.1.example.com', 'example.com', '192.168.1.5']) {
-    const { Tools } = load(hostname);
-    assert.equal(Tools.get('resize'), null, hostname);
-    assert.match(Tools.resolve('#resize').missing.reason, /^Resize & Crop is not available yet/);
-  }
-});
 
 test('names one file by its size, and leaves the names in the ZIP file as they were', () => {
   const names = (name, type, format = type) => Object.values(ResizeTool.namesOf(name, { format, width: 1080, height: 1080, original: { type } }));

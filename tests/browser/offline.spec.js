@@ -80,7 +80,7 @@ test('works offline and updates only when asked', async ({ page, context, browse
     await openSaved(page, url);
     await expect.poll(() => cacheNames(page)).toEqual([shellCache]);
 
-    await test.step('offline, images are converted and downloaded', async () => {
+    await test.step('offline, images are converted, cropped and downloaded', async () => {
       await connect(false);
       const before = requests.length;
       await page.reload();
@@ -90,6 +90,11 @@ test('works offline and updates only when asked', async ({ page, context, browse
       const { name, bytes } = await download(page, 'Download all (.zip)');
       expect(name).toBe('pixelstudio-images.zip');
       expect(readZip(bytes).map((file) => file.name)).toEqual(['1.webp', '2.webp']);
+      await page.getByRole('link', { name: 'Resize & Crop' }).click();
+      await page.locator('label', { has: page.getByRole('radio', { name: '1:1' }) }).click();
+      await expect(page.locator('.crop-line')).toHaveText(/^Crop 16 × 16, saved as 16 × 16 · JPEG/);
+      expect(readZip((await download(page, 'Download all (.zip)')).bytes).map((file) => file.name)).toEqual(['1.jpg', '2.jpg']);
+      await page.getByRole('link', { name: 'Convert' }).click();
       expect(requests.length).toBe(before);
       await connect(true);
     });
@@ -203,6 +208,12 @@ test('takes shared images, keeps nothing of them and sends nothing', async ({ pa
     await share([photo('5.jpg')], 'compress');
     await expect(page.locator('.label-after')).toHaveText(/^Already small/);
     await download(page, 'Download all (.zip)');
+    await page.getByRole('link', { name: 'Resize & Crop' }).click();
+    await expect(page.locator('#tools [aria-current]')).toHaveText('Resize & Crop');
+    await share([photo('6.jpg'), photo('7.jpg')], 'resize');
+    await expect(page.locator('.crop-line')).toHaveText(/^Crop 16 × 32, kept as it was · JPEG/);
+    await expect(tiles(page)).toHaveCount(2);
+    await download(page, 'Download all (.zip)');
 
     // What a page that was closed too early has left behind.
     await page.evaluate(async () => (await caches.open(SharedImages.CACHE)).put('shared/old/0', new Response('old')));
@@ -315,6 +326,11 @@ test('offers to install, and opens files as an app', async ({ page }) => {
   await expect(page.locator('#image-name')).toHaveText('1.jpg');
   const toast = page.locator('#toast');
   await expect(toast).toHaveText('2 images added. 1 file could not be read.');
+  // Into the tool that is open.
+  await page.getByRole('link', { name: 'Resize & Crop' }).click();
+  await launch(['4.jpg', 'gone.jpg', '5.jpg']);
+  await expect(tiles(page)).toHaveCount(5);
+  await expect(page).toHaveURL(/#resize$/);
   await launch([]); // The app was only started.
   await expect(toast).toHaveText('2 images added. 1 file could not be read.');
   await launch([], 'share');
@@ -329,7 +345,7 @@ test('the installed app begins with the tool used last, a tab with Convert', asy
     await where.goto('about:blank');
     await where.goto(hash);
     await expect(where).toHaveURL(new RegExp(`#${tool}$`));
-    await expect(where.locator('#tools [aria-current]')).toHaveText(tool, { ignoreCase: true });
+    await expect(where.locator('#tools [aria-current]')).toHaveText(new RegExp(`^${tool}`, 'i'));
   };
   await begins(app, '', 'convert');
   await app.getByRole('link', { name: 'Compress' }).click();
@@ -343,6 +359,10 @@ test('the installed app begins with the tool used last, a tab with Convert', asy
   await begins(page, '', 'convert');
   await expect(page.locator('#intro-note')).toHaveText('Images are converted on this device. The app never uploads them.');
   await begins(app, '', 'compress');
+  await app.getByRole('link', { name: 'Resize & Crop' }).click();
+  await expect(app.locator('#intro-note')).toHaveText(/^Images are cut and resized on this device/);
+  await begins(app, '', 'resize');
+  await begins(page, '', 'convert');
   await page.locator('#files').setInputFiles(photo('1.jpg'));
   await expect(doneTiles(page)).toHaveCount(1);
   await begins(app, '', 'convert');

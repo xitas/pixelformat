@@ -1,6 +1,6 @@
 'use strict';
 
-// Updates a saved copy of version 1.0.0, which could only convert, to this version.
+// Updates saved copies of the versions before, which had fewer tools, to this version.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,13 +23,17 @@ function filesOf(tag) {
   }
 }
 
-const files = filesOf('v1.0.0');
+for (const [version, missing] of [['1.0.0', 'Compress'], ['1.1.0', 'Resize & Crop']]) {
+  const files = filesOf(`v${version}`);
+  const skip = !files && `The tag v${version} is not in this copy of the repository`;
+  test(`an installed copy of ${version} updates, keeps its settings, and has three tools offline`, { timeout: 60_000, skip }, (t) => update(t, version, missing, files));
+}
 
-test('an installed copy of 1.0.0 updates, keeps its settings, and has both tools offline', { timeout: 60_000, skip: !files && 'The tag v1.0.0 is not in this copy of the repository' }, async (t) => {
+async function update(t, version, missing, files) {
   const site = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelstudio-update-'));
   for (const name of files) {
     fs.mkdirSync(path.dirname(path.join(site, name)), { recursive: true });
-    fs.writeFileSync(path.join(site, name), git('show', `v1.0.0:${name}`));
+    fs.writeFileSync(path.join(site, name), git('show', `v${version}:${name}`));
   }
   const server = createServer(site);
   const url = await listen(server);
@@ -44,6 +48,7 @@ test('an installed copy of 1.0.0 updates, keeps its settings, and has both tools
   // As in a window of the installed app.
   await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
   const add = () => page.locator('#files').setInputFiles(grainyPicture());
@@ -51,20 +56,28 @@ test('an installed copy of 1.0.0 updates, keeps its settings, and has both tools
 
   await page.goto(url);
   await page.locator('#pill-offline').waitFor();
-  assert.match(await page.locator('#tools').textContent(), /Compress soon/);
+  const isMissing = async () => (await page.locator('#tools').textContent()).includes(`${missing} soon`);
+  assert.ok(await isMissing());
   await add();
   await page.locator('label', { has: page.getByRole('radio', { name: 'JPEG' }) }).click();
   await page.getByRole('slider', { name: 'Quality' }).fill('42');
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Light theme' }).click();
   await result(/^JPEG · /);
+  const hasCompress = missing !== 'Compress';
+  if (hasCompress) {
+    await page.getByRole('link', { name: 'Compress' }).click();
+    await page.locator('label', { has: page.getByRole('radio', { name: 'Lossless' }) }).click();
+    await result(/^(PNG|Already small)(?!.*colors)/);
+    await page.getByRole('link', { name: 'Convert' }).click();
+  }
 
   for (const name of APP) fs.cpSync(path.join(ROOT, name), path.join(site, name), { recursive: true });
   await page.goto(url);
   await page.locator('#update-bar').waitFor();
-  assert.match(await page.locator('#tools').textContent(), /Compress soon/, 'the old version runs until Reload');
+  assert.ok(await isMissing(), 'the old version runs until Reload');
   await page.getByRole('button', { name: 'Reload' }).click();
-  await page.getByRole('link', { name: 'Compress' }).waitFor();
+  await page.getByRole('link', { name: 'Resize & Crop' }).waitFor();
   assert.equal(new URL(page.url()).hash, '#convert');
 
   await page.waitForFunction(async () => (await caches.keys()).length === 1);
@@ -77,13 +90,16 @@ test('an installed copy of 1.0.0 updates, keeps its settings, and has both tools
   assert.equal(await page.getByRole('slider', { name: 'Quality' }).inputValue(), '42');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
   await page.getByRole('link', { name: 'Compress' }).click();
-  await result(/^PNG · .* colors$/);
+  await result(hasCompress ? /^(PNG|Already small)(?!.*colors)/ : /^PNG · .* colors$/);
+  await page.getByRole('link', { name: 'Resize & Crop' }).click();
+  await page.locator('label', { has: page.getByRole('radio', { name: '1:1' }) }).click();
+  await page.locator('.crop-line').filter({ hasText: /^Crop (\d+) × \1, saved as .* PNG · .*KB/ }).waitFor();
   // Closed and opened again.
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto('about:blank');
   await page.goto(url);
-  assert.equal(new URL(page.url()).hash, '#compress');
+  assert.equal(new URL(page.url()).hash, '#resize');
   await add();
-  await result(/^PNG · .* colors$/);
+  await page.locator('.crop-line').filter({ hasText: / PNG · / }).waitFor();
   assert.deepEqual(problems, []);
-});
+}

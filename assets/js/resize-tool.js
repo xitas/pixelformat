@@ -5,10 +5,6 @@
 // belong to one image. What belongs to one is kept while it is open. See tools.js for
 // what a tool is, resize-choices.js for the settings, and crop.js for the math.
 const ResizeTool = (() => {
-  // Until it is released.
-  const HOSTS = ['localhost', '127.0.0.1'];
-  const isOffered = (hostname) => HOSTS.includes(hostname);
-
   const THUMBNAIL = 160;
   const SHOWN = 2000; // The longest side of the copy that is shown, in pixels.
   const COPIES = 3; // How many of these are kept.
@@ -684,8 +680,8 @@ const ResizeTool = (() => {
       ['Open or close the common sizes, when focused', 'Enter', 'Esc'],
       ['Move in the list of common sizes', '↑', '↓', 'Home', 'End'],
     ],
-    settingsPanel, process, describeResult, totals, isOffered, namesOf, lineOf, smallerText,
+    settingsPanel, process, describeResult, totals, namesOf, lineOf, smallerText,
   };
 })();
 
-if (ResizeTool.isOffered(window.location?.hostname)) Tools.register(ResizeTool);
+Tools.register(ResizeTool);

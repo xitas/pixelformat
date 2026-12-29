@@ -475,18 +475,6 @@ test('undoes and redoes in one order, across images', async ({ page }) => {
   await expect(tiles).toHaveCount(2);
 });
 
-test('is still to come at any other address', async ({ page }) => {
-  // The page of this server, as if it was on another one.
-  await page.route('http://pixelstudio.example/**', async (route) => {
-    const { pathname } = new URL(route.request().url());
-    await route.fulfill({ response: await route.fetch({ url: new URL(pathname, test.info().project.use.baseURL).href }) });
-  });
-  await page.goto('http://pixelstudio.example/pixelstudio/#resize');
-  await expect(page.getByRole('button', { name: /^Resize & Crop soon/ })).toBeVisible();
-  await expect(page.locator('#toast')).toHaveText('Resize & Crop is not available yet. It comes in a later version.');
-  await expect(page).toHaveURL(/#convert$/);
-});
-
 test('works on phones with fingers', async ({ browser, browserName, baseURL }) => {
   test.skip(browserName === 'firefox', 'It can’t play a phone');
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
