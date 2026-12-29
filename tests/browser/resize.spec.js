@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 const { checkSizes, fixture, parts, watch } = require('./parts.js');
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
-const { png } = require('../../tools/make-fixtures.js');
+const { chunk, png } = require('../../tools/make-fixtures.js');
 
 const { Cleaner, Formats, Metadata } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Zip', 'Cleaner']);
 
@@ -147,6 +147,146 @@ test('crops by keyboard and by numbers, without changing the image', async ({ pa
   // What makes no sense is put back.
   await enter(page, { X: '', 'Crop width': 0 });
   expect(await frameOf(page)).toEqual([29, 1, 1, 79]);
+});
+
+test('says each change once and briefly', async ({ page }) => {
+  const { button, choose, field, frame, tiles } = own(page);
+  await page.addInitScript(() => {
+    window.said = [];
+    // All that a screen reader would read out by itself.
+    new MutationObserver((changes) => {
+      for (const node of new Set(changes.map(({ target }) => (target.closest ? target : target.parentElement)?.closest('[aria-live], [role="status"], [role="alert"], output')))) {
+        const text = node?.checkVisibility() ? node.textContent.replaceAll('\u00a0', '') : '';
+        if (text) window.said.push(text);
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await start(page, places(), places('second.png'));
+  await expect.poll(() => page.evaluate(() => said.at(-1))).toMatch(/^places\.png: kept as it was, 200 × 150, /);
+  const says = async (change, ...texts) => {
+    await page.evaluate(() => (said.length = 0));
+    await change();
+    await expect.poll(() => page.evaluate(() => said)).toEqual(texts);
+    // Also not once more when the result is there.
+    await expect(own(page).line).toHaveText(/ [KM]?B$| bytes$/);
+    await expect(page.locator('.thumb[data-state="working"]')).toHaveCount(0);
+    expect(await page.evaluate(() => said)).toEqual(texts);
+  };
+  const press = (...keys) => async () => {
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  await says(() => button('Turn right').click(), 'Turned right. Crop 150 by 200 pixels');
+  await says(() => button('Flip').click(), 'Flipped');
+  await frame.focus();
+  await says(press('Alt+ArrowLeft', 'Alt+ArrowLeft', 'Alt+ArrowLeft'), 'Crop 147 by 200 pixels, 0 from the left and 0 from the top');
+  await says(press('Shift+ArrowRight'), 'Crop 147 by 200 pixels, 3 from the left and 0 from the top');
+  await says(press('Control+z'), 'Undone: Frame moved');
+  await says(press('Control+z'), 'Undone: Frame resized');
+  await says(press('Control+y'), 'Redone: Frame resized');
+  // The controls say what they are set to.
+  await says(() => choose('1:1'), 'Crop 148 by 148 pixels');
+  await says(async () => {
+    await choose('Pixels'); // Changes nothing, as small images are not enlarged.
+    await field('Width').fill('100');
+  }, 'Crop 148 by 148 pixels, saved as 100 by 100');
+  await says(async () => {
+    await button('Common sizes').click();
+    await page.getByRole('option', { name: /^Square post/ }).click();
+  }, 'Crop 148 by 148 pixels');
+  await says(async () => {
+    await choose('This image');
+    await button('Use these for all images').click();
+  }, 'Shape and size used for all images');
+  await says(() => button('Reset').click(), 'Reset. Crop 150 by 150 pixels');
+  await says(() => tiles.nth(1).click(), expect.stringMatching(/^second\.png: crop 150 × 150, /));
+});
+
+// How well two colors, [red, green, blue], can be told apart: 1 to 21.
+const contrast = (...colors) => {
+  const [dark, light] = colors.map((color) => color.map((value) => (value <= 10 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4)))
+    .map(([red, green, blue]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue).sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+test('shows the handles on white, black and busy pictures', async ({ page }) => {
+  const noise = (x, y) => (Math.imul(x * 374761393 + y * 668265263, 1274126177) >>> 8) & 255;
+  const PICTURES = { white: () => [255, 255, 255, 255], black: () => [0, 0, 0, 255], busy: (x, y) => [noise(x, y), noise(y, x + 7), noise(x + 5, y), 255] };
+  await start(page, ...Object.entries(PICTURES).map(([name, at]) => ({ name: `${name}.png`, mimeType: 'image/png', buffer: png({ width: 300, height: 200, at }) })));
+  for (const colorScheme of ['dark', 'light']) {
+    await page.emulateMedia({ colorScheme });
+    for (const [i, name] of Object.keys(PICTURES).entries()) {
+      await own(page).tiles.nth(i).click();
+      await expect(own(page).line).toHaveText(/ bytes$| KB$/);
+      const { x, y, width, height } = await page.locator('.crop-sheet').boundingBox();
+      const shot = (await page.screenshot()).toString('base64');
+      for (const [left, top] of [[0, 0], [0.5, 0], [1, 0], [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]]) {
+        // A row of pixels through the mark, from what is beside it on the left to that
+        // on its right.
+        const across = await page.evaluate(async ([base64, fromX, fromY]) => {
+          window.shot = window.shot?.base64 === base64 ? window.shot : { base64, image: await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))])) };
+          const context = Object.assign(document.createElement('canvas'), { width: 25, height: 1 }).getContext('2d');
+          context.drawImage(window.shot.image, -fromX, -fromY);
+          const { data } = context.getImageData(0, 0, 25, 1);
+          return Array.from({ length: 25 }, (_, i) => [...data.slice(i * 4, i * 4 + 3)]);
+        }, [shot, Math.round(x + width * left) - 12, Math.round(y + height * top) + 3]);
+        const [mark, beside] = [across.slice(5, 20), [across[0], across[1], across[23], across[24]]];
+        for (const color of beside) expect(Math.max(...mark.map((each) => contrast(each, color))), `${name}, ${colorScheme}, ${left} ${top}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  }
+});
+
+test('tells what is wrong with damaged files, and takes odd sizes and names', async ({ page, browserName }) => {
+  test.slow(browserName === 'firefox');
+  const { add, button, download, line, tiles } = own(page);
+  const { buffer: whole } = places();
+  // Files whose first bytes say another size.
+  const sized = (width, height) => {
+    const facts = Buffer.from(whole.subarray(16, 29));
+    facts.writeUInt32BE(width, 0);
+    facts.writeUInt32BE(height, 4);
+    return Buffer.concat([whole.subarray(0, 8), chunk('IHDR', facts), whole.subarray(33)]);
+  };
+  const wideGif = Buffer.from(fixture('animated.gif').buffer);
+  wideGif.writeUInt16LE(65535, 6);
+  wideGif.writeUInt16LE(65535, 8);
+  const long = (width, height) => png({ width, height, at: (x, y) => [x & 255, y & 255, 0, 255] });
+  const FILES = [
+    ['cut.png', whole.subarray(0, 20_000), /^Crop 200 × 150, /],
+    ['start.png', whole.subarray(0, 33), 'This PNG file is damaged and can’t be opened.'],
+    ['empty.png', Buffer.alloc(0), 'This file is empty.'],
+    ['huge.png', sized(60_000, 60_000), 'This image has 60000 × 60000 pixels, which is too large to open.'],
+    ['zero.png', sized(0, 150), 'This PNG file is damaged and can’t be opened.'],
+    ['more.png', sized(400, 300), /^Crop 400 × 300, /],
+    ['wide.gif', wideGif, 'This image has 65535 × 65535 pixels, which is too large to open.'],
+    ['wide.png', long(12_000, 1), /^Crop 12000 × 1, /],
+    ['tall.png', long(1, 12_000), /^Crop 1 × 12000, /],
+    ['../../up.png', whole, /^Crop /],
+    ['CON.png', whole, /^Crop /],
+    ['a:b?*"<>|.png', whole, /^Crop /],
+    ['\u202egnp.exe.png', whole, /^Crop /],
+    [`${'x'.repeat(300)}.png`, whole, /^Crop /],
+    ['<img src=x onerror=ran=1>.png', whole, /^Crop /],
+  ];
+  await page.goto('#resize');
+  await add(...FILES.map(([name, buffer]) => ({ name, mimeType: '', buffer })));
+  await expect(tiles).toHaveCount(FILES.length);
+  await tiles.first().click();
+  for (const [name, , expected] of FILES) {
+    if (typeof expected === 'string') await expect(page.locator('.compare-message'), name).toContainText(expected);
+    else await expect(line, name).toHaveText(expected);
+    if (name === 'cut.png') await expect(page.locator('#image-notes')).toContainText('The end of this file is missing');
+    if (name === 'more.png') await expect(page.locator('#image-notes')).toHaveText('This file is damaged, so parts of the image are missing.');
+    // Not by a click, as only the small pictures nearby are on the page.
+    if (name !== FILES.at(-1)[0]) await page.keyboard.press('ArrowRight');
+  }
+  await button('Turn right').click();
+  const names = readZip((await download('Download all (.zip)')).bytes).map(({ name }) => name);
+  expect(names).toHaveLength(10);
+  for (const name of names) expect(name).toMatch(/^(?!\.|con\.)[^\\/:*?"<>|\u202e]{1,250}$/i);
+  expect(await page.evaluate(() => [typeof ran, document.querySelectorAll('img[onerror]').length])).toEqual(['undefined', 0]);
+  // Firefox writes about damaged files to the console.
+  page.problems = page.problems.filter((text) => !/Image corrupt or truncated|JSHandle/.test(text));
 });
 
 test('turns, flips and straightens', async ({ page }) => {

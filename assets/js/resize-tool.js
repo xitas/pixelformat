@@ -88,7 +88,13 @@ const ResizeTool = (() => {
     return `${isCertain ? '' : 'At least '}${count} of ${Labels.count(total, 'image')} ${are} smaller than this size, so ${what}.`;
   }
 
-  const placeText = ({ x, y, width, height }) => `Crop ${width} by ${height} pixels, ${x} from the left and ${y} from the top`;
+  // For screen readers: "Crop 3143 by 3143 pixels, saved as 1080 by 1080".
+  function outcomeOf({ frame, size }, hasPlace) {
+    const words = [`Crop ${frame.width} by ${frame.height} pixels`];
+    if (hasPlace) words.push(`${frame.x} from the left and ${frame.y} from the top`);
+    else if (size.width !== frame.width || size.height !== frame.height) words.push(`saved as ${size.width} by ${size.height}`);
+    return words.join(', ');
+  }
 
   // ===== Copies to show =====
 
@@ -225,14 +231,16 @@ const ResizeTool = (() => {
     const common = makeCommon();
     const mayEnlarge = make('input', { type: 'checkbox' });
     const enlarge = make('label', { class: 'check' }, mayEnlarge, 'Allow enlarging');
-    const sizeNote = make('p', { class: 'note small', role: 'status' });
+    const sizeNote = make('p', { class: 'note small', id: 'resize-size-note' });
+    for (const { input } of [width, height, longest, percent]) input.setAttribute('aria-describedby', sizeNote.id);
+    mayEnlarge.setAttribute('aria-describedby', sizeNote.id);
     const sizes = radios('size', Object.entries(SIZES), 'halves');
     const size = make('fieldset', { class: 'part' }, make('legend', {}, 'Size'), sizes, pixels, longest.node, percent.node, common.node, enlarge, sizeNote);
 
     const uses = radios('use', [['own', 'This image'], ['all', '']]);
     const useNote = make('p', { class: 'note small' });
     const share = textButton('Use these for all images', () => {
-      if (image) commit(ResizeChoices.shareOwn(state, image), { text: 'Shape and size used for all images' });
+      if (image) commit(ResizeChoices.shareOwn(state, image), { text: 'Shape and size used for all images', isSpoken: true });
       uses.querySelector('[value="all"]').focus(); // The button is gone now.
     });
     const use = make('fieldset', { class: 'part use' }, make('legend', {}, 'Use this for'), uses, make('p', { class: 'note small' }, 'Each image keeps its own frame. Drag to move it.'), useNote, share);
@@ -450,8 +458,7 @@ const ResizeTool = (() => {
     function show(next, result, error, isPaused) {
       latest = { result, error, isPaused };
       if (next !== image) {
-        clearTimeout(timer);
-        isMoving = false;
+        rest();
         small.stop();
         image = next;
         copy = null;
@@ -534,12 +541,23 @@ const ResizeTool = (() => {
     let timer = 0;
     let keyGroup = {}; // For steps by keys and on sliders, until there is a pause.
     let isMoving = false; // Until there is a pause as well.
-    function announceSoon(before = '') {
+    let lastOutcome = null; // Before the first change since the last pause.
+    function rest() {
+      clearTimeout(timer);
+      keyGroup = {};
+      isMoving = false;
+      lastOutcome = null;
+    }
+
+    // One message for all changes until there is a pause: `text` for what no control
+    // says itself, and what became of the crop, if anything did.
+    function announceSoon(text, hasPlace) {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        keyGroup = {};
-        isMoving = false;
-        if (copy) Dom.announce(`${before && `${before}. `}${placeText(planOf().frame)}`);
+        const outcome = copy ? outcomeOf(planOf(), hasPlace) : null;
+        const words = [text, outcome !== lastOutcome && outcome].filter(Boolean);
+        rest();
+        if (words.length) Dom.announce(words.join('. '));
         small.next();
       }, CALM_MS);
     }
@@ -555,29 +573,41 @@ const ResizeTool = (() => {
       host.refresh();
     }
 
-    // One step. Those with the same `group` are one together.
-    function commit(next, { text, group = null, isMoving = false, isForced = true }) {
-      if (next === state) return;
-      const before = state;
-      restore(next, { isMoving, isForced });
-      host.steps.add({ text, image: next.shared === before.shared ? image : null, group, undo: () => restore(before), redo: () => restore(next) });
-      renderSteps();
+    // What belongs to images that are gone for good.
+    function forget() {
+      state = ResizeChoices.start(state.shared);
+      small.clear();
     }
 
-    function setEdit(edit, text, { group = null, isForced = true } = {}) {
+    // One step. Those with the same `group` are one together. `isSpoken` is for buttons,
+    // as what they did is said by nothing else, and `hasPlace` for a frame that moved.
+    function commit(next, { text, group = null, isMoving = false, isForced = true, isSpoken = false, hasPlace = false }) {
+      if (next === state) return;
+      const before = state;
+      if (copy) lastOutcome ??= outcomeOf(planOf(), hasPlace);
+      restore(next, { isMoving, isForced });
+      const goTo = (then) => {
+        rest(); // The step is read out instead.
+        restore(then);
+      };
+      host.steps.add({ text, image: next.shared === before.shared ? image : null, group, undo: () => goTo(before), redo: () => goTo(next) });
+      renderSteps();
+      announceSoon(isSpoken ? text : '', hasPlace);
+    }
+
+    function setEdit(edit, text, { group = null, ...options } = {}) {
       if (JSON.stringify(edit) === JSON.stringify(editOf(image))) return;
       // In some browsers opening a large file holds up the page for a moment.
       if (group && !isMoving) small.stop();
       isMoving = Boolean(group);
-      commit(ResizeChoices.withEdit(state, image, edit), { text, group, isForced });
-      announceSoon(group ? '' : text);
+      commit(ResizeChoices.withEdit(state, image, edit), { text, group, isSpoken: !group, ...options });
     }
 
     // A drag brings its own group.
     function setFrame(frame, group = keyGroup) {
       const before = planOf().frame;
       if (['x', 'y', 'width', 'height'].every((key) => frame[key] === before[key])) return;
-      setEdit(Crop.withFrame(copy, editOf(image), settings.shape, frame), frame.width === before.width && frame.height === before.height ? 'Frame moved' : 'Frame resized', { group });
+      setEdit(Crop.withFrame(copy, editOf(image), settings.shape, frame), frame.width === before.width && frame.height === before.height ? 'Frame moved' : 'Frame resized', { group, isSpoken: false, hasPlace: true });
     }
 
     function turn(quarters, text) {
@@ -593,7 +623,7 @@ const ResizeTool = (() => {
 
     function swapShape() {
       const text = 'Wide and tall swapped';
-      if (choice.shape !== 'free') setChoice(swapped(choice), { text });
+      if (choice.shape !== 'free') setChoice(swapped(choice), { text, isSpoken: true });
       else if (copy) {
         const { frame } = planOf();
         const edit = editOf(image);
@@ -659,7 +689,7 @@ const ResizeTool = (() => {
     }
 
     render({ isForced: true });
-    return { node: make('div', { class: 'parts' }, tabs, ...groups.map(({ node }) => node)), stage, settings, show, tiles, hasTabs: true };
+    return { node: make('div', { class: 'parts' }, tabs, ...groups.map(({ node }) => node)), stage, settings, show, tiles, forget, hasTabs: true };
   }
 
   return {

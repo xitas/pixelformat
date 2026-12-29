@@ -69,3 +69,17 @@ test('takes a copy that was made for something else', async () => {
   small.want(images.slice(0, 1));
   assert.deepEqual([asked(), small.of(images[0])], [[], copy]);
 });
+
+test('lets go of all pixels, and opens them again when needed', async () => {
+  const { small, end } = start();
+  small.want([images[0]]);
+  await end();
+  small.of(images[0]);
+  await turn();
+  assert.ok(small.of(images[0]));
+  small.want([images[1]]);
+  small.clear();
+  assert.deepEqual([small.working(), small.of(images[0])], [null, null]);
+  await turn();
+  assert.equal(small.of(images[0]).canvas, 'canvas of a');
+});

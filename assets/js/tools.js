@@ -24,7 +24,8 @@
 //                      and of(image), which returns { picture, text, isMarked } for
 //                      one: a canvas or null, words for screen readers or null, and
 //                      whether it has a mark. `hasTabs` when the panel has tabs of its
-//                      own on phones, and so all of it is always there.
+//                      own on phones, and so all of it is always there. `forget`, called
+//                      when all images were removed and none can be brought back.
 //                      The host has images(), learn(image, result) for facts and a
 //                      `thumbnail` that were found besides, hasRoom(image) for work in
 //                      the background, which tells whether that fits beside what the
@@ -50,7 +51,9 @@
 //                      given as { png: true, … }.
 //   isLazy             optional: only the chosen image is worked on, and the others
 //                      when they are downloaded
-//   hasSteps           optional: what is done in it can be undone, step by step
+//   hasSteps           optional: what is done in it can be undone, step by step.
+//                      Only the first result of an image is read out, so the tool
+//                      says itself what a change did
 //   shortcuts          optional: more rows for the list of shortcuts
 //   zoomNote           optional: "check quality", a reason to look at 100%
 //   elsewhere          optional: the id of the tool for images that this one can't
