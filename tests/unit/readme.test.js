@@ -39,8 +39,8 @@ test('pictures of the app are in media/, described and small', () => {
     if (name !== 'social-preview.png') assert.ok(paths.includes(`media/${name}`), `${name} is not used`);
     const bytes = fs.readFileSync(path.join(ROOT, 'media', name));
     if (name.endsWith('.gif')) {
-      assert.ok(bytes.length < 2048 * KB, `${name} is ${bytes.length} bytes`);
-      assert.ok(bytes.readUInt16LE(6) <= 720, `${name} is too wide`);
+      assert.ok(bytes.length < 5000 * KB, `${name} is ${bytes.length} bytes`);
+      assert.ok(bytes.readUInt16LE(6) <= 1000, `${name} is too wide`);
     } else assert.ok(bytes.length < 300 * KB, `${name} is ${bytes.length} bytes`);
   }
   const social = fs.readFileSync(path.join(ROOT, 'media', 'social-preview.png'));
@@ -67,6 +67,8 @@ test('every command exists, and every command is described', () => {
 test('the table of shortcuts has every one of the list in the app', () => {
   const list = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'shortcuts.js'), 'utf8').match(/const LIST = \[([^]*?)\n {2}\];/)[1];
   const actions = [...list.matchAll(/^ {4}\['([^']+)'/gm)].map(([, action]) => action);
-  assert.ok(actions.length > 8);
+  const tool = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'resize-tool.js'), 'utf8').match(/shortcuts: \[([^]*?)\n {4}\],/)[1];
+  actions.push(...[...tool.matchAll(/^ {6}\['([^']+)'/gm)].map(([, action]) => action));
+  assert.ok(actions.length > 16);
   for (const action of actions) assert.ok(readme.includes(`| ${action} |`), action);
 });

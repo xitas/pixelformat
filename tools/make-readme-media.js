@@ -5,10 +5,12 @@
 //   media/hero-light.png, media/hero-dark.png     a picture beside its converted copy
 //   media/batch-light.png, media/batch-dark.png   a batch while it works
 //   media/compress-light.png, media/compress-dark.png   photos that fit a file size
-//   media/phone-light.png, media/phone-dark.png   the same as the first on a phone
+//   media/resize-light.png, media/resize-dark.png   a photo with a frame to crop it
+//   media/phone-light.png, media/phone-dark.png   Resize & Crop on a phone
 //   media/demo.gif   images are dropped → the divider is dragged → another format
 //                    and quality are chosen → in Compress, all are made to fit a
-//                    file size → the ZIP file is downloaded
+//                    file size → in Resize & Crop, all get a shape and a size, and
+//                    one its own frame → the ZIP file is downloaded
 //
 // The photos are drawn by tools/pictures.js. The same on every run: reduced motion
 // and no service worker. The pictures are for the README only; the app never loads
@@ -23,7 +25,7 @@ const { drawPhotos } = require('./pictures.js');
 const { createServer, listen } = require('./serve.js');
 
 const OUTPUT = path.join(__dirname, '..', 'media');
-const DEMO_WIDTH = 720;
+const DEMO = { width: 1000, height: 660 }; // Not made smaller, so that its text can be read.
 const NAMES = ['evening-lake.jpg', 'green-hills.jpg', 'sunset.png', 'meadow.jpg', 'night.png', 'first-light.jpg', 'valley.jpg', 'red-sky.png'];
 const JPEGS = NAMES.map((name) => name.replace('.png', '.jpg'));
 
@@ -76,6 +78,14 @@ const draw = (page, count, { grain = 0, names = NAMES } = {}) => page.evaluateHa
 const allDone = (page, count) => page.locator('.strip-side .totals').filter({ hasText: `${count} images · ` }).waitFor({ state: 'attached' });
 const choose = (page, name) => page.locator('label', { has: page.getByRole('radio', { name, exact: true }) });
 
+const cropped = (page, text) => page.locator('.crop-line').filter({ hasText: text }).waitFor();
+const smallOnes = (page, count) => page.waitForFunction((least) => document.querySelectorAll('.thumb-result').length >= least, count);
+async function fill(page, name, value) {
+  const field = page.getByRole('spinbutton', { name, exact: true });
+  await field.fill(String(value));
+  await field.press('Enter');
+}
+
 async function savePicture(browser, url, name, theme, options, steps) {
   const page = await openPage(browser, url, { colorScheme: theme, ...options });
   await steps(page);
@@ -114,24 +124,44 @@ function savePictures(browser, url) {
       await page.locator(':focus').blur();
       await page.locator('.compare-after').waitFor();
     }),
-    savePicture(browser, url, 'phone', theme, phone, async (page) => {
-      await page.evaluate(drag, ['drop', await draw(page, 8)]);
-      await allDone(page, 8);
-      await page.locator('.compare-after').waitFor();
+    savePicture(browser, `${url}#resize`, 'resize', theme, desktop, async (page) => {
+      await page.evaluate(drag, ['drop', await draw(page, 8, { grain: 1, names: JPEGS })]);
+      await choose(page, '3:2').click();
+      await choose(page, 'Longest side').click();
+      await fill(page, 'Longest side, in pixels', 1200);
+      await page.locator('.thumb').nth(2).click();
+      await cropped(page, /^Crop 1500 × 1000, saved as 1200 × 800 · JPEG · /);
+      await choose(page, 'This image').click();
+      await choose(page, '16:9').click();
+      await fill(page, 'Straighten, in degrees', 3);
+      await page.locator('.crop-frame').focus();
+      for (let i = 0; i < 24; i++) await page.keyboard.press('Alt+Shift+ArrowLeft');
+      for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight');
+      await cropped(page, /^Crop .* · JPEG · /);
+      await smallOnes(page, 8);
+      await page.locator(':focus').blur();
+      await page.locator('#tool-settings').evaluate((node) => (node.closest('.panel').scrollTop = 0));
+    }),
+    savePicture(browser, `${url}#resize`, 'phone', theme, phone, async (page) => {
+      await page.evaluate(drag, ['drop', await draw(page, 8, { grain: 1, names: JPEGS })]);
+      await cropped(page, / · JPEG · /);
+      await choose(page, '1:1').click();
+      await cropped(page, /^Crop 1000 × 1000, saved as .* · JPEG · /);
+      await smallOnes(page, 4);
     }),
   ]);
 }
 
 async function saveDemo(browser, url) {
-  const page = await openPage(browser, url, { viewport: { width: 1200, height: 750 }, colorScheme: 'light' }, [addPointer]);
+  const page = await openPage(browser, url, { viewport: DEMO, colorScheme: 'light' }, [addPointer]);
   const files = await draw(page, 6, { names: JPEGS });
   const frames = [];
   const shoot = async (delay) => {
     // The page draws at the next frame what the pointer did.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    frames.push({ pixels: png.shrink(png.decode(await page.screenshot()), DEMO_WIDTH), delay });
+    frames.push({ pixels: png.decode(await page.screenshot()), delay });
   };
-  let at = [1190, 640];
+  let at = [980, 600];
   // Moves the pointer in a few pictures, also with a button held down.
   const goTo = async ([x, y], steps = 6) => {
     const [fromX, fromY] = at;
@@ -156,7 +186,7 @@ async function saveDemo(browser, url) {
   await page.mouse.move(...at);
   await shoot(900);
   await page.evaluate(drag, ['dragover', files]);
-  await goTo([600, 330], 5);
+  await goTo([400, 300], 5);
   await shoot(400);
   await page.evaluate(drag, ['drop', files]);
   await allDone(page, 6);
@@ -202,6 +232,23 @@ async function saveDemo(browser, url) {
   await result(/ · quality \d+$/)();
   await allDone(page, 6);
   await shoot(1900);
+
+  await click(page.getByRole('link', { name: 'Resize & Crop' }), () => cropped(page, / · JPEG · /), 1100);
+  await click(choose(page, '1:1'), async () => {
+    await cropped(page, /^Crop 1000 × 1000, .* · JPEG · /);
+    await smallOnes(page, 6);
+  }, 1300);
+  const [frameX, frameY] = await middleOf(page.locator('.crop-frame'));
+  await goTo([frameX, frameY]);
+  await page.mouse.down();
+  await goTo([frameX + 70, frameY], 7);
+  await page.mouse.up();
+  await cropped(page, / · JPEG · /);
+  await shoot(1000);
+  const common = page.getByRole('button', { name: /^Common size/ });
+  await common.scrollIntoViewIfNeeded();
+  await click(common, async () => {}, 900);
+  await click(page.getByRole('option', { name: /^Profile photo/ }), () => cropped(page, /saved as 400 × 400 · JPEG · /), 1900);
 
   const download = page.waitForEvent('download');
   await click(page.locator('#download-all'), async () => {
