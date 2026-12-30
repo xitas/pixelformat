@@ -81,7 +81,7 @@ const PhotoReader = (function build() {
   const serve = (scope) => Pool.serve(scope, (job) => run(job, scope));
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Pool, Bytes, Tiff, Exif, Icc, Xmp, Iptc, Isobmff, JpegInfo, PngInfo, GifInfo, WebpInfo, TiffInfo, HeifInfo, FileInfo, PartReader, Previews, HiddenData, FileParts].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Pool, Bytes, Tiff, Exif, Icc, Xmp, Iptc, Isobmff, JpegInfo, PngInfo, GifInfo, WebpInfo, TiffInfo, HeifInfo, FileInfo, PartReader, Previews, HiddenData, FileParts, Groups, ExifEdit, XmpEdit, IptcEdit, PhotoParts, Inventory].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
   }
 

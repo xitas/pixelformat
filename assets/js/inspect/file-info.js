@@ -85,8 +85,10 @@ const FileInfo = (function build() {
   //   "structure", then any of "exif", "icc", "xmp", "iptc" and "text"
   // @param {() => (Promise|undefined)} [options.pause] awaited every so often in long
   //   loops, so work on the page's own thread can let the page respond
+  // @param {boolean} [options.keepsRaw] adds `raw`: { xmp, iptc }, the text of the XMP packet
+  //   and the bytes of the IPTC fields, or null
   // @returns {Promise<object>} structured metadata result
-  async function analyze(buffer, { onStep = null, pause = null } = {}) {
+  async function analyze(buffer, { onStep = null, pause = null, keepsRaw = false } = {}) {
     const bytes = new Uint8Array(buffer);
     const kind = detectFormat(bytes);
     if (!kind) {
@@ -197,6 +199,7 @@ const FileInfo = (function build() {
       out.height = out.height || null;
     }
 
+    if (keepsRaw) out.raw = { xmp: out.xmpString, iptc: out.iptcBytes ?? null };
     // Internal parse state is not part of the public result.
     delete out.textSkipped;
     delete out.step;
