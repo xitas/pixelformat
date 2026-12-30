@@ -84,6 +84,14 @@ test('adding, converting, compressing, cropping, inspecting and downloading neve
   for (const summary of await page.locator('summary').all()) await summary.click();
   await page.getByRole('button', { name: /^Show the older/ }).click();
   await button('Zoom in').click();
+  await page.getByRole('searchbox').fill('sample');
+  await download('Download this image');
+  await button('Compare with…').click();
+  await page.getByRole('dialog').getByRole('button').nth(1).click();
+  await expect(page.locator('.comparison')).toContainText(MARKUP); // As text.
+  await button('Back to the report').click();
+  await button('Export').click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: /^CSV/ }).click()]);
   await button('More actions').click();
   await button('Keyboard shortcuts').or(page.locator('#menu-shortcuts')).first().click();
   await page.keyboard.press('Escape');
