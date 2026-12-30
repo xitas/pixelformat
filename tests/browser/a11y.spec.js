@@ -4,7 +4,8 @@
 // walk with only the keyboard, the focus after dialogs, and 200% zoom.
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { fixture, grainyPicture, photos, largePicture, parts } = require('./parts.js');
+const { asPublicSite, fixture, grainyPicture, photos, largePicture, parts } = require('./parts.js');
+const { heic, lake, plain } = require('./inspect-files.js');
 const { readZip } = require('../read-images.js');
 
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -214,13 +215,42 @@ async function resizeScreens(page, check, { isPhone }) {
   await check('stopped while making the others');
 }
 
+async function inspectScreens(page, check) {
+  const { add, tiles, button } = parts(page);
+  await expect(page.locator('#can-open')).toContainText('HEIC');
+  await check('empty page');
+  await add(await lake(page), plain(), heic(), TEXT);
+  await expect(page.locator('.report-counts')).toHaveText('3 High, 2 Medium');
+  await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+  await check('a report');
+  for (const summary of await page.locator('summary').all()) await summary.click();
+  await button('Show the older version beside the picture').click();
+  await expect(page.locator('.pair img')).toHaveCount(2);
+  await check('everything open');
+  await tiles.nth(1).click();
+  await expect(page.locator('.nothing')).toBeVisible();
+  await check('nothing found');
+  await tiles.nth(2).click();
+  await expect(page.locator('.report-picture')).toHaveText(/^This browser can’t show HEIC/);
+  await check('without a picture');
+  await tiles.nth(3).click();
+  await expect(page.locator('.compare-message')).toBeVisible();
+  await check('a file that is no image');
+  await page.evaluate(() => {
+    document.getElementById('load').hidden = document.getElementById('load-again').hidden = false;
+    document.getElementById('load-text').textContent = 'Inspect couldn’t be loaded.';
+  });
+  await check('code that could not be loaded');
+}
+
 for (const theme of ['dark', 'light']) {
   for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
-    test(`axe: every screen ${name}, ${theme}`, async ({ page }) => {
+    test(`axe: every screen ${name}, ${theme}`, async ({ page, baseURL }) => {
       const problems = [];
       await page.addInitScript((choice) => localStorage.setItem('pixelstudio.theme', JSON.stringify(choice)), theme);
       await page.setViewportSize(size);
-      await page.goto('#inspect'); // Also a message, as this tool is not there yet.
+      // Also a message, as this tool is not there yet.
+      await page.goto(`${await asPublicSite(page, baseURL)}#inspect`);
       await expect(page.locator('#toast')).toBeVisible();
       await eachScreen(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);
@@ -243,6 +273,17 @@ for (const theme of ['dark', 'light']) {
       await page.setViewportSize(size);
       await page.goto('#resize');
       await resizeScreens(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
+    test(`axe: Inspect ${name}, ${theme}`, async ({ page }) => {
+      const problems = [];
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize(size);
+      await page.goto('#inspect');
+      await inspectScreens(page, (where) => audit(page, where, problems));
       expect(problems).toEqual([]);
     });
   }
@@ -280,6 +321,34 @@ for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) 
     expect(looks.flat(), where).toEqual([]);
   }, { isPhone: size === PHONE });
   expect(problems).toEqual([]);
+});
+
+test('Inspect in high contrast, and with only the keyboard', async ({ page }) => {
+  const problems = [];
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.setViewportSize(DESKTOP);
+  await page.goto('#inspect');
+  // The colors are those of the system, and axe looks at the ones they replace.
+  await inspectScreens(page, (where) => audit(page, where, problems, { 'color-contrast': { enabled: false } }));
+  expect(problems).toEqual([]);
+
+  await page.reload();
+  const { add, button } = parts(page);
+  await add(await lake(page));
+  await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+  expect(await page.getByRole('heading').allTextContents()).toEqual(['PixelStudio', 'mountain-lake.jpg', 'What this photo reveals', 'Picture and camera', expect.stringMatching(/^Why /), 'What would help']);
+  await expect(page.locator('ul.findings')).toHaveRole('list');
+  const tabTo = tabber(page);
+  await tabTo(button('Remove mountain-lake.jpg'));
+  for (const target of [page.getByRole('region', { name: 'Report' }), page.locator('.map-picture'), button('Zoom in'), button('Zoom out'), button('Copy the coordinates 46.600000, 7.900000'), page.getByRole('link', { name: 'Open in OpenStreetMap' }), button('Show the older version beside the picture')]) {
+    await page.keyboard.press('Tab');
+    await expect(target).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pair')).toBeVisible();
+  await tabTo(page.locator('summary').first());
+  await page.keyboard.press('Enter');
+  await expect(page.locator('details').first()).not.toHaveAttribute('open'); // It was open from before.
 });
 
 // Presses Tab until something has the focus.

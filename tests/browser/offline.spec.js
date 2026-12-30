@@ -6,6 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
 const { checkSizes } = require('./parts.js');
+const { lake } = require('./inspect-files.js');
 const { createServer, listen } = require('../../tools/serve.js');
 const { compute, write } = require('../../tools/sw-version.js');
 const { readZip } = require('../read-images.js');
@@ -80,7 +81,7 @@ test('works offline and updates only when asked', async ({ page, context, browse
     await openSaved(page, url);
     await expect.poll(() => cacheNames(page)).toEqual([shellCache]);
 
-    await test.step('offline, images are converted, cropped and downloaded', async () => {
+    await test.step('offline, images are converted, cropped, inspected and downloaded', async () => {
       await connect(false);
       const before = requests.length;
       await page.reload();
@@ -94,6 +95,12 @@ test('works offline and updates only when asked', async ({ page, context, browse
       await page.locator('label', { has: page.getByRole('radio', { name: '1:1' }) }).click();
       await expect(page.locator('.crop-line')).toHaveText(/^Crop 16 × 16, saved as 16 × 16 · JPEG/);
       expect(readZip((await download(page, 'Download all (.zip)')).bytes).map((file) => file.name)).toEqual(['1.jpg', '2.jpg']);
+      // Its code was never needed before.
+      await page.getByRole('link', { name: 'Inspect' }).click();
+      await page.locator('#files').setInputFiles(await lake(page));
+      await page.locator('#strip .thumb').last().click();
+      await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+      await button(page, 'Remove mountain-lake.jpg').click();
       await page.getByRole('link', { name: 'Convert' }).click();
       expect(requests.length).toBe(before);
       await connect(true);

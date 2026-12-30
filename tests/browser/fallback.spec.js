@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const { fixture, largePicture, parts, watch } = require('./parts.js');
+const { lake } = require('./inspect-files.js');
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
 
@@ -76,6 +77,14 @@ test('converts on the page and draws on canvases where blob: addresses are refus
   expect([one.name, Formats.detect(one.bytes).type]).toEqual(['photo.png', 'png']);
   const zip = await download('Download all (.zip)');
   expect(readZip(zip.bytes).map(({ name }) => name)).toEqual(['photo.png', 'picture.png', 'large.png']);
+
+  await page.getByRole('link', { name: 'Inspect' }).click();
+  await add(await lake(page));
+  await tiles.last().click();
+  await expect(page.locator('.report-counts')).toHaveText('3 High, 2 Medium');
+  await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+  await page.getByRole('button', { name: /^Show the older/ }).click();
+  await expect.poll(() => page.locator('.pair canvas').evaluateAll((all) => all.map(({ width, height }) => [width, height]))).toEqual([[160, 140], [1500, 1000]]);
   // Only what the stricter policy refused.
   expect(problems.filter((text) => !/Content[- ]Security[- ]Policy/i.test(text))).toEqual([]);
 });

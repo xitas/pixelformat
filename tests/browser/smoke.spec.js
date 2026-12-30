@@ -6,6 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect, devices } = require('@playwright/test');
 const { checkSizes, fixture, grainyPicture, photos, largePicture, parts, watch } = require('./parts.js');
+const { lake } = require('./inspect-files.js');
 const { loadScripts } = require('../unit/helpers.js');
 const { readZip } = require('../read-images.js');
 
@@ -244,6 +245,20 @@ test.describe('on an iPhone', () => {
   });
 });
 
+test('shows what a photo reveals', async ({ page }) => {
+  await page.goto('#inspect');
+  const { add, button } = parts(page);
+  await add(await lake(page), fixture('picture.tif'));
+  await expect(page.locator('.report-counts')).toHaveText('3 High, 2 Medium');
+  await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+  await expect.poll(() => page.locator('.report-picture img').evaluate(({ naturalWidth }) => naturalWidth)).toBe(1500);
+  await button('Show the older version beside the picture').click();
+  await expect(page.locator('.pair img')).toHaveCount(2);
+  await expect(parts(page).inState('read')).toHaveCount(2);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await checkSizes(page);
+});
+
 test('works opened from disk', async ({ page }) => {
   // On a page opened from a file, WebKit lets no worker read a Blob. Each worker finds
   // that out by trying once, which WebKit logs, and the page does the work instead.
@@ -278,4 +293,9 @@ test('works opened from disk', async ({ page }) => {
   const small = await download('Download this image');
   expect([small.name, Formats.detect(small.bytes).type, small.bytes[25]]).toEqual(['grainy-compressed.png', 'png', 3]);
   expect(small.bytes.length).toBeLessThanOrEqual(130_000);
+
+  await page.getByRole('link', { name: 'Inspect' }).click();
+  await add(await lake(page));
+  await page.locator('#strip .thumb').last().click();
+  await expect(page.locator('.findings')).toContainText('In Switzerland.');
 });
