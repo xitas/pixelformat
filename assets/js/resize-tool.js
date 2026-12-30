@@ -237,13 +237,11 @@ const ResizeTool = (() => {
     const sizes = radios('size', Object.entries(SIZES), 'halves');
     const size = make('fieldset', { class: 'part' }, make('legend', {}, 'Size'), sizes, pixels, longest.node, percent.node, common.node, enlarge, sizeNote);
 
-    const uses = radios('use', [['own', 'This image'], ['all', '']]);
-    const useNote = make('p', { class: 'note small' });
-    const share = textButton('Use these for all images', () => {
-      if (image) commit(ResizeChoices.shareOwn(state, image), { text: 'Shape and size used for all images', isSpoken: true });
-      uses.querySelector('[value="all"]').focus(); // The button is gone now.
+    const use = ToolParts.useFor('resize', {
+      what: 'shape and size', note: 'Each image keeps its own frame. Drag to move it.',
+      onOwn: (isOwn) => image && commit(ResizeChoices.withOwn(state, image, isOwn), { text: isOwn ? 'Own shape and size' : 'Shape and size of all images' }),
+      onShare: () => image && commit(ResizeChoices.shareOwn(state, image), { text: 'Shape and size used for all images', isSpoken: true }),
     });
-    const use = make('fieldset', { class: 'part use' }, make('legend', {}, 'Use this for'), uses, make('p', { class: 'note small' }, 'Each image keeps its own frame. Drag to move it.'), useNote, share);
 
     const privacy = ToolParts.hiddenInformation('resize-removed', 'Hidden information such as location, camera and date is removed, also from files that are kept as they were.');
 
@@ -288,53 +286,12 @@ const ResizeTool = (() => {
 
     // ===== Tabs, on phones =====
 
-    const groups = [['shape', 'Shape', [shape, straighten, exactPart]], ['size', 'Size', [size, privacy.node]], ['use', 'Use for', [use]]].map(([id, name, nodes]) => {
-      const tab = make('button', { type: 'button', class: 'tab', id: `resize-tab-${id}` }, name);
-      tab.addEventListener('click', () => {
-        openTab(id);
-        tabs.scrollIntoView({ block: 'start' }); // Right below the picture.
-      });
-      return { id, tab, node: make('div', { class: 'tab-group', id: `resize-group-${id}` }, ...nodes) };
+    const tabs = ToolParts.tabs('resize', [['shape', 'Shape', [shape, straighten, exactPart]], ['size', 'Size', [size, privacy.node]], ['use', 'Use for', [use.node]]], {
+      label: 'Settings',
+      onOpen: () => tabs.node.scrollIntoView({ block: 'start' }), // Right below the picture.
+      // On phones the buttons are below the picture, also for the Tab key.
+      onLayout: (isNarrow) => stage.append(...(isNarrow ? [view.node, tools, line] : [tools, view.node, line])),
     });
-    const tabs = make('div', { class: 'tabs phone-only', role: 'tablist', 'aria-label': 'Settings' }, ...groups.map(({ tab }) => tab));
-    const narrow = window.matchMedia('(max-width: 40rem)');
-    let openId = 'shape';
-
-    function openTab(id) {
-      openId = id;
-      for (const each of groups) {
-        const isOpen = each.id === id;
-        each.node.classList.toggle('is-shown', isOpen);
-        each.tab.setAttribute('aria-selected', String(isOpen));
-        each.tab.tabIndex = isOpen ? 0 : -1;
-      }
-    }
-    tabs.addEventListener('keydown', (event) => {
-      const shown = groups.filter(({ tab }) => !tab.hidden);
-      const at = shown.findIndex(({ tab }) => tab === event.target);
-      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: shown.length - 1 }[event.key];
-      if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
-      event.preventDefault(); // Also of the keys that open another image.
-      const { id, tab } = shown[(to + shown.length) % shown.length];
-      openTab(id);
-      tab.focus();
-    });
-
-    // On phones the buttons are below the picture, also for the Tab key.
-    function layOut() {
-      stage.append(...(narrow.matches ? [view.node, tools, line] : [tools, view.node, line]));
-      for (const { tab, id, node } of groups) {
-        tab.setAttribute('role', 'tab');
-        tab.setAttribute('aria-controls', node.id);
-        if (narrow.matches) {
-          node.setAttribute('role', 'tabpanel');
-          node.setAttribute('aria-labelledby', `resize-tab-${id}`);
-        } else for (const name of ['role', 'aria-labelledby']) node.removeAttribute(name);
-      }
-    }
-    narrow.addEventListener('change', layOut);
-    layOut();
-    openTab(openId);
 
     // ===== Showing it all =====
 
@@ -360,15 +317,9 @@ const ResizeTool = (() => {
     }
 
     function renderUse() {
-      const { length } = host.images();
-      const isOwn = Boolean(image && entryOf(state, image).own);
-      use.hidden = groups[2].tab.hidden = length < 2;
-      if (use.hidden && openId === 'use') openTab('shape');
-      check(uses, isOwn ? 'own' : 'all');
-      Dom.setText(uses.querySelector('[value="all"] + span'), `All ${length} images`);
-      const others = host.images().filter((each) => each !== image && entryOf(state, each).own).length;
-      Dom.setText(useNote, isOwn ? 'This image has its own shape and size.' : others ? `${Labels.count(others, 'image')} ${others === 1 ? 'has its' : 'have their'} own shape and size.` : '');
-      share.hidden = !isOwn;
+      const count = host.images().length;
+      tabs.hide('use', count < 2);
+      use.show({ count, isOwn: Boolean(image && entryOf(state, image).own), others: host.images().filter((each) => each !== image && entryOf(state, each).own).length });
     }
 
     function renderSteps() {
@@ -673,7 +624,6 @@ const ResizeTool = (() => {
     onNumber(longest.input, isSide, (value, options) => setChoice({ longest: value }, { text: `Longest side ${value}`, ...options }));
     onNumber(percent.input, isPercent, (value, options) => setChoice({ percent: value }, { text: `${value} percent`, ...options }));
     mayEnlarge.addEventListener('change', () => setChoice({ mayEnlarge: mayEnlarge.checked }, { text: mayEnlarge.checked ? 'Enlarging allowed' : 'Enlarging not allowed' }));
-    uses.addEventListener('change', ({ target: { value } }) => image && commit(ResizeChoices.withOwn(state, image, value === 'own'), { text: value === 'own' ? 'Own shape and size' : 'Shape and size of all images' }));
 
     // Only when a number is complete, as each one limits the others.
     for (const [key, { input }] of Object.entries(exact)) {
@@ -689,7 +639,7 @@ const ResizeTool = (() => {
     }
 
     render({ isForced: true });
-    return { node: make('div', { class: 'parts' }, tabs, ...groups.map(({ node }) => node)), stage, settings, show, tiles, forget, hasTabs: true };
+    return { node: make('div', { class: 'parts' }, tabs.node, ...Object.values(tabs.nodes)), stage, settings, show, tiles, forget, hasTabs: true };
   }
 
   return {

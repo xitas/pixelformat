@@ -30,6 +30,7 @@ const FILES = {
   Labels: 'labels.js',
   Metadata: 'metadata.js',
   Names: 'names.js',
+  OwnChoices: 'own-choices.js',
   PngPack: 'png-pack.js',
   Pool: 'pool.js',
   Pwa: 'pwa.js',

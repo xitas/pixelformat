@@ -348,6 +348,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── compress-tool.js   # Page UI: the Compress tool (global: CompressTool)
 │       ├── steps.js           # Page UI: what was done, in order, for undo and redo (global: Steps)
 │       ├── small-pictures.js  # Page UI: small copies of images, made while there is time (global: SmallPictures)
+│       ├── own-choices.js     # A choice for all images, and own ones for some (global: OwnChoices)
 │       ├── resize-choices.js  # Page UI: shapes and sizes for all images or for one (global: ResizeChoices)
 │       ├── crop-view.js       # Page UI: a picture with a frame to crop it (global: CropView)
 │       ├── resize-tool.js     # Page UI: the Resize & Crop tool (global: ResizeTool)
