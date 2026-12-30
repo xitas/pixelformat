@@ -11,7 +11,7 @@ const InspectTool = (() => {
   const CODE = [
     'bytes', 'tiff', 'exif', 'icc', 'xmp', 'iptc', 'isobmff', 'jpeg-info', 'png-info', 'gif-info', 'webp-info', 'tiff-info', 'heif-info', 'file-info',
     'part-reader', 'previews', 'hidden-data', 'file-parts',
-    'groups', 'exif-edit', 'xmp-edit', 'iptc-edit', 'photo-parts', 'inventory',
+    'groups', 'exif-edit', 'xmp-edit', 'iptc-edit', 'photo-parts', 'inventory', 'remover',
     'photo-reader', 'geo', 'photo-details', 'findings', 'map-view', 'inspect-view',
   ].map((name) => `${FOLDER}${name}.js`);
   const WORLD = `${FOLDER}world.js`;

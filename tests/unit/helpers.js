@@ -88,6 +88,7 @@ const READING = {
   IptcEdit: 'iptc-edit.js',
   PhotoParts: 'photo-parts.js',
   Inventory: 'inventory.js',
+  Remover: 'remover.js',
   PhotoReader: 'photo-reader.js',
   Geo: 'geo.js',
   World: 'world.js',

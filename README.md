@@ -381,6 +381,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │           ├── iptc-edit.js     # Removing: IPTC and Photoshop data without some entries (global: IptcEdit)
 │           ├── photo-parts.js   # Removing: files taken apart and put together again (global: PhotoParts)
 │           ├── inventory.js     # Removing: every entry of a file besides the picture (global: Inventory)
+│           ├── remover.js       # Removing: the new file, and the check of it (global: Remover)
 │           ├── photo-reader.js   # Reading: all of the above for one file, in a worker (global: PhotoReader)
 │           ├── geo.js            # Reading: countries, coordinates and the shape of the map (global: Geo)
 │           ├── world.js          # Reading: the shapes of all countries, from Natural Earth (global: World)
