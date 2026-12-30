@@ -183,7 +183,7 @@ const InspectView = (() => {
     // The small preview and the picture beside each other.
     function previewButton(own, item) {
       const { blob } = own.result.previews.find(({ same }) => same === false);
-      const button = make('button', { type: 'button', class: 'button small', 'aria-expanded': 'false', 'aria-label': 'Show the older version beside the picture' }, 'Show');
+      const button = make('button', { type: 'button', class: 'button small', 'aria-label': 'Show the older version beside the picture' }, 'Show');
       let pair = null;
       button.addEventListener('click', async () => {
         if (!pair) {
@@ -193,8 +193,9 @@ const InspectView = (() => {
           const [before, now] = [await pictureOf(blob, 'The small preview', own.urls), await openPicture(own.image, own.result.report, own.urls)];
           pair.replaceChildren(figure(before, 'Small preview in the file'), figure(now, 'The picture'));
         } else pair.hidden = !pair.hidden;
-        button.setAttribute('aria-expanded', String(!pair.hidden));
-        Dom.setText(button, pair.hidden ? 'Show' : 'Hide');
+        const word = pair.hidden ? 'Show' : 'Hide';
+        Dom.setText(button, word);
+        button.setAttribute('aria-label', `${word} the older version beside the picture`);
       });
       return button;
     }

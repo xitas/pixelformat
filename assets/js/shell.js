@@ -134,10 +134,12 @@ const Shell = (() => {
           forth: () => go('redo'),
         },
       };
-      const made = { tool, queue, settle, prepare, panel: null, ready: null, message: '' };
+      const made = { tool, queue, settle, prepare, panel: null, ready: null, message: '', hasFailed: false };
 
       // Some tools load their code first. `ready` promises whether it is there.
       function prepare() {
+        made.hasFailed = false;
+        made.message = '';
         const say = (message) => {
           made.message = message;
           renderSoon();
@@ -150,6 +152,7 @@ const Shell = (() => {
           return true;
         }).catch((error) => {
           console.warn(error);
+          made.hasFailed = true;
           say(`${tool.name} couldn’t be loaded. Check the connection, then try again.`);
           return false;
         }).finally(() => clearTimeout(slow));
@@ -167,6 +170,7 @@ const Shell = (() => {
       session?.panel?.tiles?.inView([]);
       if (!sessions.has(id)) sessions.set(id, makeSession(Tools.get(id)));
       session = sessions.get(id);
+      if (session.hasFailed) session.prepare(); // It may work now.
       status = '';
       $('app').classList.toggle('is-wide', Boolean(session.tool.isReadOnly));
       if (session.tool.isReadOnly) $('stage').replaceChildren(); // Until its own is there.
@@ -177,6 +181,7 @@ const Shell = (() => {
 
     async function fillPage() {
       const opened = session;
+      renderSoon();
       if (!(await opened.ready)) {
         if (session === opened) Dom.announce(opened.message);
         return;
@@ -196,10 +201,8 @@ const Shell = (() => {
 
     // Again, after its code could not be loaded.
     $('load-again').addEventListener('click', async () => {
-      session.message = '';
       session.prepare();
       $('main').focus();
-      renderSoon();
       await fillPage();
     });
 
@@ -452,7 +455,7 @@ const Shell = (() => {
       const message = session?.message ?? '';
       $('load').hidden = !message;
       Dom.setText($('load-text'), message);
-      $('load-again').hidden = message.endsWith('…');
+      $('load-again').hidden = !session?.hasFailed;
       $('empty').hidden = Boolean(image || message);
       $('workspace').hidden = !image || Boolean(message);
       $('menu-clear').hidden = !image;
