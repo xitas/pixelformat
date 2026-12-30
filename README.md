@@ -372,6 +372,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │           ├── part-reader.js    # Reading: reads only the needed parts of large files (global: PartReader)
 │           ├── previews.js       # Reading: compares the small preview in a file with the picture (global: Previews)
 │           ├── hidden-data.js    # Reading: data after the picture and unknown parts (global: HiddenData)
+│           ├── file-parts.js     # Reading: what takes how much of a file (global: FileParts)
 │           ├── findings.js       # Reading: what a file reveals, High, Medium or Info (global: Findings)
 │           ├── geo.js            # Reading: countries, coordinates and the shape of the map (global: Geo)
 │           └── world.js          # Reading: the shapes of all countries, from Natural Earth (global: World)

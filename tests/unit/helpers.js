@@ -80,6 +80,7 @@ const READING = {
   PartReader: 'part-reader.js',
   Previews: 'previews.js',
   HiddenData: 'hidden-data.js',
+  FileParts: 'file-parts.js',
   Findings: 'findings.js',
   Geo: 'geo.js',
   World: 'world.js',

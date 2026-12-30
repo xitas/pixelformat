@@ -638,7 +638,7 @@ function mutate(data, seed) {
     // Overwrite a 32-bit field with an extreme value (lengths, counts, offsets).
     const at = Math.floor(r() * Math.max(1, out.length - 4));
     const v = [0xffffffff, 0x7fffffff, 0, 0x80000000, out.length, 0xffff][Math.floor(r() * 6)];
-    out.set(be32(v), at);
+    out.set(be32(v).slice(0, out.length - at), at);
     return out;
   }
   const a = Math.floor(r() * out.length);
