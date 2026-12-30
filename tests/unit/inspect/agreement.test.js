@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const I = require('./images.js');
 const { corpus } = require('./corpus.js');
-const { FileInfo } = require('./reading.js');
+const { FileInfo, Findings } = require('./reading.js');
 const { ROOT, loadScripts, readFixture } = require('../helpers.js');
 
 const { Metadata } = loadScripts(['SvgFile', 'Formats', 'Metadata']);
@@ -69,6 +69,9 @@ describe('metadata.js and the report of Inspect', () => {
       const { hasLocation, position, make, model, date, software } = Metadata.read(bytes, type);
       assert.deepEqual({ hasLocation, make, model, date, software }, inFull(full), name);
       if (position) assert.deepEqual([position.latitude.toFixed(5), position.longitude.toFixed(5)], [full.gps.latitude.toFixed(5), full.gps.longitude.toFixed(5)], name);
+      // The same kinds are in the list of findings.
+      const ids = Findings.list(full).map(({ id }) => id);
+      assert.deepEqual([ids.includes('location'), date !== null && !ids.includes('date'), Boolean(make || model || software) && !ids.includes('camera')], [hasLocation, false, false], name);
       for (const key of Object.keys(seen)) if ({ hasLocation, make, date, software }[key]) seen[key]++;
     }
     for (const [key, count] of Object.entries(seen)) assert.ok(count > 10, `${key}: ${count}`);

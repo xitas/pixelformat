@@ -81,11 +81,15 @@ const READING = {
   Previews: 'previews.js',
   HiddenData: 'hidden-data.js',
   FileParts: 'file-parts.js',
-  Findings: 'findings.js',
   Geo: 'geo.js',
   World: 'world.js',
 };
-Object.assign(FILES, Object.fromEntries(Object.entries(READING).map(([name, file]) => [name, `inspect/${file}`])));
+// The rest of Inspect, which shows what was read.
+const REPORT = {
+  PhotoDetails: 'photo-details.js',
+  Findings: 'findings.js',
+};
+Object.assign(FILES, Object.fromEntries(Object.entries({ ...READING, ...REPORT }).map(([name, file]) => [name, `inspect/${file}`])));
 
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.
@@ -111,4 +115,4 @@ function fakeStorage(initial = {}) {
 // Every script, by its path in assets/js/.
 const allScripts = () => fs.readdirSync(path.join(ROOT, 'assets', 'js'), { recursive: true }).filter((name) => name.endsWith('.js')).map((name) => name.replaceAll('\\', '/'));
 
-module.exports = { ROOT, FILES, ENGINE, READING: Object.keys(READING), loadScripts, allScripts, readFixture, fakeStorage };
+module.exports = { ROOT, FILES, ENGINE, READING: Object.keys(READING), REPORT: Object.keys(REPORT), loadScripts, allScripts, readFixture, fakeStorage };
