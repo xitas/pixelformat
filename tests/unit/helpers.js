@@ -81,6 +81,7 @@ const READING = {
   Previews: 'previews.js',
   HiddenData: 'hidden-data.js',
   FileParts: 'file-parts.js',
+  PhotoReader: 'photo-reader.js',
   Geo: 'geo.js',
   World: 'world.js',
 };

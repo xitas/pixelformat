@@ -4,8 +4,11 @@
 // gray, and its average color. They run on a copy scaled down to at most
 // 256 pixels a side, so they say when only such a sample was checked.
 //
-// summarize() is pure. sampleBlob() decodes an image with createImageBitmap
-// and an OffscreenCanvas, which works in a worker, off the page's thread.
+// Then the small previews inside of files: whether they show the same as the picture.
+//
+// summarize(), signature() and compareSignatures() are pure. sampleBlob() and lookAt()
+// decode an image with createImageBitmap and an OffscreenCanvas, which works in a
+// worker, off the page's thread.
 const Previews = (function build() {
   const MAX_SIDE = 256;
   // Channels further apart than this make a pixel colored, not gray.
@@ -130,8 +133,20 @@ const Previews = (function build() {
     return { same: shape < SAME_SHAPE && score >= SAME_PICTURE, score: Math.round(score * 1000) / 1000 };
   }
 
-  // The signature of an image Blob, decoded without turning it (thumbnails aren't turned either).
-  async function blobSignature(scope, blob) {
+  // The signature of an open picture. Null where there is no canvas.
+  function signatureOf(scope, bitmap) {
+    const scale = Math.min(1, 128 / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = new scope.OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    return signature(ctx.getImageData(0, 0, w, h).data, w, h);
+  }
+
+  // What `use` makes of a file, opened without turning it (small previews aren't turned
+  // either), or null.
+  async function opened(scope, blob, use) {
     let bitmap;
     try {
       bitmap = await scope.createImageBitmap(blob, { imageOrientation: 'none' });
@@ -139,53 +154,43 @@ const Previews = (function build() {
       return null;
     }
     try {
-      const scale = Math.min(1, 128 / Math.max(bitmap.width, bitmap.height));
-      const w = Math.max(1, Math.round(bitmap.width * scale));
-      const h = Math.max(1, Math.round(bitmap.height * scale));
-      const ctx = new scope.OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
-      if (!ctx) return null;
-      ctx.drawImage(bitmap, 0, 0, w, h);
-      return signature(ctx.getImageData(0, 0, w, h).data, w, h);
+      return await use(bitmap);
     } finally {
       bitmap.close();
     }
   }
 
-  // Compare every thumbnail with the image: [{ source, same, score }], with
-  // same null where either can't be decoded.
-  async function compareThumbnails(scope, file, thumbnails) {
-    const main = await blobSignature(scope, file);
-    const out = [];
-    for (const t of thumbnails) {
-      const thumb = await blobSignature(scope, new scope.Blob([t.bytes], { type: t.mime || 'image/jpeg' }));
-      out.push(main && thumb ? { source: t.source, ...compareSignatures(main, thumb) } : { source: t.source, same: null, score: null });
-    }
-    return out;
+  // [a, b, c, d] of a canvas for each EXIF orientation: where right and down lead to.
+  const TURNS = [null, [1, 0, 0, 1], [-1, 0, 0, 1], [-1, 0, 0, -1], [1, 0, 0, -1], [0, 1, 1, 0], [0, 1, -1, 0], [0, -1, -1, 0], [0, -1, 1, 0]];
+
+  // A small PNG picture, upright, at most `side` pixels wide and high.
+  async function smallCopy(scope, bitmap, side, orientation) {
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const [width, height] = orientation >= 5 ? [h, w] : [w, h];
+    const canvas = new scope.OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.setTransform(...(TURNS[orientation] ?? TURNS[1]), width / 2, height / 2);
+    ctx.drawImage(bitmap, -w / 2, -h / 2, w, h);
+    return canvas.convertToBlob({ type: 'image/png' });
   }
 
-  const LIST_THUMBNAIL = 96;
-
-  // A small PNG of the image (at most `size` pixels a side, turned the way the
-  // image says), for the file list; null if it can't be decoded.
-  async function thumbnailBlob(scope, blob, size = LIST_THUMBNAIL) {
-    let bitmap;
-    try {
-      bitmap = await scope.createImageBitmap(blob, { imageOrientation: 'from-image' });
-    } catch {
-      return null;
+  // Opens the file once, to compare every small preview in it with the picture and to
+  // make a small copy for a list, if there is a `side`. Promises { compared, copy }:
+  // compared is [{ source, same, score }], with `same` null where either can't be opened.
+  async function lookAt(scope, file, thumbnails, { side = 0, orientation = 1 } = {}) {
+    const main = await opened(scope, file, async (bitmap) => ({
+      print: thumbnails.length ? signatureOf(scope, bitmap) : null,
+      copy: side ? await smallCopy(scope, bitmap, side, orientation) : null,
+    }));
+    const compared = [];
+    for (const { source, bytes, mime } of thumbnails) {
+      const print = main?.print && await opened(scope, new scope.Blob([bytes], { type: mime || 'image/jpeg' }), (bitmap) => signatureOf(scope, bitmap));
+      compared.push(print ? { source, ...compareSignatures(main.print, print) } : { source, same: null, score: null });
     }
-    try {
-      const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
-      const canvas = new scope.OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return null;
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return await canvas.convertToBlob({ type: 'image/png' });
-    } catch {
-      return null;
-    } finally {
-      bitmap.close();
-    }
+    return { compared, copy: main?.copy ?? null };
   }
 
   // Can this scope (a worker or the page) decode and sample an image by itself?
@@ -214,7 +219,7 @@ const Previews = (function build() {
 
   return {
     MAX_SIDE, GRAY_TOLERANCE, SIGNATURE_SIZE, SAME_PICTURE, SAME_SHAPE, toHex, sampleSize, summarize, canSampleBlob, sampleBlob,
-    pictureArea, signature, compareSignatures, blobSignature, compareThumbnails, LIST_THUMBNAIL, thumbnailBlob,
+    pictureArea, signature, compareSignatures, lookAt,
     source: `const Previews = (${build})();`,
   };
 })();

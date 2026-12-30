@@ -373,6 +373,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │           ├── previews.js       # Reading: compares the small preview in a file with the picture (global: Previews)
 │           ├── hidden-data.js    # Reading: data after the picture and unknown parts (global: HiddenData)
 │           ├── file-parts.js     # Reading: what takes how much of a file (global: FileParts)
+│           ├── photo-reader.js   # Reading: all of the above for one file, in a worker (global: PhotoReader)
 │           ├── geo.js            # Reading: countries, coordinates and the shape of the map (global: Geo)
 │           ├── world.js          # Reading: the shapes of all countries, from Natural Earth (global: World)
 │           ├── photo-details.js  # Picture and camera in words, and what makes a file smaller (global: PhotoDetails)

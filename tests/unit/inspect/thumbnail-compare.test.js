@@ -96,7 +96,8 @@ describe('thumbnail comparison', () => {
     };
     const image = new Blob(['picture of the whole']);
     const thumbs = [{ source: 'EXIF', bytes: I.utf8('picture made small') }, { source: 'XMP', bytes: Uint8Array.of(1, 2, 3) }];
-    const result = await X.compareThumbnails(scope, image, thumbs);
+    const { compared: result, copy } = await X.lookAt(scope, image, thumbs);
+    assert.equal(copy, null);
     assert.deepEqual([result[0].source, result[0].same], ['EXIF', true]);
     assert.deepEqual(result[1], { source: 'XMP', same: null, score: null }, 'bytes that are no image');
     assert.ok(orientations.length === 3 && orientations.every((o) => o === 'none'), 'thumbnails are stored unturned, so the image is decoded unturned');

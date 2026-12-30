@@ -4,4 +4,4 @@
 // file.
 const { READING, loadScripts } = require('../helpers.js');
 
-module.exports = loadScripts(['Formats', 'Labels', ...READING, 'PhotoDetails', 'Findings']);
+module.exports = loadScripts(['SvgFile', 'Formats', 'Labels', 'Pool', ...READING, 'PhotoDetails', 'Findings']);

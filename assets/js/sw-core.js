@@ -4,7 +4,7 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '8b7acbb3d626';
+  const VERSION = '392e3d19e788';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
@@ -74,6 +74,7 @@ const SwCore = (() => {
     'assets/js/inspect/jpeg-info.js',
     'assets/js/inspect/part-reader.js',
     'assets/js/inspect/photo-details.js',
+    'assets/js/inspect/photo-reader.js',
     'assets/js/inspect/png-info.js',
     'assets/js/inspect/previews.js',
     'assets/js/inspect/tiff-info.js',
