@@ -271,3 +271,18 @@ test('makes the result of one image again', async () => {
   queue.renew(1);
   assert.deepEqual(states(), ['working', 'waiting', 'waiting']);
 });
+
+test('a queue that gives way stops other work for the chosen image, and does it later', async () => {
+  const { queue, end, states, jobs, started } = start({ ids: [1, 2, 3, 4, 5], slots: 2, givesWay: true });
+  const choose = (id) => queue.setImages([1, 2, 3, 4, 5].map(image), id);
+  assert.deepEqual(started(), ['1/1', '2/1']);
+  choose(4);
+  assert.deepEqual(started(), ['1/1', '2/1', '4/1']);
+  assert.deepEqual(states(), ['working', 'waiting', 'waiting', 'working', 'waiting']);
+  assert.deepEqual(jobs.map(({ signal }) => signal.aborted), [false, true, false]);
+  choose(5); // Quickly after it.
+  choose(1); // Has never stopped.
+  assert.deepEqual(states(), ['working', 'waiting', 'waiting', 'waiting', 'working']);
+  for (const name of ['1/1', '5/1', '2/1', '3/1', '4/1']) await end('resolve', name);
+  assert.deepEqual(states(), Array(5).fill('done'));
+});

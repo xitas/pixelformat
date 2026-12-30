@@ -19,7 +19,10 @@ const Queue = (() => {
   // A queue that `isLazy` works only on the chosen image and on those that are wanted.
   // The others wait without being unfinished work. After a stop it goes on with those
   // it was at, but new settings end that, as nothing is of use any more.
-  function create({ process, onChange = () => {}, slots = 1, budget = Infinity, costOf = () => 0, canRetry = () => false, isLazy = false }) {
+  //
+  // In a queue that `givesWay`, work on another image is stopped, to be done later,
+  // when the chosen one has no room otherwise.
+  function create({ process, onChange = () => {}, slots = 1, budget = Infinity, costOf = () => 0, canRetry = () => false, isLazy = false, givesWay = false }) {
     const entries = new Map(); // By the id of the image.
     const running = new Map(); // The same, of { entry, controller, cost }.
     let images = [];
@@ -67,8 +70,9 @@ const Queue = (() => {
         const all = [...running.values()];
         const used = all.reduce((sum, { cost }) => sum + cost, 0);
         const isAlone = entries.get(image.id).isAlone || all.some(({ entry }) => entry.isAlone);
-        if (all.length && (all.length >= slots || isAlone || used + costOf(image) > budget)) return;
-        begin(image);
+        if (!all.length || (all.length < slots && !isAlone && used + costOf(image) <= budget)) begin(image);
+        else if (givesWay && image.id === chosenId) putBack([...running.keys()].at(-1));
+        else return;
       }
     }
 
@@ -99,6 +103,12 @@ const Queue = (() => {
       const work = running.get(id);
       running.delete(id);
       work?.controller.abort();
+    }
+
+    function putBack(id) {
+      drop(id);
+      entries.get(id).state = 'waiting';
+      onChange();
     }
 
     function setImages(list, chosen) {

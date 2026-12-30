@@ -11,10 +11,19 @@
 //     `signal` is that of an AbortController. Urgent jobs don't wait in line.
 //   capacity({ cores, memory, isPhone })   { workers, megapixels } that a device can
 //     work on at once; without arguments, this device
+//   start(code)         such a worker, from a text of code that ends with serve(self, …)
+//   serve(scope, run)   answers the jobs in a worker by run(job), without a way to the
+//     network. Fails with { code, message, isKnown }, known for a Formats.ImageError
 //   isPhone({ userAgent, maxTouchPoints })   whether a navigator is that of a phone or
 //     tablet
-const Pool = (() => {
+const Pool = (function build() {
   const REST_MS = 10_000;
+  const START_MS = 10_000;
+  // Everything in a worker that can load something from the network.
+  const NETWORK = [
+    'fetch', 'importScripts', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'EventSource', 'WebTransport', 'FontFace',
+    'caches', 'indexedDB', 'Worker', 'SharedWorker', 'RTCPeerConnection',
+  ];
 
   const stopped = () => new Formats.ImageError('stopped', 'The work on this image was stopped.');
   const crashed = () => new Formats.ImageError('crashed', 'This image could not be worked on. It may be too large for this device.');
@@ -32,6 +41,66 @@ const Pool = (() => {
     if (memory <= 4) [workers, megapixels] = [2, 50];
     if (memory <= 2) [workers, megapixels] = [1, 25];
     return { workers: Math.max(1, Math.min(workers, (cores || 2) - 1)), megapixels };
+  }
+
+  // ===== The worker =====
+
+  // It has the policy of the page. This is a second barrier.
+  function removeNetwork(scope) {
+    for (const name of NETWORK) {
+      for (let owner = scope; owner; owner = Object.getPrototypeOf(owner)) delete owner[name];
+    }
+  }
+
+  // Otherwise the page does the work. When a page is opened from a file, the workers
+  // of WebKit start but can't read any Blob, not even their own.
+  async function canWork() {
+    try {
+      if (typeof createImageBitmap !== 'function' || !new OffscreenCanvas(1, 1).getContext('2d')) return false;
+      return (await new Blob(['x']).arrayBuffer()).byteLength === 1;
+    } catch {
+      return false;
+    }
+  }
+
+  function serve(scope, run) {
+    removeNetwork(scope);
+    scope.onmessage = async ({ data: { id, job } }) => {
+      try {
+        scope.postMessage({ id, result: await run(job) });
+      } catch (error) {
+        scope.postMessage({ id, error: { code: error.code, message: error.message, isKnown: error instanceof Formats.ImageError } });
+      }
+    };
+    canWork().then((isUsable) => scope.postMessage({ isUsable }));
+  }
+
+  // ===== The page =====
+
+  function start(code) {
+    const blob = new Blob([code], { type: 'text/javascript' });
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      let worker = null;
+      const finish = (isUsable) => {
+        clearTimeout(timer);
+        URL.revokeObjectURL(url);
+        if (!isUsable) worker?.terminate();
+        resolve(isUsable ? worker : null);
+      };
+      const timer = setTimeout(finish, START_MS, false);
+      try {
+        worker = new Worker(url);
+      } catch {
+        finish(false);
+        return;
+      }
+      worker.onerror = (event) => {
+        event.preventDefault();
+        finish(false);
+      };
+      worker.onmessage = ({ data }) => finish(data.isUsable);
+    });
   }
 
   function create({ makeWorker, size, restMs = REST_MS }) {
@@ -137,5 +206,5 @@ const Pool = (() => {
     return { run };
   }
 
-  return { create, capacity, isPhone };
+  return { create, capacity, start, serve, isPhone, source: `const Pool = (${build})();` };
 })();
