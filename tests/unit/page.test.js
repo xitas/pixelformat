@@ -31,7 +31,7 @@ test('the page only points to its own files', () => {
     assert.match(address, /^assets\//);
     assert.ok(fs.existsSync(path.join(ROOT, address)), address);
   }
-  assert.doesNotMatch(read('assets/css/style.css') + read('assets/css/tokens.css'), /url\(|@import/);
+  assert.doesNotMatch(['style', 'tokens', 'inspect'].map((name) => read(`assets/css/${name}.css`)).join(''), /url\(|@import/);
 });
 
 // If the site's data was cleared, a browser may send a shared photo to the server.

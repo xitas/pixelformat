@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="dark light">
   <title>PixelStudio</title>
   <!-- The files this page was made for. Written by tools/sw-version.js. -->
-  <meta name="pixelstudio-version" content="392e3d19e788">
+  <meta name="pixelstudio-version" content="2c8ad2327712">
   <meta name="description" content="Convert, compress, crop and resize images in your browser. The app never uploads them.">
   <!-- theme.js keeps these in step with the chosen theme. -->
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f2" data-bg="#f2f2f2">
@@ -55,6 +55,7 @@
   <link rel="preload" as="script" href="assets/js/resize-choices.js">
   <link rel="preload" as="script" href="assets/js/crop-view.js">
   <link rel="preload" as="script" href="assets/js/resize-tool.js">
+  <link rel="preload" as="script" href="assets/js/inspect-tool.js">
   <link rel="preload" as="script" href="assets/js/strip.js">
   <link rel="preload" as="script" href="assets/js/compare.js">
   <link rel="preload" as="script" href="assets/js/downloads.js">
@@ -121,6 +122,10 @@
       <div class="undo-bar" id="undo-bar" role="group" aria-label="Undo" hidden>
         <span id="undo-text"></span><span aria-hidden="true">·</span><button type="button" class="link" id="undo">Undo</button>
       </div>
+      <section class="empty load" id="load" aria-label="Loading" hidden>
+        <p id="load-text"></p>
+        <button type="button" class="button" id="load-again">Try again</button>
+      </section>
       <section class="empty" id="empty" aria-label="Add images">
         <div class="drop-area">
           <p class="drop-text"><span class="not-phone">Drop images here,</span> <button type="button" class="button primary" id="choose"><span class="not-phone">choose files</span><span class="phone-only">Choose images</span></button> <span class="not-phone">or paste (Ctrl/⌘+V)</span></p>
@@ -251,6 +256,7 @@
   <script src="assets/js/resize-choices.js"></script>
   <script src="assets/js/crop-view.js"></script>
   <script src="assets/js/resize-tool.js"></script>
+  <script src="assets/js/inspect-tool.js"></script>
   <script src="assets/js/strip.js"></script>
   <script src="assets/js/compare.js"></script>
   <script src="assets/js/downloads.js"></script>

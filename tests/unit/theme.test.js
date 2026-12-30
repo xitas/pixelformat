@@ -114,6 +114,6 @@ test('both palettes meet the contrast limits', () => {
   }
 });
 
-test('style.css takes every color from tokens.css', () => {
-  assert.doesNotMatch(read('style.css'), /#[\da-f]{3,8}\b(?![^{]*\{)|\b(rgb|hsl)a?\(/i);
+test('the other styles take every color from tokens.css', () => {
+  assert.doesNotMatch(read('style.css') + read('inspect.css'), /#[\da-f]{3,8}\b(?![^{]*\{)|\b(rgb|hsl)a?\(/i);
 });

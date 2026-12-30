@@ -11,7 +11,9 @@
 //                      paused ones wait until the user continues. host has
 //                      change(settings, { isMoving }) for new settings, and get(key,
 //                      fallback) and set(key, value) for what stays on the device.
-//                      Settings are plain data. Parts with the class "sheet-more"
+//                      Settings are plain data. When the promise fails, as code that is
+//                      loaded only now is missing, people are asked to try again, which
+//                      calls it again. Parts with the class "sheet-more"
 //                      are folded away on phones.
 //                      It may also return `stage`, an element that is shown in the
 //                      place of the comparison, except for an image that can't be
@@ -41,7 +43,8 @@
 //                      are worked on at once. `signal` tells to stop; Engine.convert
 //                      takes it as an option.
 //   describeResult(image, result)   { label, spoken }: "WebP · 486 KB · −91%" and
-//                      "photo.png converted, 486 KB, 91% smaller".
+//                      "photo.png converted, 486 KB, 91% smaller". Optional: `announced`,
+//                      shorter, for when it is done, and `badge`, the icon of a mark.
 //   busyText           optional: "Converting…", shown until there is a result
 //   totals(entries)    optional: the line about all images, in the place of
 //                      Labels.totals. Entries have `result` as well.
@@ -49,6 +52,10 @@
 //                      sentence, and formats({ readable, writable }), which returns
 //                      up to two rows such as ["Opens", ["png", "jpeg"]]. Both are
 //                      given as { png: true, … }.
+//   isReadOnly         optional: it makes no files, only a report in its `stage`, which
+//                      has all the room. Results have no `blob`. Work on other images
+//                      is put off when another one is chosen. It has about(image,
+//                      result), the line below the name.
 //   isLazy             optional: only the chosen image is worked on, and the others
 //                      when they are downloaded
 //   hasSteps           optional: what is done in it can be undone, step by step.

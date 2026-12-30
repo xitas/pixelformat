@@ -303,6 +303,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 ├── assets/
 │   ├── css/tokens.css       # Every color, light and dark (shared with the sister apps)
 │   ├── css/style.css        # Styles
+│   ├── css/inspect.css      # Styles of the report of Inspect, loaded with it
 │   ├── icons/               # App icons, made by tools/make-icons.js
 │   └── js/
 │       ├── svg-file.js        # Engine: the size of SVG files (global: SvgFile)
@@ -350,6 +351,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── resize-choices.js  # Page UI: shapes and sizes for all images or for one (global: ResizeChoices)
 │       ├── crop-view.js       # Page UI: a picture with a frame to crop it (global: CropView)
 │       ├── resize-tool.js     # Page UI: the Resize & Crop tool (global: ResizeTool)
+│       ├── inspect-tool.js    # Page UI: the Inspect tool, which loads the files below (global: InspectTool)
 │       ├── shared-images.js   # Images from the Share menu (global: SharedImages)
 │       ├── pwa.js             # Installing, updates, opened and shared files (global: Pwa)
 │       ├── sw-core.js         # What the service worker keeps and how it answers (global: SwCore)
@@ -377,7 +379,9 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │           ├── geo.js            # Reading: countries, coordinates and the shape of the map (global: Geo)
 │           ├── world.js          # Reading: the shapes of all countries, from Natural Earth (global: World)
 │           ├── photo-details.js  # Picture and camera in words, and what makes a file smaller (global: PhotoDetails)
-│           └── findings.js       # What a file reveals, High, Medium or Info (global: Findings)
+│           ├── findings.js       # What a file reveals, High, Medium or Info (global: Findings)
+│           ├── map-view.js       # Page UI: the map of where a photo was taken (global: MapView)
+│           └── inspect-view.js   # Page UI: the report (global: InspectView)
 ├── docs/formats.md          # HEIC, AVIF and JPEG XL: what was found out
 ├── media/                   # README pictures and the social preview (not kept offline)
 ├── tests/

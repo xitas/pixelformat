@@ -67,12 +67,16 @@ const Shell = (() => {
         budget: capacity.megapixels * 1e6,
         costOf: ({ pixels }) => pixels,
         isLazy: Boolean(tool.isLazy),
+        givesWay: Boolean(tool.isReadOnly),
         canRetry: ({ code }) => ['crashed', 'failed'].includes(code),
         onChange(image, entry) {
           // Of many images, only the chosen one is worth listening to.
           if (image && image === images.chosen()) {
             // A tool with steps tells of each change itself.
-            if (entry.state === 'done' && !(tool.hasSteps && told.has(image))) Dom.announce(tool.describeResult(image, entry.result).spoken);
+            if (entry.state === 'done' && !(tool.hasSteps && told.has(image))) {
+              const { spoken, announced = spoken } = tool.describeResult(image, entry.result);
+              Dom.announce(announced);
+            }
             if (entry.state === 'done') told.add(image);
             if (entry.state === 'failed') Dom.announce(`${image.name}: ${entry.error.message}`);
           }
@@ -130,11 +134,27 @@ const Shell = (() => {
           forth: () => go('redo'),
         },
       };
-      const made = { tool, queue, settle, panel: null, ready: null };
-      made.ready = Promise.resolve(tool.settingsPanel(host)).then((panel) => {
-        made.panel = panel;
-        queue.setSettings(panel.settings);
-      });
+      const made = { tool, queue, settle, prepare, panel: null, ready: null, message: '' };
+
+      // Some tools load their code first. `ready` promises whether it is there.
+      function prepare() {
+        const say = (message) => {
+          made.message = message;
+          renderSoon();
+        };
+        const slow = setTimeout(say, CALM_MS, `Loading ${tool.name}…`);
+        made.ready = Promise.resolve(tool.settingsPanel(host)).then((panel) => {
+          made.panel = panel;
+          queue.setSettings(panel.settings);
+          say('');
+          return true;
+        }).catch((error) => {
+          console.warn(error);
+          say(`${tool.name} couldn’t be loaded. Check the connection, then try again.`);
+          return false;
+        }).finally(() => clearTimeout(slow));
+      }
+      prepare();
       return made;
     }
 
@@ -146,11 +166,21 @@ const Shell = (() => {
       session?.queue.setActive(false);
       session?.panel?.tiles?.inView([]);
       if (!sessions.has(id)) sessions.set(id, makeSession(Tools.get(id)));
-      const opened = (session = sessions.get(id));
+      session = sessions.get(id);
       status = '';
+      $('app').classList.toggle('is-wide', Boolean(session.tool.isReadOnly));
+      if (session.tool.isReadOnly) $('stage').replaceChildren(); // Until its own is there.
       renderRow();
-      showIntro(opened.tool);
-      await opened.ready;
+      showIntro(session.tool);
+      await fillPage();
+    }
+
+    async function fillPage() {
+      const opened = session;
+      if (!(await opened.ready)) {
+        if (session === opened) Dom.announce(opened.message);
+        return;
+      }
       if (session !== opened) return; // Another one was opened meanwhile.
       $('tool-settings').replaceChildren(opened.panel.node);
       $('stage').replaceChildren(...(opened.panel.stage ? [opened.panel.stage] : []));
@@ -163,6 +193,15 @@ const Shell = (() => {
       opened.queue.setActive(true);
       renderSoon();
     }
+
+    // Again, after its code could not be loaded.
+    $('load-again').addEventListener('click', async () => {
+      session.message = '';
+      session.prepare();
+      $('main').focus();
+      renderSoon();
+      await fillPage();
+    });
 
     // What the tool is for and which formats it takes in this browser, on the page
     // without images.
@@ -223,7 +262,7 @@ const Shell = (() => {
       } else if (!isBusy) {
         clearTimeout(busyTimer);
         busyTimer = null;
-        if (isBusyShown && total > 1 && !isStopped && (isBatch || !session.tool.isLazy)) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
+        if (isBusyShown && total > 1 && !isStopped && (isBatch || !session.tool.isLazy) && !session.tool.isReadOnly) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
         isBusyShown = isBatch = false;
       }
       const isRunning = isBusy && isBusyShown;
@@ -276,7 +315,7 @@ const Shell = (() => {
     // ready for the Back button.
     let isLosing = false;
     function watchLeaving() {
-      isLosing = [...sessions.values()].some(({ queue }) => queue.progress().isBusy
+      isLosing = [...sessions.values()].filter(({ tool }) => !tool.isReadOnly).some(({ queue }) => queue.progress().isBusy
         || images.all().some(({ id }) => queue.entry(id)?.state === 'done' && !savedBlobs.has(queue.entry(id).result.blob)));
       if (isLosing) window.addEventListener('beforeunload', askBeforeLeaving);
       else window.removeEventListener('beforeunload', askBeforeLeaving);
@@ -373,17 +412,21 @@ const Shell = (() => {
 
     // Where the tool has a view of its own, that is shown instead of the comparison. Only
     // the comparison can say why a file can't be opened.
-    const hasStage = (image, entry) => Boolean(session.panel?.stage) && !(entry?.state === 'failed' && !image.facts);
+    const hasStage = (image, entry) => (session.tool.isReadOnly ? entry?.state !== 'failed' : Boolean(session.panel?.stage) && !(entry?.state === 'failed' && !image.facts));
 
     function describe(image) {
       const about = session.panel?.tiles?.of(image);
-      const { state, label } = stateOf(image);
-      return about ? { state, label: about.text ? `${label.replace(/\.$/, '')}, ${about.text}` : label, picture: about.picture, isMarked: about.isMarked } : { state, label };
+      const { state, label, badge = null } = stateOf(image);
+      return about ? { state, label: about.text ? `${label.replace(/\.$/, '')}, ${about.text}` : label, picture: about.picture, badge: about.isMarked ? 'own' : null } : { state, label, badge };
     }
 
     function stateOf(image) {
       const { state = 'waiting', result, error, isOutdated } = session.queue.entry(image.id) ?? {};
-      if (state === 'done') return { state, label: session.tool.describeResult(image, result).spoken };
+      if (state === 'done') {
+        const { spoken, badge } = session.tool.describeResult(image, result);
+        // A tick would look like a promise in a report.
+        return { state: session.tool.isReadOnly ? 'read' : state, label: spoken, badge };
+      }
       if (state === 'failed') return { state: isLeftOut(session.queue.entry(image.id)) ? 'left-out' : state, label: `${image.name}: ${error.message}` };
       if (isOutdated && isPaused(image)) return { state: 'outdated', label: `${image.name}, out of date until you continue` };
       const isLater = session.tool.isLazy && !session.queue.open([image.id]).length && !isPaused(image);
@@ -406,8 +449,12 @@ const Shell = (() => {
       const all = images.all();
       const image = images.chosen();
       $('app').dataset.view = image ? 'images' : 'empty';
-      $('empty').hidden = Boolean(image);
-      $('workspace').hidden = !image;
+      const message = session?.message ?? '';
+      $('load').hidden = !message;
+      Dom.setText($('load-text'), message);
+      $('load-again').hidden = message.endsWith('…');
+      $('empty').hidden = Boolean(image || message);
+      $('workspace').hidden = !image || Boolean(message);
       $('menu-clear').hidden = !image;
       if (!session) return;
       watchLeaving();
@@ -423,7 +470,7 @@ const Shell = (() => {
       Dom.setText($('image-name'), image.name);
       $('image-name').title = image.folder ? `${image.folder}/${image.name}` : image.name;
       const { facts } = image;
-      const about = facts && [
+      const about = session.tool.isReadOnly ? [session.panel && session.tool.about(image, result)] : facts && [
         `${facts.width} × ${facts.height} pixels`,
         facts.hasTransparency && 'transparent background',
         facts.metadata?.hasLocation && 'has location',
@@ -445,18 +492,19 @@ const Shell = (() => {
 
       const entries = all.map(({ id, size }) => {
         const own = session.queue.entry(id);
-        return { state: isLeftOut(own) ? 'left-out' : own?.state, before: size, after: own?.result?.blob.size, result: own?.result };
+        return { state: isLeftOut(own) ? 'left-out' : own?.state, before: size, after: own?.result?.blob?.size, result: own?.result };
       });
       // Lines may break only between the parts.
-      const totals = (session.tool.totals ?? Labels.totals)(entries);
+      const totals = session.tool.isReadOnly && !session.panel ? '' : (session.tool.totals ?? Labels.totals)(entries);
       for (const node of document.querySelectorAll('.totals')) {
         if (node.textContent !== totals) node.replaceChildren(...totals.split(/(?<= · )/).map((part) => Dom.make('span', {}, part)));
       }
       Dom.setText($('retry'), elsewhere(entry) ? `Open in ${elsewhere(entry).name}` : 'Retry');
       $('retry').hidden = isLeftOut(entry) && !elsewhere(entry);
-      $('download-one').disabled = entry?.state === 'failed';
+      $('panel').hidden = Boolean(session.tool.isReadOnly);
+      $('download-one').disabled = entry?.state === 'failed' || $('panel').hidden;
       const { done, waiting, isBusy } = session.queue.progress();
-      $('download-all').disabled = !done && !isBusy && !(session.tool.isLazy && waiting);
+      $('download-all').disabled = $('panel').hidden || !done && !isBusy && !(session.tool.isLazy && waiting);
       renderProgress();
       Dom.setText($('download-status'), status);
     }

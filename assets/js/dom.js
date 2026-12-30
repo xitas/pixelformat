@@ -19,6 +19,9 @@ const Dom = (() => {
     own: 'M5 8h6M15 8h4M13 5.5v5M5 16h2M11 16h8M9 13.5v5',
     locked: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
     unlocked: 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2',
+    high: 'M12 4L3 20h18z',
+    medium: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14',
+    info: 'M12 10.5V20M12 4.5V5',
     outdated: 'M19 12a7 7 0 1 1-2-4.9M19 4v4h-4',
   };
 

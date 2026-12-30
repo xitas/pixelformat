@@ -47,7 +47,7 @@ const Findings = (() => {
     const { cameraOwner, artist, copyright } = report.exif?.fields ?? {};
     const iptc = report.iptc?.fields ?? {};
     return unique([
-      ['owner', cameraOwner], ['photographer', artist], ['copyright', copyright],
+      ['owner', cameraOwner], ['artist', artist], ['copyright', copyright],
       ['creator', inXmp(report, 'dc:creator')], ['credit', inXmp(report, 'photoshop:Credit')], ['rights', inXmp(report, 'dc:rights')],
       ['creator', iptc.creator && [iptc.creator].flat().join(', ')], ['credit', iptc.credit], ['copyright', iptc.copyright],
       ...report.text.filter(({ key }) => NAME_KEYS.test(key)).map(({ key, value }) => [key.toLowerCase(), value]),

@@ -26,6 +26,7 @@ const FILES = {
   Formats: 'formats.js',
   Images: 'images.js',
   Intake: 'intake.js',
+  InspectTool: 'inspect-tool.js',
   Labels: 'labels.js',
   Metadata: 'metadata.js',
   Names: 'names.js',
@@ -89,6 +90,8 @@ const READING = {
 const REPORT = {
   PhotoDetails: 'photo-details.js',
   Findings: 'findings.js',
+  MapView: 'map-view.js',
+  InspectView: 'inspect-view.js',
 };
 Object.assign(FILES, Object.fromEntries(Object.entries({ ...READING, ...REPORT }).map(([name, file]) => [name, `inspect/${file}`])));
 

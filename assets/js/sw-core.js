@@ -4,10 +4,11 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = '392e3d19e788';
+  const VERSION = '2c8ad2327712';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
+    'assets/css/inspect.css',
     'assets/css/style.css',
     'assets/css/tokens.css',
     'assets/js/app.js',
@@ -29,6 +30,7 @@ const SwCore = (() => {
     'assets/js/folders.js',
     'assets/js/formats.js',
     'assets/js/images.js',
+    'assets/js/inspect-tool.js',
     'assets/js/intake.js',
     'assets/js/labels.js',
     'assets/js/metadata.js',
@@ -69,9 +71,11 @@ const SwCore = (() => {
     'assets/js/inspect/heif-info.js',
     'assets/js/inspect/hidden-data.js',
     'assets/js/inspect/icc.js',
+    'assets/js/inspect/inspect-view.js',
     'assets/js/inspect/iptc.js',
     'assets/js/inspect/isobmff.js',
     'assets/js/inspect/jpeg-info.js',
+    'assets/js/inspect/map-view.js',
     'assets/js/inspect/part-reader.js',
     'assets/js/inspect/photo-details.js',
     'assets/js/inspect/photo-reader.js',
