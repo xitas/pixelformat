@@ -162,7 +162,8 @@ const Strip = (() => {
     }
 
     scroller.addEventListener('scroll', () => describe && draw());
-    new ResizeObserver(() => describe && draw()).observe(scroller);
+    // In the next frame, as drawing can change the size again.
+    new ResizeObserver(() => requestAnimationFrame(() => describe && draw())).observe(scroller);
 
     list.addEventListener('keydown', (event) => {
       const tile = [...tiles.values()].find(({ button }) => button === event.target);
