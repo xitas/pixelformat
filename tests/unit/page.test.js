@@ -5,11 +5,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT } = require('./helpers.js');
+const { ROOT, allScripts } = require('./helpers.js');
 
 const read = (name) => fs.readFileSync(path.join(ROOT, name), 'utf8');
 const html = read('index.html');
-const scripts = fs.readdirSync(path.join(ROOT, 'assets', 'js')).map((name) => `assets/js/${name}`);
+const scripts = allScripts().map((name) => `assets/js/${name}`);
 
 // Ways to turn text into markup or code.
 const UNSAFE = /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment|DOMParser|srcdoc)\b|\bdocument\.write|\beval\s*\(|\bFunction\s*\(|\b(?:setTimeout|setInterval)\s*\(\s*['"`]/;
@@ -31,7 +31,7 @@ test('the page only points to its own files', () => {
     assert.match(address, /^assets\//);
     assert.ok(fs.existsSync(path.join(ROOT, address)), address);
   }
-  assert.doesNotMatch(read('assets/css/style.css') + read('assets/css/tokens.css'), /url\(|@import/);
+  assert.doesNotMatch(['style', 'tokens', 'inspect'].map((name) => read(`assets/css/${name}.css`)).join(''), /url\(|@import/);
 });
 
 // If the site's data was cleared, a browser may send a shared photo to the server.
@@ -45,12 +45,13 @@ test('no sentence promises more about privacy than is true', () => {
 
 // Otherwise browsers get the scripts one after another, which on a slow
 // connection takes several times as long.
-test('the page loads every script once, those at its end ahead and in the same order', () => {
+test('the page loads every script but those of Inspect once, those at its end ahead and in the same order', () => {
   const [head, body] = html.split('<body>');
   const find = (part, pattern) => [...part.matchAll(pattern)].map(([, address]) => address);
   const ahead = find(head, /<link rel="preload" as="script" href="([^"]+)">/g);
   assert.deepEqual(ahead, find(body, /<script src="([^"]+)"><\/script>/g));
-  assert.deepEqual([...find(head, /<script src="([^"]+)"><\/script>/g), ...ahead].sort(), scripts.filter((name) => name !== 'assets/js/sw-core.js').sort(), 'only the service worker loads sw-core.js');
+  assert.deepEqual([...find(head, /<script src="([^"]+)"><\/script>/g), ...ahead].sort(), scripts.filter((name) => name !== 'assets/js/sw-core.js' && !name.startsWith('assets/js/inspect/')).sort(), 'only the service worker loads sw-core.js');
+  assert.doesNotMatch(html, /js\/inspect\//);
 });
 
 test('the version is the same in the package, the list of shortcuts and the changelog', () => {

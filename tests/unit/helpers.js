@@ -26,6 +26,7 @@ const FILES = {
   Formats: 'formats.js',
   Images: 'images.js',
   Intake: 'intake.js',
+  InspectTool: 'inspect-tool.js',
   Labels: 'labels.js',
   Metadata: 'metadata.js',
   Names: 'names.js',
@@ -60,6 +61,40 @@ const FILES = {
 // Those that know nothing of the page or the app, in the order they load.
 const ENGINE = ['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Names', 'Zip', 'Cleaner', 'PngPack', 'Writers', 'TiffRead', 'Support', 'Decode', 'Resize', 'Encode', 'Fit', 'Colors', 'Compress', 'Crop', 'Cut', 'Pool', 'Engine'];
 
+// Those of Inspect, which are loaded when it is opened, in the order they load, with
+// their files in assets/js/inspect/. They know nothing of the page or the app either.
+const READING = {
+  Bytes: 'bytes.js',
+  Tiff: 'tiff.js',
+  Exif: 'exif.js',
+  Icc: 'icc.js',
+  Xmp: 'xmp.js',
+  Iptc: 'iptc.js',
+  Isobmff: 'isobmff.js',
+  JpegInfo: 'jpeg-info.js',
+  PngInfo: 'png-info.js',
+  GifInfo: 'gif-info.js',
+  WebpInfo: 'webp-info.js',
+  TiffInfo: 'tiff-info.js',
+  HeifInfo: 'heif-info.js',
+  FileInfo: 'file-info.js',
+  PartReader: 'part-reader.js',
+  Previews: 'previews.js',
+  HiddenData: 'hidden-data.js',
+  FileParts: 'file-parts.js',
+  PhotoReader: 'photo-reader.js',
+  Geo: 'geo.js',
+  World: 'world.js',
+};
+// The rest of Inspect, which shows what was read.
+const REPORT = {
+  PhotoDetails: 'photo-details.js',
+  Findings: 'findings.js',
+  MapView: 'map-view.js',
+  InspectView: 'inspect-view.js',
+};
+Object.assign(FILES, Object.fromEntries(Object.entries({ ...READING, ...REPORT }).map(([name, file]) => [name, `inspect/${file}`])));
+
 // Runs page scripts together, the way <script> tags share globals, and returns
 // their globals.
 function loadScripts(names, { window = {}, document = {} } = {}) {
@@ -81,4 +116,7 @@ function fakeStorage(initial = {}) {
   };
 }
 
-module.exports = { ROOT, FILES, ENGINE, loadScripts, readFixture, fakeStorage };
+// Every script, by its path in assets/js/.
+const allScripts = () => fs.readdirSync(path.join(ROOT, 'assets', 'js'), { recursive: true }).filter((name) => name.endsWith('.js')).map((name) => name.replaceAll('\\', '/'));
+
+module.exports = { ROOT, FILES, ENGINE, READING: Object.keys(READING), REPORT: Object.keys(REPORT), loadScripts, allScripts, readFixture, fakeStorage };

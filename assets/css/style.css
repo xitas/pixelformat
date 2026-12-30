@@ -490,6 +490,20 @@ button.menu-item:hover {
   font-weight: 400;
 }
 
+/* A tool whose code is on its way, or could not be loaded. */
+.load {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.load p {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
 /* What was just removed. Over the image, so that nothing moves. */
 .undo-bar {
   position: absolute;
@@ -510,7 +524,7 @@ button.menu-item:hover {
 
 /* In the middle of the image, beside the panel. */
 @media not all and (max-width: 40rem) {
-  [data-view="images"] .undo-bar {
+  [data-view="images"]:not(.is-wide) .undo-bar {
     left: calc(50% - 10rem);
     max-width: calc(100% - 22rem);
   }
@@ -1138,6 +1152,11 @@ button.menu-item:hover {
   white-space: pre;
 }
 
+/* Without a panel. */
+.is-wide .workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* ===== The panel of the tool ===== */
 .panel {
   display: flex;
@@ -1708,7 +1727,18 @@ kbd {
   }
 
   .tool-row {
+    padding: 0 0.25rem;
+  }
+
+  .tool-row ul {
+    gap: 0;
+  }
+
+  .tool {
     padding: 0 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    text-align: center;
   }
 
   .empty {
@@ -1986,6 +2016,11 @@ kbd {
 }
 
 @media (max-width: 23.9375rem) {
+  .tool {
+    padding: 0 0.375rem;
+    font-size: 0.875rem;
+  }
+
   .crop-tools {
     gap: 0;
     padding: 0.25rem;

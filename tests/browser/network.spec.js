@@ -4,6 +4,7 @@
 // to load something from elsewhere or to become part of the page.
 const { test, expect } = require('@playwright/test');
 const { fixture, parts } = require('./parts.js');
+const { lake } = require('./inspect-files.js');
 const { chunk, png, picture } = require('../../tools/make-fixtures.js');
 
 const OUTSIDE = 'https://outside.example';
@@ -17,7 +18,7 @@ const SVG = `<?xml version="1.0"?><?xml-stylesheet href="${OUTSIDE}/a.css"?><!DO
 
 test.use({ trace: 'off' });
 
-test('adding, converting, compressing, cropping and downloading never load anything outside the app, and nothing from a file becomes markup', async ({ page, context, baseURL }) => {
+test('adding, converting, compressing, cropping, inspecting and downloading never load anything outside the app, and nothing from a file becomes markup', async ({ page, context, baseURL }) => {
   const requests = [];
   // Of every page and of the service worker.
   context.on('request', (request) => requests.push(request));
@@ -73,6 +74,16 @@ test('adding, converting, compressing, cropping and downloading never load anyth
   await expect(page.locator('.crop-line')).toHaveText(/saved as .* · PNG · /);
   await download('Download this image');
   await download('Download all (.zip)');
+  await page.getByRole('link', { name: 'Inspect' }).click();
+  await add(await lake(page));
+  await expect(page.locator('.strip-side .totals')).toHaveText(/^7 images · .* · \d with a location$/);
+  await tiles.first().click();
+  await expect(page.locator('[data-finding="text"]')).toContainText(`Software “${MARKUP}”`);
+  await tiles.last().click();
+  await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+  for (const summary of await page.locator('summary').all()) await summary.click();
+  await page.getByRole('button', { name: /^Show the older/ }).click();
+  await button('Zoom in').click();
   await button('More actions').click();
   await button('Keyboard shortcuts').or(page.locator('#menu-shortcuts')).first().click();
   await page.keyboard.press('Escape');

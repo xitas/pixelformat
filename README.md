@@ -303,6 +303,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 ├── assets/
 │   ├── css/tokens.css       # Every color, light and dark (shared with the sister apps)
 │   ├── css/style.css        # Styles
+│   ├── css/inspect.css      # Styles of the report of Inspect, loaded with it
 │   ├── icons/               # App icons, made by tools/make-icons.js
 │   └── js/
 │       ├── svg-file.js        # Engine: the size of SVG files (global: SvgFile)
@@ -350,10 +351,37 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │       ├── resize-choices.js  # Page UI: shapes and sizes for all images or for one (global: ResizeChoices)
 │       ├── crop-view.js       # Page UI: a picture with a frame to crop it (global: CropView)
 │       ├── resize-tool.js     # Page UI: the Resize & Crop tool (global: ResizeTool)
+│       ├── inspect-tool.js    # Page UI: the Inspect tool, which loads the files below (global: InspectTool)
 │       ├── shared-images.js   # Images from the Share menu (global: SharedImages)
 │       ├── pwa.js             # Installing, updates, opened and shared files (global: Pwa)
 │       ├── sw-core.js         # What the service worker keeps and how it answers (global: SwCore)
-│       └── app.js             # Page UI: connects everything (no global)
+│       ├── app.js             # Page UI: connects everything (no global)
+│       └── inspect/          # Loaded when Inspect is opened
+│           ├── bytes.js          # Reading: bytes, text and numbers (global: Bytes)
+│           ├── tiff.js           # Reading: the directories of TIFF files and EXIF data (global: Tiff)
+│           ├── exif.js           # Reading: EXIF and GPS tags in words (global: Exif)
+│           ├── icc.js            # Reading: color profiles (global: Icc)
+│           ├── xmp.js            # Reading: XMP (global: Xmp)
+│           ├── iptc.js           # Reading: IPTC, also inside Photoshop data (global: Iptc)
+│           ├── isobmff.js        # Reading: the boxes of HEIC, HEIF and AVIF files (global: Isobmff)
+│           ├── jpeg-info.js      # Reading: what a JPEG file says (global: JpegInfo)
+│           ├── png-info.js       # Reading: what a PNG file says (global: PngInfo)
+│           ├── gif-info.js       # Reading: what a GIF file says (global: GifInfo)
+│           ├── webp-info.js      # Reading: what a WebP file says (global: WebpInfo)
+│           ├── tiff-info.js      # Reading: what a TIFF file says (global: TiffInfo)
+│           ├── heif-info.js      # Reading: what a HEIC, HEIF or AVIF file says (global: HeifInfo)
+│           ├── file-info.js      # Reading: everything a file says, in any of these formats (global: FileInfo)
+│           ├── part-reader.js    # Reading: reads only the needed parts of large files (global: PartReader)
+│           ├── previews.js       # Reading: compares the small preview in a file with the picture (global: Previews)
+│           ├── hidden-data.js    # Reading: data after the picture and unknown parts (global: HiddenData)
+│           ├── file-parts.js     # Reading: what takes how much of a file (global: FileParts)
+│           ├── photo-reader.js   # Reading: all of the above for one file, in a worker (global: PhotoReader)
+│           ├── geo.js            # Reading: countries, coordinates and the shape of the map (global: Geo)
+│           ├── world.js          # Reading: the shapes of all countries, from Natural Earth (global: World)
+│           ├── photo-details.js  # Picture and camera in words, and what makes a file smaller (global: PhotoDetails)
+│           ├── findings.js       # What a file reveals, High, Medium or Info (global: Findings)
+│           ├── map-view.js       # Page UI: the map of where a photo was taken (global: MapView)
+│           └── inspect-view.js   # Page UI: the report (global: InspectView)
 ├── docs/formats.md          # HEIC, AVIF and JPEG XL: what was found out
 ├── media/                   # README pictures and the social preview (not kept offline)
 ├── tests/
@@ -368,6 +396,7 @@ In Git Bash on Windows, put `MSYS_NO_PATHCONV=1` in front of `docker`. In PowerS
 │   ├── csp-hash.js          # Keeps the policy's script hashes in step with the page
 │   ├── make-fixtures.js     # Makes the images in tests/fixtures/
 │   ├── make-icons.js        # Makes the icons from assets/icons/icon.svg
+│   ├── build-world.js       # Makes assets/js/inspect/world.js from the maps of Natural Earth
 │   ├── make-social.js       # Makes media/social-preview.png, the repository's social preview
 │   ├── make-readme-media.js # Makes the README's pictures (with png.js and gif.js)
 │   ├── pictures.js          # Draws the landscapes for the pictures and for measuring

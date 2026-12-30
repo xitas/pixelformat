@@ -19,13 +19,6 @@
 //     `options` are `edit`, `shape` and `wanted` of Cut.save, and the last ones above
 //   serve(scope), workerCode()       for the worker
 const Engine = (function build() {
-  const START_MS = 10_000;
-  // Everything in a worker that can load something from the network.
-  const NETWORK = [
-    'fetch', 'importScripts', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'EventSource', 'WebTransport', 'FontFace',
-    'caches', 'indexedDB', 'Worker', 'SharedWorker', 'RTCPeerConnection',
-  ];
-
   // ===== One file, on the page or in the worker =====
 
   // `isRedrawn`: the pixels went through a canvas.
@@ -95,67 +88,13 @@ const Engine = (function build() {
 
   // ===== The worker =====
 
-  // It has the policy of the page. This is a second barrier.
-  function removeNetwork(scope) {
-    for (const name of NETWORK) {
-      for (let owner = scope; owner; owner = Object.getPrototypeOf(owner)) delete owner[name];
-    }
-  }
-
-  // Otherwise the page does the work. When a page is opened from a file, the workers
-  // of WebKit start but can't read any Blob, not even their own.
-  async function canWork() {
-    try {
-      if (typeof createImageBitmap !== 'function' || !new OffscreenCanvas(1, 1).getContext('2d')) return false;
-      return (await new Blob(['x']).arrayBuffer()).byteLength === 1;
-    } catch {
-      return false;
-    }
-  }
-
-  function serve(scope) {
-    removeNetwork(scope);
-    scope.onmessage = async ({ data: { id, job } }) => {
-      try {
-        scope.postMessage({ id, result: await run(job) });
-      } catch (error) {
-        scope.postMessage({ id, error: { code: error.code, message: error.message, isKnown: error instanceof Formats.ImageError } });
-      }
-    };
-    canWork().then((isUsable) => scope.postMessage({ isUsable }));
-  }
+  const serve = (scope) => Pool.serve(scope, run);
 
   // ===== The page =====
 
   function workerCode() {
-    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Fit, Colors, Compress, Crop, Cut].map(({ source }) => source);
+    const modules = [SvgFile, Formats, Metadata, Resolution, Zip, Cleaner, PngPack, Writers, TiffRead, Support, Decode, Resize, Encode, Fit, Colors, Compress, Crop, Cut, Pool].map(({ source }) => source);
     return `'use strict';\n${modules.join('\n')}\n(${build})().serve(self);`;
-  }
-
-  function startWorker() {
-    const blob = new Blob([workerCode()], { type: 'text/javascript' });
-    return new Promise((resolve) => {
-      const url = URL.createObjectURL(blob);
-      let worker = null;
-      const finish = (isUsable) => {
-        clearTimeout(timer);
-        URL.revokeObjectURL(url);
-        if (!isUsable) worker?.terminate();
-        resolve(isUsable ? worker : null);
-      };
-      const timer = setTimeout(finish, START_MS, false);
-      try {
-        worker = new Worker(url);
-      } catch {
-        finish(false);
-        return;
-      }
-      worker.onerror = (event) => {
-        event.preventDefault();
-        finish(false);
-      };
-      worker.onmessage = ({ data }) => finish(data.isUsable);
-    });
   }
 
   let pool = null; // Made with the first image.
@@ -177,7 +116,7 @@ const Engine = (function build() {
     const type = Formats.identify(await bytesOf(file.slice(0, 65536)));
     Decode.checkFile(file.size, type);
     const job = { file, type, ...wanted, options };
-    pool ??= Pool.create({ makeWorker: startWorker, size: Pool.capacity().workers });
+    pool ??= Pool.create({ makeWorker: () => Pool.start(workerCode()), size: Pool.capacity().workers });
     // A worker has no <img>, so it gets the picture.
     const draw = async () => createImageBitmap((await Decode.open(file, await bytesOf(file), type)).image);
     if (type === 'svg') job.image = await draw();

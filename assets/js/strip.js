@@ -50,7 +50,7 @@ const Strip = (() => {
       const badge = Dom.make('span', { class: 'thumb-badge', 'aria-hidden': 'true' });
       const button = Dom.make('button', { type: 'button', class: 'thumb' }, picture, type, mark, badge, Dom.make('span', { class: 'thumb-progress', 'aria-hidden': 'true' }));
       button.addEventListener('click', () => onChoose(image.id));
-      return { image, node: Dom.make('li', {}, button), button, picture, type, mark, badge, own: null, url: null, state: null };
+      return { image, node: Dom.make('li', {}, button), button, picture, type, mark, badge, own: null, url: null, state: null, name: null };
     }
 
     function dropTile(id) {
@@ -86,21 +86,24 @@ const Strip = (() => {
     function update(tile, at, step) {
       const { image, node, button, type, mark, badge } = tile;
       const isChosen = image.id === chosenId;
-      const { state, label, picture = null, isMarked = false } = describe(image);
+      const { state, label, picture = null, badge: name = null } = describe(image);
       if (tile.state !== state) {
         tile.state = state;
         button.dataset.state = state;
         mark.replaceChildren(...(['done', 'failed', 'left-out', 'outdated'].includes(state) ? [Dom.icon(state)] : []));
       }
-      if (isMarked !== Boolean(badge.firstChild)) badge.replaceChildren(...(isMarked ? [Dom.icon('own')] : []));
+      if (name !== tile.name) {
+        tile.name = name;
+        badge.replaceChildren(...(name ? [Dom.icon(name)] : []));
+      }
       showPicture(tile, picture);
       node.style.left = `${at * step}px`;
       // The place in the whole list, as most of it is not in the page.
       node.setAttribute('aria-posinset', at + 1);
       node.setAttribute('aria-setsize', images.length);
       // All text that is seen is in the name, so that it can be spoken to choose the tile.
-      const name = type.hidden ? label : `${label.replace(/\.$/, '')}, ${type.textContent}`;
-      if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
+      const spoken = type.hidden ? label : `${label.replace(/\.$/, '')}, ${type.textContent}`;
+      if (button.getAttribute('aria-label') !== spoken) button.setAttribute('aria-label', spoken);
       button.dataset.tip = ['failed', 'left-out', 'outdated'].includes(state) ? label : image.name;
       button.tabIndex = isChosen ? 0 : -1;
       if (isChosen) button.setAttribute('aria-current', 'true');
@@ -143,7 +146,7 @@ const Strip = (() => {
     }
 
     // describeImage(image) returns { state, label }, with the text to be read out, and
-    // optionally `picture`, a canvas to show, and `isMarked` for a mark of the tool.
+    // optionally `picture`, a canvas to show, and `badge`, the icon of a mark.
     function show(all, id, describeImage) {
       if (all !== images) places = new Map(all.map((image, at) => [image.id, at]));
       images = all;
@@ -159,7 +162,8 @@ const Strip = (() => {
     }
 
     scroller.addEventListener('scroll', () => describe && draw());
-    new ResizeObserver(() => describe && draw()).observe(scroller);
+    // In the next frame, as drawing can change the size again.
+    new ResizeObserver(() => requestAnimationFrame(() => describe && draw())).observe(scroller);
 
     list.addEventListener('keydown', (event) => {
       const tile = [...tiles.values()].find(({ button }) => button === event.target);

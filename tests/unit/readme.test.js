@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT } = require('./helpers.js');
+const { ROOT, allScripts } = require('./helpers.js');
 const { DEFAULT_PORT } = require('../../tools/serve.js');
 
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
@@ -49,8 +49,8 @@ test('pictures of the app are in media/, described and small', () => {
 
 test('the project structure lists every script and tool, with its global', () => {
   const tree = readme.match(/## Project structure\n+```\n([^`]*)```/)[1];
-  for (const name of files('assets/js')) {
-    const line = tree.split('\n').find((each) => each.includes(` ${name} `));
+  for (const name of allScripts()) {
+    const line = tree.split('\n').find((each) => each.includes(` ${path.posix.basename(name)} `));
     const defined = fs.readFileSync(path.join(ROOT, 'assets', 'js', name), 'utf8').match(/^const (\w+) = \(/m)?.[1];
     assert.ok(line?.endsWith(defined ? `(global: ${defined})` : '(no global)'), name);
   }

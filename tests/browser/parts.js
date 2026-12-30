@@ -80,4 +80,14 @@ async function checkSizes(page) {
   expect(found).toEqual({ small: [], sideways: false });
 }
 
-module.exports = { checkSizes, fixture, grainyPicture, photos, largePicture, parts, watch };
+// The page of this server as if it was on another one, where tools that are still to
+// come are not offered. Returns its address.
+async function asPublicSite(page, baseURL) {
+  await page.route('http://pixelstudio.example/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    await route.fulfill({ response: await route.fetch({ url: new URL(pathname, baseURL).href }) });
+  });
+  return 'http://pixelstudio.example/pixelstudio/';
+}
+
+module.exports = { asPublicSite, checkSizes, fixture, grainyPicture, photos, largePicture, parts, watch };
