@@ -6,6 +6,9 @@ const InspectView = (() => {
   const THUMBNAIL = 160;
   const CALM_MS = 400; // Reading that takes less shows no message.
   const PARTS = { picture: 'Picture', previews: 'Small previews', information: 'Hidden information', profile: 'Color profile', other: 'Other data' };
+  const PICTURE_DATA = 'Picture data';
+  const LIST_MS = 150; // How long an image is shown before its entries are listed.
+  const LISTS = 3; // How many lists are kept.
   const TOOLS = { compress: 'Compress', resize: 'Resize & Crop' };
 
   let countries = null; // Of the map, as soon as it is loaded.
@@ -53,9 +56,11 @@ const InspectView = (() => {
     return { label: '', spoken: `${image.name}, ${announced}`, announced, badge: findings.some(({ level }) => level === 'high') ? 'high' : null };
   }
 
-  function about(image, result) {
+  // Shorter on phones, where the place in the row of images is told as well.
+  function about(image, result, { number = 1, count = 1 } = {}) {
     const sides = result ? PhotoDetails.sides(result.report) : image.sides;
     const format = result?.report.format ?? Formats.TYPES[image.type]?.name;
+    if (window.matchMedia?.('(max-width: 40rem)').matches) return [format, Labels.size(image.size), count > 1 && `${number} of ${count}`].filter(Boolean).join(' · ');
     return [format, sides && `${sides.width} × ${sides.height} pixels`, Labels.size(image.size)].filter(Boolean).join(' · ');
   }
 
@@ -139,19 +144,126 @@ const InspectView = (() => {
     const list = make('ul', { class: 'findings' });
     const note = make('p', { class: 'note' });
     const reveals = make('section', { class: 'card', 'aria-labelledby': 'reveals-title' }, make('div', { class: 'card-head' }, make('h3', { id: 'reveals-title' }, 'What this photo reveals'), counts), list, note);
-    const [camera, size] = [fold('camera'), fold('size')];
-    const report = make('div', { class: 'report', role: 'region', 'aria-label': 'Report', tabindex: 0 }, make('div', { class: 'report-top' }, picture, map.node), reveals, make('div', { class: 'report-more' }, camera.node, size.node));
+    const [camera, size, everything] = [fold('camera'), fold('size'), fold('everything')];
+    const entryCount = make('span', { class: 'entry-count' });
+    const actions = make('div', { class: 'report-actions' }, textButton('Compare with…', () => compare.ask(shown?.image ?? image)), textButton('Export', () => shown && exporting.ask(shown.image)));
+    const steps = make('div', { class: 'report-steps' }, ...[['previous', 'Previous image', -1], ['next', 'Next image', 1]].map(([name, label, by]) => {
+      const button = make('button', { type: 'button', class: 'button', 'aria-label': label }, Dom.icon(name));
+      button.addEventListener('click', () => host.move(by));
+      return button;
+    }));
+    const head = { start: make('div', { class: 'report-small' }), end: make('div', { class: 'report-head' }) };
+    const top = make('div', { class: 'report-top' }, map.node);
+    const more = make('div', { class: 'report-more' }, camera.node, size.node, everything.node);
+    const remove = RemovePanel.create(host, { readable, groupsOf, findingsOf: (result) => lookUp(result).findings });
+    const tabs = ToolParts.tabs('inspect', [['report', 'Report', [top, reveals]], ['details', 'Details', [more]], ['remove', 'Remove', [remove.node]]], {
+      label: 'Parts of the page',
+      onOpen: () => document.getElementById('main').scrollTo(0, 0),
+      // On phones the picture is beside the name, and what is done there is with the details.
+      onLayout(isNarrow) {
+        placePicture(isNarrow);
+        head.end.append(isNarrow ? steps : actions);
+        if (isNarrow) more.before(actions);
+        else steps.remove();
+        host.refresh();
+      },
+    });
+    const report = make('div', { class: 'report', role: 'region', 'aria-label': 'Report', tabindex: 0 }, tabs.nodes.report, tabs.nodes.details);
     const busy = make('p', { class: 'report-busy', hidden: true }, 'Reading…');
-    const stage = make('div', { class: 'report-stage' }, report, busy);
+    const compare = CompareView.create(host, { detailsOf, openPicture: (each, urls) => openPicture(each, host.resultOf(each).report, urls), onOpen: onComparing });
+    const exporting = ExportDialog.create(host, { lookUp, listOf: (each) => listOf(each, host.resultOf(each)) });
+    const stage = make('div', { class: 'report-stage' }, report, compare.node, busy);
+    let image = null;
 
     // A part that is closed at first. Which ones are open is remembered.
     function fold(id) {
       const title = make('h3');
       const body = make('div', { class: 'fold-body' });
       const node = make('details', { class: 'card', 'data-part': id, open: host.get('open', []).includes?.(id) ?? false }, make('summary', {}, title), body);
-      node.addEventListener('toggle', () => host.set('open', [camera, size].filter((each) => each.node.open).map((each) => each.node.dataset.part)));
+      node.addEventListener('toggle', () => host.set('open', [camera, size, everything].filter((each) => each.node.open).map((each) => each.node.dataset.part)));
       return { node, title, body };
     }
+
+    // Words need more room than beside the name.
+    function placePicture(isNarrow) {
+      if (isNarrow && !picture.classList.contains('is-text')) head.start.append(picture);
+      else top.prepend(picture);
+    }
+
+    function textButton(text, action) {
+      const button = make('button', { type: 'button', class: 'button' }, text);
+      button.addEventListener('click', action);
+      return button;
+    }
+
+    // The report keeps its place while two images are compared.
+    function onComparing(isOpen) {
+      report.hidden = isOpen || !shown;
+      if (!isOpen) actions.firstChild.focus();
+    }
+
+    // ===== Every entry =====
+
+    const lists = new Map(); // Promises, by the result, the last used one at the end.
+    const exact = new WeakMap(); // The kinds of details by the list of a result.
+
+    function listOf(each, result, signal = null) {
+      const known = lists.get(result);
+      const list = known ?? PhotoReader.list(each.file, { signal });
+      lists.delete(result);
+      lists.set(result, list);
+      if (known) return list;
+      for (const old of [...lists.keys()].slice(0, -LISTS)) lists.delete(old);
+      list.then(({ entries }) => {
+        const found = Inventory.groupsOf(entries);
+        exact.set(result, Groups.KEYS.filter((key) => found.includes(key) || result.groups.includes(key)));
+        host.refresh();
+      }, () => lists.delete(result));
+      return list;
+    }
+
+    function groupsOf(each) {
+      const result = host.resultOf(each);
+      return result ? exact.get(result) ?? result.groups : host.errorOf(each) ? [] : null;
+    }
+
+    const pictureData = ({ report: { encoding } }) => encoding.map(([name, value]) => ({ place: PICTURE_DATA, name, value: String(value) }));
+
+    async function detailsOf(each, result) {
+      const { entries } = await listOf(each, result).catch(() => ({ entries: [] }));
+      return PhotoCompare.detailsOf(each, result, [...entries, ...pictureData(result)], lookUp(result).findings);
+    }
+
+    // The entries are listed as soon as an image stays for a moment, to say how many
+    // there are, and are only put on the page when that part is open.
+    async function showEverything(own) {
+      const { image: each, result } = own;
+      Dom.setText(entryCount, '');
+      Dom.setText(everything.title, 'Everything');
+      everything.body.replaceChildren(make('p', { class: 'note' }, 'Reading…'));
+      own.controller = new AbortController();
+      if (!lists.has(result)) await new Promise((resolve) => setTimeout(resolve, LIST_MS));
+      if (!isShown(own)) return;
+      try {
+        const { entries, ...rest } = await listOf(each, result, own.controller.signal);
+        if (!isShown(own)) return;
+        own.entries = { ...rest, entries: [...entries, ...pictureData(result)] };
+        const total = own.entries.entries.length + rest.more;
+        Dom.setText(entryCount, `${total.toLocaleString('en')} ${total === 1 ? 'entry' : 'entries'}`);
+        fillEverything();
+      } catch {
+        if (isShown(own)) everything.body.replaceChildren(make('p', { class: 'note' }, 'The entries of this file could not be listed.'));
+      }
+    }
+
+    function fillEverything() {
+      if (!shown?.entries || shown.isListed || !everything.node.open) return;
+      shown.isListed = true;
+      const { urls } = shown;
+      EverythingView.fill(everything.body, shown.entries, { onCopy: copyText, show: (blob, alt) => pictureOf(blob, alt, urls) });
+    }
+    everything.title.after(entryCount);
+    everything.node.addEventListener('toggle', fillEverything);
 
     const isShown = (own) => shown === own;
 
@@ -162,6 +274,7 @@ const InspectView = (() => {
       if (!isShown(own)) return;
       own.picture = node;
       picture.classList.toggle('is-text', !node);
+      placePicture(tabs.isNarrow());
       picture.replaceChildren(node ?? make('p', {}, noPicture(own.image.type, readable)));
     }
 
@@ -245,15 +358,20 @@ const InspectView = (() => {
 
     function clear() {
       for (const url of shown?.urls ?? []) URL.revokeObjectURL(url);
+      shown?.controller?.abort(); // A list that nobody waits for any more.
       shown = null;
       picture.replaceChildren();
       list.replaceChildren();
     }
 
-    function show(image, result) {
+    function show(next, result, error, isPaused, file) {
+      image = next;
       clearTimeout(timer);
-      report.hidden = !result;
-      if (result) busy.hidden = true;
+      remove.show(image, result, file);
+      compare.show(image);
+      renderSteps();
+      report.hidden = !result || !compare.node.hidden;
+      if (result || !image || !compare.node.hidden) busy.hidden = true;
       else if (image) timer = setTimeout(() => (busy.hidden = false), CALM_MS);
       if (shown?.result === result && shown?.image === image) return;
       clear();
@@ -265,10 +383,24 @@ const InspectView = (() => {
       showFindings(shown);
       showCamera(shown);
       showSize(shown);
+      showEverything(shown);
     }
 
-    return { node: make('div'), settings: {}, stage, show };
+    function renderSteps() {
+      const all = host.images();
+      steps.hidden = all.length < 2;
+      const at = all.indexOf(image);
+      [...steps.children].forEach((button, i) => button.setAttribute('aria-disabled', String(!all[at + (i ? 1 : -1)])));
+      for (const button of actions.children) button.disabled = !host.resultOf(image ?? {});
+    }
+
+    function forget() {
+      RemovePanel.forget();
+      lists.clear();
+    }
+
+    return { node: tabs.nodes.remove, settings: RemovePanel.settings(), stage, show, forget, tabs: tabs.node, head, hasTabs: true };
   }
 
-  return { settingsPanel, process, describeResult, about, totals };
+  return { settingsPanel, process, makeFile: RemovePanel.makeFile, describeResult, about, totals };
 })();

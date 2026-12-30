@@ -52,10 +52,19 @@
 //                      sentence, and formats({ readable, writable }), which returns
 //                      up to two rows such as ["Opens", ["png", "jpeg"]]. Both are
 //                      given as { png: true, … }.
-//   isReadOnly         optional: it makes no files, only a report in its `stage`, which
-//                      has all the room. Results have no `blob`. Work on other images
-//                      is put off when another one is chosen. It has about(image,
-//                      result), the line below the name.
+//   isReport           optional: its results are a report, shown in its `stage`, and have no
+//                      `blob`. Work on other images is put off when another one is
+//                      chosen. It has about(image, result, { number, count }), the line
+//                      below the name. Its files come from makeFile(image, settings, {
+//                      signal }), which promises { blob, name, nameInZip }, first for the
+//                      chosen image only and for the others when they are downloaded.
+//                      host.change() and host.renew() are about these then, and show()
+//                      gets their entry of the queue as the last value. Its panel may have
+//                      `tabs`, a node that is always there above the buttons, and
+//                      `head`, { start, end }, two nodes beside the name. The host also has
+//                      resultOf(image), errorOf(image), whenRead(), move(by) to another
+//                      image and add()
+//   saveTexts          optional: the words of the two buttons on phones, for one and all
 //   isLazy             optional: only the chosen image is worked on, and the others
 //                      when they are downloaded
 //   hasSteps           optional: what is done in it can be undone, step by step.

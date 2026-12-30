@@ -134,13 +134,15 @@ const Inventory = (function build() {
     if (PLACE_MARKS.some((mark) => letters.includes(mark))) all.entries.push({ place, name: 'Mark of a location', value: 'It may tell where this was taken', groups: ['location', 'trailing'] });
   }
 
+  // Where a TIFF file has its pixels. In EXIF data of other files these have no use.
+  const LAYOUT = [0xfe, 0xff, 0x111, 0x116, 0x117, 0x118, 0x119, 0x11d, 0x13d, 0x140, 0x142, 0x143, 0x144, 0x145, 0x152, 0x153, 0x15b];
   const DIRECTORIES = { 'IFD0 · Main image': 'ifd0', 'EXIF sub-IFD': 'exif', 'GPS sub-IFD': 'gps' };
 
   function ofReport(report) {
     const entries = [];
     for (const { name: title, tags } of report.exif?.groups ?? []) {
       const directory = DIRECTORIES[title];
-      for (const { id, name, value } of tags) entries.push({ place: directory === 'gps' ? 'EXIF, GPS' : 'EXIF', name: name === 'Unknown tag' ? `Tag ${id}` : name, value, groups: Groups.exif(directory, parseInt(id, 16), 0) });
+      for (const { id, name, value } of tags) entries.push({ place: directory === 'gps' ? 'EXIF, GPS' : 'EXIF', name: name === 'Unknown tag' ? `Tag ${id}` : name, value, groups: report.kind === 'tiff' && LAYOUT.includes(parseInt(id, 16)) ? ['keep'] : Groups.exif(directory, parseInt(id, 16), 0) });
     }
     const add = (place, what, read) => {
       try {

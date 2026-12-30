@@ -4,7 +4,7 @@
 // DOM here, so it is tested in Node.
 const SwCore = (() => {
   // Written by tools/sw-version.js: do not edit by hand.
-  const VERSION = 'aa1d51e572ee';
+  const VERSION = '70c73d7cc1e0';
   const SHELL = [
     'index.html',
     'manifest.webmanifest',
@@ -63,8 +63,11 @@ const SwCore = (() => {
     'assets/js/writers.js',
     'assets/js/zip.js',
     'assets/js/inspect/bytes.js',
+    'assets/js/inspect/compare-view.js',
+    'assets/js/inspect/everything-view.js',
     'assets/js/inspect/exif-edit.js',
     'assets/js/inspect/exif.js',
+    'assets/js/inspect/export-dialog.js',
     'assets/js/inspect/file-info.js',
     'assets/js/inspect/file-parts.js',
     'assets/js/inspect/findings.js',
@@ -82,11 +85,14 @@ const SwCore = (() => {
     'assets/js/inspect/jpeg-info.js',
     'assets/js/inspect/map-view.js',
     'assets/js/inspect/part-reader.js',
+    'assets/js/inspect/photo-compare.js',
     'assets/js/inspect/photo-details.js',
+    'assets/js/inspect/photo-export.js',
     'assets/js/inspect/photo-parts.js',
     'assets/js/inspect/photo-reader.js',
     'assets/js/inspect/png-info.js',
     'assets/js/inspect/previews.js',
+    'assets/js/inspect/remove-panel.js',
     'assets/js/inspect/remover.js',
     'assets/js/inspect/tiff-info.js',
     'assets/js/inspect/tiff.js',

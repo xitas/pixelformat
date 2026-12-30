@@ -22,6 +22,8 @@ const Dom = (() => {
     high: 'M12 4L3 20h18z',
     medium: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14',
     info: 'M12 10.5V20M12 4.5V5',
+    previous: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7',
     outdated: 'M19 12a7 7 0 1 1-2-4.9M19 4v4h-4',
   };
 

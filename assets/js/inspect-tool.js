@@ -12,7 +12,8 @@ const InspectTool = (() => {
     'bytes', 'tiff', 'exif', 'icc', 'xmp', 'iptc', 'isobmff', 'jpeg-info', 'png-info', 'gif-info', 'webp-info', 'tiff-info', 'heif-info', 'file-info',
     'part-reader', 'previews', 'hidden-data', 'file-parts',
     'groups', 'exif-edit', 'xmp-edit', 'iptc-edit', 'photo-parts', 'inventory', 'remover',
-    'photo-reader', 'geo', 'photo-details', 'findings', 'map-view', 'inspect-view',
+    'photo-reader', 'geo', 'photo-details', 'findings', 'photo-compare', 'photo-export',
+    'map-view', 'everything-view', 'remove-panel', 'compare-view', 'export-dialog', 'inspect-view',
   ].map((name) => `${FOLDER}${name}.js`);
   const WORLD = `${FOLDER}world.js`;
   const READS = ['jpeg', 'png', 'webp', 'avif', 'gif', 'tiff', 'heic'];
@@ -57,10 +58,11 @@ const InspectTool = (() => {
   }
 
   return {
-    id: 'inspect', name: 'Inspect', isReadOnly: true, busyText: 'Reading…',
+    id: 'inspect', name: 'Inspect', isReport: true, busyText: 'Reading…', saveTexts: ['Remove and save', 'Remove from all (.zip)'],
     intro: { note: 'Shows what a photo reveals, such as where, when and with which camera it was taken.', formats: () => [['Reads', READS]] },
     shortcuts: [['Zoom the map, when it is focused', 'Plus', 'Minus', '0']],
     isOffered, load, settingsPanel, loadWorld: () => load(WORLD), CODE, WORLD, STYLE,
+    makeFile: (...all) => InspectView.makeFile(...all),
     process: (...all) => InspectView.process(...all),
     describeResult: (...all) => InspectView.describeResult(...all),
     about: (...all) => InspectView.about(...all),

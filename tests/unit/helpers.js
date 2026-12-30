@@ -98,7 +98,13 @@ const READING = {
 const REPORT = {
   PhotoDetails: 'photo-details.js',
   Findings: 'findings.js',
+  PhotoCompare: 'photo-compare.js',
+  PhotoExport: 'photo-export.js',
   MapView: 'map-view.js',
+  EverythingView: 'everything-view.js',
+  RemovePanel: 'remove-panel.js',
+  CompareView: 'compare-view.js',
+  ExportDialog: 'export-dialog.js',
   InspectView: 'inspect-view.js',
 };
 Object.assign(FILES, Object.fromEntries(Object.entries({ ...READING, ...REPORT }).map(([name, file]) => [name, `inspect/${file}`])));
