@@ -2,6 +2,25 @@
 
 All notable changes to PixelStudio. Versions follow [semantic versioning](https://semver.org/).
 
+## 1.3.0 — 2026-12-31
+
+A fourth tool: Inspect shows what a photo reveals, such as where, when and with which camera it was taken, and removes it.
+
+- A report of what is in a file, with the most personal first: location, names and serial numbers, an older version of the picture in the small preview, dates, camera, comments, and data after the end of the picture.
+- A map in the app shows the country, without asking a server. A link opens the exact spot in OpenStreetMap, if you want that.
+- Every entry of a file can be searched and copied, two photos compared, and the details saved as JSON or CSV.
+- Remove the location, everything personal, or all, from one image or from a thousand. The picture is not saved again, so it loses no quality. Every new file is read again before it is offered.
+- Reads JPEG, PNG, WebP, GIF, TIFF, HEIC and AVIF files, and removes details from the first four.
+- Works with a keyboard and with screen readers. On phones the report, the details and what to remove are in tabs.
+- Inspect is loaded when it is first opened, so the other tools start as fast as before.
+
+Fixed:
+
+- A click on a button was lost at times, when what is in the button changed at the same moment.
+- The short line about hidden information, such as "Location removed", missed some of it: names with accents in older files, dates without a time, EXIF data that is written as text in PNG files, and what only XMP says. It no longer calls a location what is no valid position.
+- The settings of a tool start at their beginning, also when those of the tool before were scrolled down.
+- Letters that turn the direction of a text are shown as "_" in the names of images.
+
 ## 1.2.0 — 2026-12-29
 
 A third tool: Resize & Crop cuts out the part of an image you need, and changes its size.
