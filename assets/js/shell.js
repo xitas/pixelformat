@@ -7,6 +7,8 @@ const Shell = (() => {
   const MOVING_MS = 250; // How long a slider has to rest before images are redone.
   const CALM_MS = 400; // Work that takes less shows no progress bar.
   const TOAST_MS = 8000;
+  const FILE_BUDGET = 256e6; // Bytes of the files that are worked on at once.
+  const canRetry = ({ code }) => ['crashed', 'failed'].includes(code);
 
   // onChange() is called when isBusy() or hasImages() may have changed. With
   // `beginsWithLast`, an address without a tool leads to the one used last. Returns
@@ -14,14 +16,17 @@ const Shell = (() => {
   function start({ onChange = () => {}, beginsWithLast = false } = {}) {
     const { $ } = Dom;
     const LAST = 'tool'; // The setting with the tool used last.
-    const sessions = new Map(); // By the id of the tool: { tool, queue, panel }.
+    // By the id of the tool: { tool, queue, files, output, panel }. `files` is the queue for
+    // the files of a report, or null, and `output` the one whose results are saved.
+    const sessions = new Map();
+    const queues = () => [...sessions.values()].flatMap(({ queue, files }) => (files ? [queue, files] : [queue]));
     let session = null;
     let status = '';
     const savedBlobs = new WeakSet(); // The results that were downloaded.
     const capacity = Pool.capacity();
 
     const images = Images.create(() => {
-      for (const { queue } of sessions.values()) queue.setImages(images.all(), images.chosen()?.id ?? null);
+      for (const queue of queues()) queue.setImages(images.all(), images.chosen()?.id ?? null);
       Views.forget(images.all().map(({ file }) => file));
       renderSoon();
     });
@@ -67,8 +72,8 @@ const Shell = (() => {
         budget: capacity.megapixels * 1e6,
         costOf: ({ pixels }) => pixels,
         isLazy: Boolean(tool.isLazy),
-        givesWay: Boolean(tool.isReadOnly),
-        canRetry: ({ code }) => ['crashed', 'failed'].includes(code),
+        givesWay: Boolean(tool.isReport),
+        canRetry,
         onChange(image, entry) {
           // Of many images, only the chosen one is worth listening to.
           if (image && image === images.chosen()) {
@@ -85,14 +90,16 @@ const Shell = (() => {
         },
       });
       queue.setImages(images.all(), images.chosen()?.id ?? null);
+      const files = tool.makeFile ? makeFiles(tool) : null;
+      const output = files ?? queue;
       let timer = 0;
       let newest = null;
       const changed = new Set(); // The images to work on again.
       const settle = () => {
         clearTimeout(timer);
-        if (newest) queue.setSettings(newest);
+        if (newest) output.setSettings(newest);
         newest = null;
-        for (const id of changed) queue.renew(id);
+        for (const id of changed) output.renew(id);
         changed.clear();
       };
       const settleSoon = () => {
@@ -114,6 +121,11 @@ const Shell = (() => {
           settleSoon();
         },
         images: images.all,
+        resultOf: ({ id }) => queue.entry(id)?.result ?? null,
+        errorOf: ({ id }) => queue.entry(id)?.error ?? null,
+        whenRead: () => queue.whenDone(),
+        move,
+        add: () => $('add').click(),
         learn: images.learn,
         refresh: () => renderSoon(),
         isResting: () => session === made && !isBusyElsewhere(made) && !queue.open().length,
@@ -134,7 +146,7 @@ const Shell = (() => {
           forth: () => go('redo'),
         },
       };
-      const made = { tool, queue, settle, prepare, panel: null, ready: null, message: '', hasFailed: false };
+      const made = { tool, queue, files, output, settle, prepare, panel: null, ready: null, message: '', hasFailed: false };
 
       // Some tools load their code first. `ready` promises whether it is there.
       function prepare() {
@@ -147,7 +159,8 @@ const Shell = (() => {
         const slow = setTimeout(say, CALM_MS, `Loading ${tool.name}…`);
         made.ready = Promise.resolve(tool.settingsPanel(host)).then((panel) => {
           made.panel = panel;
-          queue.setSettings(panel.settings);
+          output.setSettings(panel.settings);
+          if (files) queue.setSettings({});
           say('');
           return true;
         }).catch((error) => {
@@ -161,19 +174,48 @@ const Shell = (() => {
       return made;
     }
 
+    // The files of a report are made only for the chosen image, to tell early whether it can
+    // be done, and for all when they are saved.
+    function makeFiles(tool) {
+      const files = Queue.create({
+        process: async (image, settings, options) => {
+          try {
+            return await tool.makeFile(image, settings, options);
+          } catch (error) {
+            if (error instanceof Formats.ImageError || options.signal.aborted) throw error;
+            console.warn(error);
+            throw new Formats.ImageError('failed', 'This file could not be made. It may be too large for this device.');
+          }
+        },
+        slots: capacity.workers,
+        budget: FILE_BUDGET,
+        costOf: ({ size }) => size,
+        isLazy: true,
+        canRetry,
+        onChange(image, entry) {
+          if (image && image === images.chosen() && entry.state === 'failed' && entry.error.code === 'still-there') Dom.announce(`${image.name}: ${entry.error.message}`);
+          hideParts();
+          renderSoon();
+        },
+      });
+      files.setImages(images.all(), images.chosen()?.id ?? null);
+      return files;
+    }
+
     // Work that a tool had begun when it was left.
-    const isBusyElsewhere = (own) => [...sessions.values()].some((each) => each !== own && each.queue.progress().working);
+    const isBusyElsewhere = (own) => [...sessions.values()].some((each) => each !== own && (each.queue.progress().working || each.files?.progress().working));
 
     async function openTool(id) {
       if (session?.tool.id === id) return;
-      session?.queue.setActive(false);
+      for (const queue of session?.files ? [session.queue, session.files] : session ? [session.queue] : []) queue.setActive(false);
       session?.panel?.tiles?.inView([]);
       if (!sessions.has(id)) sessions.set(id, makeSession(Tools.get(id)));
       session = sessions.get(id);
       if (session.hasFailed) session.prepare(); // It may work now.
       status = '';
-      $('app').classList.toggle('is-wide', Boolean(session.tool.isReadOnly));
-      if (session.tool.isReadOnly) $('stage').replaceChildren(); // Until its own is there.
+      $('app').dataset.tool = id;
+      if (session.tool.isReport) $('stage').replaceChildren(); // Until its own is there.
+      clearHead();
       renderRow();
       showIntro(session.tool);
       await fillPage();
@@ -192,11 +234,24 @@ const Shell = (() => {
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
       $('panel').classList.toggle('has-tabs', Boolean(opened.panel.hasTabs));
       if (opened.panel.hasTabs) openSheet(false);
+      const { tabs, head } = opened.panel;
+      $('foot-tabs').replaceChildren(...(tabs ? [tabs] : []));
+      $('head-start').replaceChildren(...(head ? [head.start] : []));
+      $('head-end').replaceChildren(...(head ? [head.end] : []));
+      const [one, all] = opened.tool.saveTexts ?? ['Save this image', 'Save all (.zip)'];
+      Dom.setText($('download-one').querySelector('.phone-only'), one);
+      Dom.setText($('download-all').querySelector('.phone-only'), all);
       const { zoomNote } = opened.tool;
       Dom.setText($('zoom-real'), zoomNote ? `100% · ${zoomNote}` : '100%');
       $('zoom-real').classList.toggle('is-advised', Boolean(zoomNote));
       opened.queue.setActive(true);
+      opened.files?.setActive(true);
       renderSoon();
+    }
+
+    // What a tool shows beside the name, until its own is there.
+    function clearHead() {
+      for (const id of ['foot-tabs', 'head-start', 'head-end']) $(id).replaceChildren();
     }
 
     // Again, after its code could not be loaded.
@@ -253,10 +308,11 @@ const Shell = (() => {
     let isBatch = false; // Whether it was about more than the chosen image.
 
     function renderProgress() {
-      const { total, done, failed: unfit, outdated, isStopped, isBusy } = session.queue.progress();
-      const leftOut = images.all().filter(({ id }) => isLeftOut(session.queue.entry(id))).length;
+      const { total, done, failed: unfit, outdated, isStopped, isBusy } = session.output.progress();
+      const entries = images.all().map(({ id }) => session.output.entry(id));
+      const leftOut = entries.filter(isLeftOut).length;
       const failed = unfit - leftOut;
-      isBatch ||= session.queue.open().length > 1;
+      isBatch ||= session.output.open().length > 1;
       if (isBusy && busyTimer === null) {
         busyTimer = setTimeout(() => {
           isBusyShown = true;
@@ -265,7 +321,7 @@ const Shell = (() => {
       } else if (!isBusy) {
         clearTimeout(busyTimer);
         busyTimer = null;
-        if (isBusyShown && total > 1 && !isStopped && (isBatch || !session.tool.isLazy) && !session.tool.isReadOnly) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
+        if (isBusyShown && total > 1 && !isStopped && (isBatch || !(session.tool.isLazy || session.files))) Dom.announce(`${Labels.count(done, 'image')} done${failed ? `, ${failed} failed` : ''}${leftOut ? `, ${leftOut} left out` : ''}`);
         isBusyShown = isBatch = false;
       }
       const isRunning = isBusy && isBusyShown;
@@ -277,7 +333,8 @@ const Shell = (() => {
       Dom.setText($('progress-text'), isStopped ? `Stopped. ${text}` : text);
       $('progress-stop').hidden = !(isRunning || isStopped);
       Dom.setText($('progress-stop'), isStopped ? 'Continue' : 'Cancel');
-      $('retry-all').hidden = !failed || isRunning || isStopped;
+      // Files of a report fail for a reason that stays, unless the device was at its limit.
+      $('retry-all').hidden = !failed || isRunning || isStopped || Boolean(session.files && !entries.some((entry) => entry?.state === 'failed' && canRetry(entry.error)));
       const bar = $('progress-bar');
       bar.hidden = !(isRunning || isStopped);
       bar.setAttribute('aria-valuemax', total);
@@ -318,8 +375,9 @@ const Shell = (() => {
     // ready for the Back button.
     let isLosing = false;
     function watchLeaving() {
-      isLosing = [...sessions.values()].filter(({ tool }) => !tool.isReadOnly).some(({ queue }) => queue.progress().isBusy
-        || images.all().some(({ id }) => queue.entry(id)?.state === 'done' && !savedBlobs.has(queue.entry(id).result.blob)));
+      // A report is quickly made again, and so is the file of the chosen image.
+      isLosing = [...sessions.values()].some(({ queue, files }) => (files ? files.open().length > 1 : queue.progress().isBusy
+        || images.all().some(({ id }) => queue.entry(id)?.state === 'done' && !savedBlobs.has(queue.entry(id).result.blob))));
       if (isLosing) window.addEventListener('beforeunload', askBeforeLeaving);
       else window.removeEventListener('beforeunload', askBeforeLeaving);
       onChange();
@@ -346,7 +404,7 @@ const Shell = (() => {
       const takeOut = () => {
         undo.drop();
         saved = images.save();
-        work = [...sessions.values()].map(({ queue }) => [queue, queue.save()]);
+        work = queues().map((queue) => [queue, queue.save()]);
         images.remove(...ids);
         undo.show(text, () => {
           if (steps.has(step)) go('undo');
@@ -354,7 +412,7 @@ const Shell = (() => {
             bringBack();
             Dom.announce('Undone');
           }
-          strip.focus(images.chosen().id);
+          focusChosen();
         }, () => {
           work = [];
           if (images.all().length) return;
@@ -397,7 +455,7 @@ const Shell = (() => {
       render();
       const { activeElement } = document;
       if (activeElement !== document.body && !activeElement.closest('[hidden]')) return;
-      if (images.chosen()) strip.focus(images.chosen().id);
+      if (images.chosen()) focusChosen();
       else $('choose').focus();
     }
 
@@ -407,7 +465,13 @@ const Shell = (() => {
       status = '';
       render();
       if (!images.all().length) $('choose').focus();
-      else if (document.activeElement === document.body) strip.focus(images.chosen().id);
+      else if (document.activeElement === document.body) focusChosen();
+    }
+
+    // The small picture of the chosen image, or where there is no row of them, the page.
+    function focusChosen() {
+      if ($('strip').checkVisibility?.() === false) $('main').focus();
+      else strip.focus(images.chosen().id);
     }
 
     // Whether it waits until the user continues.
@@ -415,7 +479,7 @@ const Shell = (() => {
 
     // Where the tool has a view of its own, that is shown instead of the comparison. Only
     // the comparison can say why a file can't be opened.
-    const hasStage = (image, entry) => (session.tool.isReadOnly ? entry?.state !== 'failed' : Boolean(session.panel?.stage) && !(entry?.state === 'failed' && !image.facts));
+    const hasStage = (image, entry) => (session.tool.isReport ? entry?.state !== 'failed' : Boolean(session.panel?.stage) && !(entry?.state === 'failed' && !image.facts));
 
     function describe(image) {
       const about = session.panel?.tiles?.of(image);
@@ -428,7 +492,7 @@ const Shell = (() => {
       if (state === 'done') {
         const { spoken, badge } = session.tool.describeResult(image, result);
         // A tick would look like a promise in a report.
-        return { state: session.tool.isReadOnly ? 'read' : state, label: spoken, badge };
+        return { state: session.tool.isReport ? 'read' : state, label: spoken, badge };
       }
       if (state === 'failed') return { state: isLeftOut(session.queue.entry(image.id)) ? 'left-out' : state, label: `${image.name}: ${error.message}` };
       if (isOutdated && isPaused(image)) return { state: 'outdated', label: `${image.name}, out of date until you continue` };
@@ -459,6 +523,7 @@ const Shell = (() => {
       $('empty').hidden = Boolean(image || message);
       $('workspace').hidden = !image || Boolean(message);
       $('menu-clear').hidden = !image;
+      $('menu-remove').hidden = !image || !session?.tool.isReport;
       if (!session) return;
       watchLeaving();
       if (!image) {
@@ -473,7 +538,7 @@ const Shell = (() => {
       Dom.setText($('image-name'), image.name);
       $('image-name').title = image.folder ? `${image.folder}/${image.name}` : image.name;
       const { facts } = image;
-      const about = session.tool.isReadOnly ? [session.panel && session.tool.about(image, result)] : facts && [
+      const about = session.tool.isReport ? [session.panel && session.tool.about(image, result, { number: all.indexOf(image) + 1, count: all.length })] : facts && [
         `${facts.width} × ${facts.height} pixels`,
         facts.hasTransparency && 'transparent background',
         facts.metadata?.hasLocation && 'has location',
@@ -491,23 +556,24 @@ const Shell = (() => {
       if (isStaged) compare.clear();
       else compare.show(image, entry, result && session.tool.describeResult(image, result).label);
       strip.show(all, image.id, describe);
-      session.panel?.show?.(image, result, entry?.error ?? null, isPaused(image));
+      const file = session.files?.entry(image.id) ?? null;
+      session.panel?.show?.(image, result, entry?.error ?? null, isPaused(image), file);
 
       const entries = all.map(({ id, size }) => {
         const own = session.queue.entry(id);
         return { state: isLeftOut(own) ? 'left-out' : own?.state, before: size, after: own?.result?.blob?.size, result: own?.result };
       });
       // Lines may break only between the parts.
-      const totals = session.tool.isReadOnly && !session.panel ? '' : (session.tool.totals ?? Labels.totals)(entries);
+      const totals = session.tool.isReport && !session.panel ? '' : (session.tool.totals ?? Labels.totals)(entries);
       for (const node of document.querySelectorAll('.totals')) {
         if (node.textContent !== totals) node.replaceChildren(...totals.split(/(?<= · )/).map((part) => Dom.make('span', {}, part)));
       }
       Dom.setText($('retry'), elsewhere(entry) ? `Open in ${elsewhere(entry).name}` : 'Retry');
       $('retry').hidden = isLeftOut(entry) && !elsewhere(entry);
-      $('panel').hidden = Boolean(session.tool.isReadOnly);
-      $('download-one').disabled = entry?.state === 'failed' || $('panel').hidden;
-      const { done, waiting, isBusy } = session.queue.progress();
-      $('download-all').disabled = $('panel').hidden || !done && !isBusy && !(session.tool.isLazy && waiting);
+      $('panel').dataset.count = all.length > 1 ? 'many' : 'one';
+      $('download-one').disabled = (file ?? entry)?.state === 'failed';
+      const { done, waiting, isBusy } = session.output.progress();
+      $('download-all').disabled = !done && !isBusy && !((session.tool.isLazy || session.files) && waiting);
       renderProgress();
       Dom.setText($('download-status'), status);
     }
@@ -541,7 +607,7 @@ const Shell = (() => {
     });
     $('menu-folder').addEventListener('click', () => openMenu(false));
     $('progress-stop').addEventListener('click', () => {
-      const { queue } = session;
+      const { output: queue } = session;
       if (queue.progress().isStopped) {
         isBusyShown = true; // At once, so that the button keeps the focus.
         queue.resume();
@@ -560,9 +626,15 @@ const Shell = (() => {
     });
     $('retry-all').addEventListener('click', () => {
       isBusyShown = true;
-      session.queue.want(images.all().map(({ id }) => id).filter((id) => session.queue.entry(id).state === 'failed' && !isLeftOut(session.queue.entry(id))));
+      const { output } = session;
+      output.want(images.all().map(({ id }) => id).filter((id) => output.entry(id).state === 'failed' && !isLeftOut(output.entry(id))));
     });
     $('remove').addEventListener('click', () => remove(images.chosen().id));
+    $('menu-remove').addEventListener('click', () => {
+      openMenu(false);
+      $('more').focus();
+      remove(images.chosen().id);
+    });
     for (const id of ['clear', 'menu-clear']) $(id).addEventListener('click', () => {
       openMenu(false);
       clear();
@@ -628,11 +700,11 @@ const Shell = (() => {
     $('zoom').addEventListener('change', ({ target }) => setZoom(target.value));
     $('download-one').addEventListener('click', () => {
       session.settle();
-      downloads.one(session.queue, images.chosen());
+      downloads.one(session.output, images.chosen());
     });
     $('download-all').addEventListener('click', () => {
       session.settle();
-      downloads.all(session.queue);
+      downloads.all(session.output);
     });
 
     // On phones the panel is a sheet, which shows the rest when it is opened.

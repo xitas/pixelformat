@@ -32,7 +32,7 @@ test('it loads its code in the order it is needed, and all of it is kept offline
 });
 
 test('it says what was read in the line below the name, on the tiles and of all images', async () => {
-  const { InspectView, MapView } = loadScripts([...BASE, ...READING, ...REPORT]);
+  const { InspectView, MapView } = loadScripts([...BASE, 'ToolParts', 'OwnChoices', ...READING, ...REPORT]);
   const report = (more = {}) => ({ kind: 'jpeg', format: 'JPEG', width: 6000, height: 4000, exif: null, gps: null, xmp: null, iptc: null, icc: null, text: [], thumbnails: [], encoding: [], warnings: [], multiPicture: null, ...more });
   const result = (more) => ({ report: report(more), hidden: { trailing: null, unknown: [] }, previews: [] });
   const image = { name: 'lake.jpg', type: 'jpeg', size: 8_412_345, sides: { width: 40, height: 30 } };
@@ -47,6 +47,12 @@ test('it says what was read in the line below the name, on the tiles and of all 
   assert.equal(InspectView.totals([done, plain, done]), '3 images · 2 with a location');
   assert.equal(InspectView.totals([plain]), '1 image');
   assert.equal(InspectView.totals([done, failed, { state: 'left-out' }, waiting]), '3 of 4 read · 1 failed · 1 left out · 1 with a location');
+
+  const many = { number: 3, count: 12 };
+  const phone = loadScripts([...BASE, 'ToolParts', 'OwnChoices', ...READING, ...REPORT], { window: { matchMedia: () => ({ matches: true }) } });
+  assert.equal(phone.InspectView.about(image, there, many), 'JPEG · 8.4 MB · 3 of 12');
+  assert.equal(phone.InspectView.about(image, there), 'JPEG · 8.4 MB');
+  assert.equal(InspectView.about(image, there, many), 'JPEG · 6000 × 4000 pixels · 8.4 MB');
 
   const country = { name: 'Portugal' };
   assert.equal(MapView.placeText({ reason: 'inside', country }, 268), 'Portugal, by the map in this app. The camera pointed west (268°).');

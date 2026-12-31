@@ -62,11 +62,19 @@ const MapView = (() => {
     const again = make('button', { type: 'button', class: 'button' }, 'Try again');
     const broken = make('div', { class: 'map-trouble', hidden: true }, trouble, again);
     const place = make('p', { id: 'map-place', class: 'map-place' });
+    // On phones the exact place and the link are behind a button.
+    const short = make('span', { class: 'map-short phone-only' });
+    const info = make('button', { type: 'button', class: 'button map-button map-info phone-only', 'aria-label': 'More about the place', 'aria-expanded': 'false', 'aria-controls': 'map-more' }, Dom.icon('info'));
     const link = make('a', { target: '_blank', rel: 'noopener noreferrer', 'aria-describedby': 'map-warning' }, 'Open in OpenStreetMap');
     const node = make('section', { class: 'map', 'aria-label': 'Where it was taken' },
-      make('div', { class: 'map-frame' }, picture, broken, make('div', { class: 'map-zoom', role: 'group', 'aria-label': 'Zoom of the map' }, closer, wider), make('div', { class: 'map-chip' }, numbers, copy)),
-      place,
-      make('p', { class: 'note' }, make('span', { id: 'map-warning' }, 'OpenStreetMap shows the exact spot. Opening it sends these coordinates there.'), ' ', link));
+      make('div', { class: 'map-frame' }, picture, broken, make('div', { class: 'map-zoom', role: 'group', 'aria-label': 'Zoom of the map' }, closer, wider), make('div', { class: 'map-chip' }, short, make('span', { class: 'map-exact' }, numbers, copy)), info),
+      make('div', { class: 'map-more', id: 'map-more' }, place, make('p', { class: 'note' }, make('span', { id: 'map-warning' }, 'OpenStreetMap shows the exact spot. Opening it sends these coordinates there.'), ' ', link)));
+
+    function openInfo(isOpen) {
+      node.classList.toggle('is-open', isOpen);
+      info.setAttribute('aria-expanded', String(isOpen));
+    }
+    info.addEventListener('click', () => openInfo(!node.classList.contains('is-open')));
 
     const isDrawn = () => shapes.size > 0;
 
@@ -97,11 +105,15 @@ const MapView = (() => {
 
     function show({ latitude, longitude, direction: text }, found) {
       const direction = Geo.directionDegrees(text);
-      if (at?.latitude !== latitude || at?.longitude !== longitude) zoom = 1;
+      if (at?.latitude !== latitude || at?.longitude !== longitude) {
+        zoom = 1;
+        openInfo(false);
+      }
       at = { latitude, longitude };
       Dom.setText(numbers, `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
       copy.setAttribute('aria-label', `Copy the coordinates ${Geo.decimal(latitude, longitude)}`);
       link.href = Geo.osmUrl(latitude, longitude);
+      Dom.setText(short, found?.country ? `${found.reason === 'near' ? 'Near ' : ''}${found.country.name}` : numbers.textContent);
       Dom.setText(place, found ? placeText(found, direction) : '');
       arrow.toggleAttribute('hidden', direction === null);
       if (direction !== null) arrow.setAttribute('transform', `rotate(${direction})`);

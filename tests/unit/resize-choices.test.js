@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts } = require('./helpers.js');
 
-const { Crop, ResizeChoices } = loadScripts(['Crop', 'ResizeChoices']);
+const { Crop, ResizeChoices } = loadScripts(['Crop', 'OwnChoices', 'ResizeChoices']);
 const { COMMON, choiceOf, entryOf, shareOwn, start, withChoice, withCommon, withEdit, withOwn } = ResizeChoices;
 const clean = (saved) => ResizeChoices.clean(saved);
 const settings = (saved) => ResizeChoices.settingsOf(clean(saved));

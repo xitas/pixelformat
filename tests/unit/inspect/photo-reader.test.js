@@ -7,6 +7,7 @@ const I = require('./images.js');
 const HF = require('./heif.js');
 const R = require('./real.js');
 const { corpus } = require('./corpus.js');
+const rich = require('./rich.js');
 const { FileInfo, FileParts, Formats, PartReader, PhotoReader } = require('./reading.js');
 
 const { J } = I;
@@ -105,9 +106,54 @@ describe('reading one file', () => {
     const scope = { postMessage: (answer) => answers.push(answer), fetch() {}, Blob };
     new Function('self', 'createImageBitmap', 'OffscreenCanvas', PhotoReader.workerCode())(scope, async () => { throw new Error(); }, fakeScope().OffscreenCanvas);
     assert.equal('fetch' in scope, false);
-    await scope.onmessage({ data: { id: 1, job: { file: new Blob([I.jpeg([J.exif(I.cameraExif()), J.sof()])]), side: 0 } } });
-    await scope.onmessage({ data: { id: 2, job: { file: new Blob([]), side: 0 } } });
+    await scope.onmessage({ data: { id: 1, job: { what: 'read', file: new Blob([I.jpeg([J.exif(I.cameraExif()), J.sof()])]), options: { side: 0 } } } });
+    await scope.onmessage({ data: { id: 2, job: { what: 'read', file: new Blob([]), options: { side: 0 } } } });
     assert.equal(answers.find(({ id }) => id === 1).result.report.gps.latitude, 48.8583);
     assert.deepEqual(answers.find(({ id }) => id === 2).error, { code: 'empty', message: 'This file is empty.', isKnown: true });
+  });
+});
+
+describe('listing and removing', () => {
+  const photo = async () => new Blob([await rich.make('jpeg', { groups: rich.GROUPS })]);
+
+  it('names the kinds of details in the report, by both readers', async () => {
+    const { groups, report } = await PhotoReader.readHere(await photo());
+    assert.deepEqual(groups, ['location', 'names', 'previews', 'dates', 'camera', 'text', 'trailing', 'profile']);
+    assert.equal(report.raw, undefined);
+    assert.deepEqual((await PhotoReader.readHere(new Blob([I.png()]))).groups, []);
+    assert.ok((await PhotoReader.readHere(new Blob([HF.cameraHeic({ exif: I.cameraExif() })]))).groups.includes('location'), 'also where nothing can be removed');
+  });
+
+  it('lists every entry and the pictures inside', async () => {
+    const { entries, pictures, more, isWhole } = structuredClone(await PhotoReader.listHere(await photo()));
+    assert.deepEqual([more, isWhole], [0, true]);
+    for (const place of ['EXIF', 'EXIF, GPS', 'XMP', 'IPTC']) assert.ok(entries.some((entry) => entry.place === place), place);
+    assert.ok(entries.some(({ value }) => value.includes(rich.NAME)));
+    assert.ok(pictures.every(({ name, blob, size }) => name && blob.size === size) && pictures.length);
+  });
+
+  it('lists what was read of files that can’t be taken apart', async () => {
+    const heic = await PhotoReader.listHere(new Blob([HF.cameraHeic({ exif: I.cameraExif() })]));
+    assert.equal(heic.isWhole, false);
+    assert.ok(heic.entries.some(({ name }) => name === 'Make'));
+    const cut = (await photo()).slice(0, 3000);
+    assert.equal((await PhotoReader.listHere(cut)).isWhole, false);
+  });
+
+  it('ends a list that is too long, and says so', async () => {
+    const { entries, more } = await PhotoReader.listHere(new Blob([I.injectJpeg(await rich.plain.jpeg(), Array.from({ length: 20_100 }, () => J.com('x')))]));
+    assert.equal(entries.length, 20_000);
+    assert.ok(more >= 100);
+  });
+
+  it('gives a new file, the same one, or a reason', async () => {
+    const file = await photo();
+    const { blob, isSame, also } = await PhotoReader.removeHere(file, { chosen: ['location'] });
+    assert.equal(isSame, false);
+    assert.equal(blob.type, 'image/jpeg');
+    assert.ok(Array.isArray(also));
+    assert.deepEqual(await PhotoReader.removeHere(file, { chosen: [] }), { blob: null, also: [], isSame: true });
+    assert.equal((await PhotoReader.removeHere(new Blob([I.png()]), { chosen: ['location'] })).isSame, true);
+    await assert.rejects(PhotoReader.removeHere(new Blob([HF.cameraHeic()]), { chosen: ['location'] }), { code: 'left-out' });
   });
 });

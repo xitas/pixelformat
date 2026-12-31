@@ -85,6 +85,8 @@ test('converts on the page and draws on canvases where blob: addresses are refus
   await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
   await page.getByRole('button', { name: /^Show the older/ }).click();
   await expect.poll(() => page.locator('.pair canvas').evaluateAll((all) => all.map(({ width, height }) => [width, height]))).toEqual([[160, 140], [1500, 1000]]);
+  const clean = await download('Download this image');
+  expect([clean.name, Buffer.from(clean.bytes).includes('Sam Sample'), Buffer.from(clean.bytes).includes('Lumen')]).toEqual(['mountain-lake-clean.jpg', false, true]);
   // Only what the stricter policy refused.
   expect(problems.filter((text) => !/Content[- ]Security[- ]Policy/i.test(text))).toEqual([]);
 });

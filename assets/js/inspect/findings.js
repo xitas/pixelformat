@@ -105,9 +105,6 @@ const Findings = (() => {
     if (exif?.hasMakerNote) add('medium', 'maker-notes', 'Notes of the camera', 'Only programs of its maker can read them. They often have serial numbers.');
     const written = texts(report);
     if (written.length) add('medium', 'text', 'Comments and text', capital(some(written)));
-    const { events = 0, photoshopHistory = false, ids = [] } = report.xmp?.history ?? {};
-    const edits = [events && Labels.count(events, 'recorded step'), photoshopHistory && 'a list of the steps in Photoshop', ids.length && `${Labels.count(ids.length, 'number')} that can link it to other versions`].filter(Boolean);
-    if (edits.length) add('medium', 'history', 'History of the file', capital(Labels.list(edits)));
     const pictures = (report.multiPicture ?? []).slice(1);
     if (pictures.length) add('medium', 'pictures', 'More pictures in the file', capital(some(pictures.map(({ type, size }) => `${type}, ${Labels.size(size)}`))));
     const { trailing = null, unknown = [] } = hidden ?? {};
@@ -116,9 +113,23 @@ const Findings = (() => {
     if (unknown.length) add('medium', 'unknown', 'Unknown parts', `${some(unknown.map(({ name, size }) => `${short(name)}, ${Labels.size(size)}`))}. They can hold anything.`);
 
     if (report.thumbnails.length && !isOther) add('info', 'same-preview', 'Small preview', thumbnails?.length && thumbnails.every(({ same }) => same) ? 'It shows the same as the picture.' : 'It could not be compared with the picture.');
+    const linked = tracks(report);
+    if (linked) add('info', 'history', 'Unique IDs and history', linked);
     if (report.icc) add('info', 'profile', 'Color profile', report.icc.description ? `${capital(quoted(report.icc.description))}. It tells how to show the colors.` : 'It tells how to show the colors.');
     if (isPadding) add('info', 'padding', 'Empty bytes after the end of the picture', `${Labels.size(trailing.size)} of zeros.`);
     return Object.values(found).flat();
+  }
+
+  // What tells which files belong together. The same ID can be in several places.
+  function tracks(report) {
+    const { events = 0, photoshopHistory = false, ids = [] } = report.xmp?.history ?? {};
+    const texts = report.text.map(({ key }) => key).filter(Groups.isTrack);
+    const all = new Set([...ids, ...(report.iptc?.ids ?? []), ...texts, ...(report.exif?.fields.uniqueId ? ['ImageUniqueID'] : [])].map((name) => name.replace(/^.*:/, '')));
+    const isHistory = (name) => /^(?:History|action|when|changed|parameters|softwareAgent)$/i.test(name);
+    const count = [...all].filter((name) => !isHistory(name)).length;
+    const hasList = photoshopHistory || report.iptc?.hasHistory || (!events && [...all].some(isHistory));
+    const found = [count && `${Labels.count(count, 'ID')} that this picture can share with its copies and other versions`, events && `a history of ${Labels.count(events, 'editing step')}`, hasList && 'a written history of what was done to it'].filter(Boolean);
+    return found.length ? `${capital(found.join(', and '))}. This can show which files belong together.` : '';
   }
 
   const countOf = (findings, level) => findings.filter((finding) => finding.level === level).length;

@@ -1,12 +1,11 @@
 'use strict';
 
 // What is chosen in Resize & Crop: a shape and a size for all images, own ones for
-// some, and what was done to each. Nothing here is ever changed, only replaced, so
-// that an older state can come back. Pure.
+// some, and what was done to each. Pure.
 //
 // A choice is { shape, isSwapped, otherWidth, otherHeight, size, by, side, longest,
-// percent, mayEnlarge, common }. A state is { shared, images }: a choice, and a Map from images
-// to { edit, own }: an edit as Crop has it, and a choice of their own or null.
+// percent, mayEnlarge, common }. States are those of OwnChoices, where each image also has
+// an `edit` as Crop has it.
 //
 //   clean(saved)             a choice from what was saved, where it makes sense
 //   isPart(n), isSide(n), isPercent(n)   what a number can be
@@ -14,14 +13,10 @@
 //   swapped(choice)          with wide and tall changed
 //   COMMON                   the common sizes: { id, name, text } and more
 //   withCommon(choice, id)   the choice for one of them, which names it in `common`
-//   start(shared)            the state without images
-//   entryOf(state, image), choiceOf(state, image)   what is true for an image
+//   start, entryOf, choiceOf, withOwn, shareOwn   as in OwnChoices
+//   withChoice(state, image, changed)   the same, but another shape or size is no common
+//                            one any more
 //   withEdit(state, image, edit)
-//   withChoice(state, image, changed)   changes the image's own choice if it has one,
-//                            and otherwise the shared one. Another shape or size is
-//                            no common one any more
-//   withOwn(state, image, isOwn)   gives it an own choice, or takes that away
-//   shareOwn(state, image)   makes its choice that of all images
 const ResizeChoices = (() => {
   const SHAPES = ['free', 'original', '1:1', '4:3', '3:2', '16:9', '9:16', 'other'];
   const DEFAULTS = { shape: 'free', isSwapped: false, otherWidth: 5, otherHeight: 4, size: 'keep', by: 'width', side: 1080, longest: 1600, percent: 50, mayEnlarge: false, common: null };
@@ -82,41 +77,15 @@ const ResizeChoices = (() => {
 
   // ===== For all images and for one =====
 
-  const NOTHING = { edit: Crop.START, own: null };
-  const start = (shared) => ({ shared, images: new Map() });
-  const entryOf = ({ images }, image) => images.get(image) ?? NOTHING;
-  const choiceOf = (state, image) => entryOf(state, image).own ?? state.shared;
-
-  function withEntry(state, image, changed) {
-    const images = new Map(state.images);
-    const entry = { ...entryOf(state, image), ...changed };
-    if (entry.own === null && entry.edit === Crop.START) images.delete(image);
-    else images.set(image, entry);
-    return { ...state, images };
-  }
-
-  const withEdit = (state, image, edit) => (edit === entryOf(state, image).edit ? state : withEntry(state, image, { edit }));
+  const own = OwnChoices.create({ isSame, rest: { edit: Crop.START } });
+  const { start, entryOf, choiceOf, withOwn, shareOwn } = own;
+  const withEdit = (state, image, edit) => own.withEntry(state, image, { edit });
 
   function withChoice(state, image, changed) {
-    const { own } = entryOf(state, image);
-    const before = own ?? state.shared;
-    const choice = { ...before, ...changed };
-    if (isSame(choice, before)) return state;
-    if (!isSame({ ...before, mayEnlarge: choice.mayEnlarge, common: choice.common }, choice) && !changed.common) choice.common = null;
-    return own ? withEntry(state, image, { own: choice }) : { ...state, shared: choice };
-  }
-
-  function withOwn(state, image, isOwn) {
-    const { own } = entryOf(state, image);
-    return isOwn === (own !== null) ? state : withEntry(state, image, { own: isOwn ? state.shared : null });
-  }
-
-  function shareOwn(state, image) {
-    const { own } = entryOf(state, image);
-    if (!own) return state;
-    const images = new Map();
-    for (const [each, { edit }] of state.images) if (edit !== Crop.START) images.set(each, { edit, own: null });
-    return { shared: own, images };
+    const before = choiceOf(state, image);
+    const { mayEnlarge, common } = { ...before, ...changed };
+    const isByHand = !changed.common && !isSame({ ...before, mayEnlarge, common }, { ...before, ...changed });
+    return own.withChoice(state, image, isByHand ? { ...changed, common: null } : changed);
   }
 
   return {

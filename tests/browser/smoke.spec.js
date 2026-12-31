@@ -255,8 +255,15 @@ test('shows what a photo reveals', async ({ page }) => {
   await button('Show the older version beside the picture').click();
   await expect(page.locator('.pair img')).toHaveCount(2);
   await expect(parts(page).inState('read')).toHaveCount(2);
+  const zip = await parts(page).download('Download all (.zip)');
+  const [clean, ...others] = readZip(zip.bytes);
+  expect([clean.name, others.length, Buffer.from(clean.bytes).includes('Sam Sample'), Buffer.from(clean.bytes).includes('Lumen')]).toEqual(['mountain-lake.jpg', 0, false, true]);
+  await expect(page.locator('#download-status')).toHaveText('1 image saved in a ZIP file. Left out: picture.tif.');
   await page.setViewportSize({ width: 320, height: 640 });
-  await checkSizes(page);
+  for (const name of ['Details', 'Remove', 'Report']) {
+    await page.getByRole('tab', { name }).click();
+    await checkSizes(page);
+  }
 });
 
 test('works opened from disk', async ({ page }) => {
@@ -298,4 +305,5 @@ test('works opened from disk', async ({ page }) => {
   await add(await lake(page));
   await page.locator('#strip .thumb').last().click();
   await expect(page.locator('.findings')).toContainText('In Switzerland.');
+  expect((await download('Download this image')).name).toBe('mountain-lake-clean.jpg');
 });

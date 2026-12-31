@@ -109,6 +109,12 @@ main:focus {
 }
 
 /* ===== Buttons ===== */
+/* A picture, icon or word in a button may be replaced while the button is pressed. What
+ * was pressed is then gone, and there would be no click. So it is always the button. */
+button * {
+  pointer-events: none;
+}
+
 .button,
 .icon-button,
 .menu-item {
@@ -524,7 +530,7 @@ button.menu-item:hover {
 
 /* In the middle of the image, beside the panel. */
 @media not all and (max-width: 40rem) {
-  [data-view="images"]:not(.is-wide) .undo-bar {
+  [data-view="images"] .undo-bar {
     left: calc(50% - 10rem);
     max-width: calc(100% - 22rem);
   }
@@ -625,6 +631,16 @@ button.menu-item:hover {
 
 .image-text {
   min-width: 0;
+}
+
+/* Places for what only some tools have. */
+.head-part:empty {
+  display: none;
+}
+
+#head-end:not(:empty) {
+  flex: none;
+  margin-left: auto;
 }
 
 .image-name {
@@ -1150,11 +1166,6 @@ button.menu-item:hover {
 .totals span {
   display: inline-block;
   white-space: pre;
-}
-
-/* Without a panel. */
-.is-wide .workspace {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ===== The panel of the tool ===== */

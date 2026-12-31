@@ -21,8 +21,60 @@
   outline-offset: -3px;
 }
 
-.report > * {
+.report > *,
+.report .tab-group > * {
   flex: none;
+}
+
+/* ===== What is removed ===== */
+.remove-rows {
+  margin-top: 0.5rem;
+}
+
+.check.remove-row {
+  display: flex;
+  gap: 0.625rem;
+  min-height: 1.875rem;
+  padding: 0.1875rem 0;
+}
+
+.remove-row input {
+  flex: none;
+}
+
+.remove-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.remove-name .note {
+  display: block;
+}
+
+.remove-name .note:empty {
+  display: none;
+}
+
+.remove-level {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.remove-row.is-quiet {
+  color: var(--text-muted);
+}
+
+.part p.remove-after {
+  margin-top: 0.625rem;
+  font-weight: 600;
+}
+
+.remove-trouble {
+  margin-top: 0.625rem;
+}
+
+.remove-trouble .button {
+  margin-top: 0.5rem;
 }
 
 .report-busy {
@@ -169,10 +221,17 @@
   align-items: center;
   gap: 0.25rem 0.625rem;
   max-width: calc(100% - 1.25rem);
+  min-height: 2.5rem;
   padding: 0.25rem 0.25rem 0.25rem 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 0.625rem;
+}
+
+.map-exact {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
 }
 
 .map-numbers {
@@ -321,9 +380,31 @@
 /* ===== The details ===== */
 .report-more {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   gap: 1rem;
+}
+
+/* An open part needs all of the width. */
+.report-more > [open] {
+  grid-column: 1 / -1;
+}
+
+.report-actions,
+.report-steps {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.report-steps [aria-disabled="true"] {
+  color: var(--text-muted);
+  border-color: var(--border);
+  cursor: default;
+}
+
+.report-steps svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .card summary {
@@ -335,6 +416,11 @@
 
 .card summary h3 {
   display: inline;
+}
+
+.entry-count {
+  margin-left: 0.5rem;
+  color: var(--text-muted);
 }
 
 .card summary:hover {
@@ -428,22 +514,239 @@
   border-top: 0;
 }
 
+/* ===== Every entry ===== */
+.entries-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.entries-head.is-empty :is(label, input) {
+  display: none;
+}
+
+.entries-head input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 24rem;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: 0.375rem;
+  font: inherit;
+}
+
+.entries .values > div {
+  grid-template-columns: minmax(8rem, 16rem) minmax(0, 1fr);
+}
+
+.entries dt {
+  overflow-wrap: anywhere;
+}
+
+.entries dd span {
+  flex: 1;
+}
+
+.entries + .button {
+  margin-top: 0.5rem;
+}
+
+.fold-body .inside li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
+}
+
+.inside-picture {
+  grid-column: 1 / -1;
+}
+
+.inside-picture :is(img, canvas) {
+  display: block;
+  max-width: 100%;
+  max-height: 20rem;
+  border-radius: 0.5rem;
+}
+
+/* ===== Two photos beside each other ===== */
+.comparison {
+  min-width: 0;
+  padding: 0.25rem 1.25rem 1rem;
+  overflow-y: auto;
+}
+
+.comparison:focus-visible {
+  outline-offset: -3px;
+}
+
+.comparison-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.comparison h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.comparison .pair {
+  flex-wrap: nowrap;
+}
+
+.comparison .pair figure {
+  flex: 1 1 0;
+}
+
+.comparison figcaption {
+  overflow-wrap: anywhere;
+}
+
+.comparison-table {
+  width: 100%;
+  margin: 0.5rem 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.comparison-table :is(th, td) {
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.comparison-table :is(thead th, .comparison-part th) {
+  font-weight: 600;
+}
+
+.comparison-table .comparison-part th {
+  padding-top: 1rem;
+  border-top: 0;
+}
+
+.comparison-table .is-different td {
+  font-weight: 600;
+}
+
+/* ===== Dialogs ===== */
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 0 1.25rem 1.25rem;
+  overflow-y: auto;
+}
+
+.dialog-body p {
+  margin: 0;
+}
+
+.choose-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choose-list:empty {
+  display: none;
+}
+
+.choose-list .button,
+.export-choice.button {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.choose-list li + li {
+  margin-top: 0.375rem;
+}
+
+.choose-picture {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.choose-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.export-choice strong {
+  min-width: 3rem;
+}
+
 @media (max-width: 60rem) {
   .report-more {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* ===== Phones: all below each other, and the page scrolls ===== */
+/* ===== Phones: the picture beside the name, one part at a time, and the page scrolls ===== */
 @media (max-width: 40rem) {
-  .report-stage {
-    display: block;
+  [data-tool="inspect"] .image-head {
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  [data-tool="inspect"] .image-text {
+    flex: 1;
+  }
+
+  /* It is in the menu, and the row of images gives way to two buttons. */
+  [data-tool="inspect"] :is(#remove, .strip) {
+    display: none;
+  }
+
+  .report-small,
+  .report-small .report-picture {
+    width: 6rem;
+    height: 4rem;
+  }
+
+  .report-small .report-picture {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .report-small :is(img, canvas) {
+    border-radius: 0.5rem;
+  }
+
+  .report-steps .button {
+    min-width: 2.75rem;
+    padding: 0;
   }
 
   .report {
-    gap: 0.75rem;
-    padding: 0.25rem 0.75rem 0.75rem;
+    padding: 0 0.75rem;
     overflow: visible;
+  }
+
+  .report .tab-group {
+    padding-bottom: 0.75rem;
+  }
+
+  /* What is open here is the tab for removing. */
+  .stage:has(.report > .tab-group):not(:has(.report > .is-shown)) {
+    display: none;
   }
 
   .report-busy {
@@ -452,23 +755,63 @@
   }
 
   .report-top {
-    --height: 11rem;
+    --height: 9.375rem;
 
     flex-direction: column;
     align-items: stretch;
+    gap: 0.5rem;
   }
 
-  .report-picture {
-    max-width: none;
+  .report-top:not(:has(> .map:not([hidden]), > .report-picture)) {
+    display: none;
   }
 
   .report-picture.is-text {
     flex: none;
+    max-width: none;
     height: auto;
   }
 
   .map-button {
     min-width: 2.75rem;
+  }
+
+  .map-chip {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.75rem;
+  }
+
+  .map-info {
+    position: absolute;
+    right: 0.625rem;
+    bottom: 0.625rem;
+  }
+
+  .map-info svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .map.is-open .map-info {
+    background: var(--selected-bg);
+    color: var(--selected-text);
+  }
+
+  .map:not(.is-open) :is(.map-exact, .map-more) {
+    display: none;
+  }
+
+  /* The sentence below has the name then. */
+  .map.is-open .map-short {
+    display: none;
+  }
+
+  .map.is-open .map-chip {
+    padding-right: 0.25rem;
+  }
+
+  .map.is-open .map-frame {
+    height: 12rem;
   }
 
   .map-numbers {
@@ -481,10 +824,15 @@
     min-height: 2.75rem;
   }
 
+  .card-head {
+    padding: 0.5rem 1rem;
+  }
+
   /* The level stands at the end, as the words need the room. */
   .findings > li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.25rem 0.75rem;
+    padding: 0.5rem 1rem;
   }
 
   .findings .level {
@@ -500,7 +848,12 @@
     justify-self: start;
   }
 
-  .values > div {
+  .report-actions .button {
+    flex: 1;
+  }
+
+  .values > div,
+  .entries .values > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
@@ -519,23 +872,123 @@
     justify-items: start;
   }
 
-  /* In sight while the report is scrolled. */
-  .is-wide .strip {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    margin-top: auto;
-    background: var(--bg);
+  .entries-head input {
+    flex-basis: 100%;
+    max-width: none;
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .check.remove-row {
+    min-height: 2.75rem;
+  }
+
+  /* One below the other. */
+  .comparison {
+    padding: 0 0.75rem 0.75rem;
+    overflow: visible;
+  }
+
+  .comparison .pair img,
+  .comparison .pair canvas {
+    height: 7rem;
+  }
+
+  .comparison-table,
+  .comparison-table :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  .comparison-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .comparison-table tr {
+    padding: 0.375rem 0;
     border-top: 1px solid var(--line);
   }
 
-  .is-wide main {
-    scroll-padding: 0 0 4.75rem;
+  .comparison-table :is(th, td) {
+    padding: 0.125rem 0;
+    border-top: 0;
+  }
+
+  .comparison-table th {
+    font-weight: 600;
+  }
+
+  .comparison-table td .small {
+    display: block;
+  }
+
+  /* The tabs and the button are always there, at the bottom. */
+  [data-tool="inspect"] main:has(.has-tabs) {
+    scroll-padding: 0 0 9rem;
+  }
+
+  [data-tool="inspect"] .panel {
+    flex: none;
+    margin-top: auto;
+  }
+
+  [data-tool="inspect"] .panel:not(:has(.panel-body > .is-shown)) {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+  }
+
+  [data-tool="inspect"] .panel:not(:has(.panel-body > .is-shown)) .panel-body {
+    display: none;
+  }
+
+  [data-tool="inspect"] .panel:has(.panel-body > .is-shown) {
+    flex: 1 0 auto;
+    padding-top: 0.75rem;
+    border-top: 0;
+  }
+
+  [data-tool="inspect"] .panel-foot {
+    z-index: 4;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  #foot-tabs .tabs {
+    gap: 0.125rem;
+    padding: 0.125rem;
+    background: var(--seg-bg);
+    border: 0;
+    border-radius: 0.5rem;
+  }
+
+  #foot-tabs .tab {
+    color: var(--text);
+    border: 0;
+    border-radius: 0.375rem;
+  }
+
+  #foot-tabs .tab[aria-selected="true"] {
+    background: var(--selected-bg);
+    color: var(--selected-text);
+  }
+
+  /* For one image where it is chosen what goes, and if there is only one. */
+  [data-tool="inspect"] .panel[data-count="one"] #download-all,
+  [data-tool="inspect"] .panel[data-count="many"]:not(:has(.panel-body > .is-shown)) #download-one {
+    display: none;
+  }
+
+  [data-tool="inspect"] .panel[data-count="one"] #download-one {
+    background: var(--selected-bg);
+    color: var(--selected-text);
+    border-color: var(--selected-bg);
+    font-weight: 600;
   }
 }
 
 @media (forced-colors: active) {
   .level-high,
+  #foot-tabs .tab[aria-selected="true"],
   .bar div {
     forced-color-adjust: none;
     background: Highlight;

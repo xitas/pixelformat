@@ -215,7 +215,7 @@ async function resizeScreens(page, check, { isPhone }) {
   await check('stopped while making the others');
 }
 
-async function inspectScreens(page, check) {
+async function inspectScreens(page, check, { isPhone = false } = {}) {
   const { add, tiles, button } = parts(page);
   await expect(page.locator('#can-open')).toContainText('HEIC');
   await check('empty page');
@@ -223,17 +223,41 @@ async function inspectScreens(page, check) {
   await expect(page.locator('.report-counts')).toHaveText('3 High, 2 Medium');
   await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
   await check('a report');
+  const tab = (name) => isPhone && page.getByRole('tab', { name }).click();
+  if (isPhone) await button('More about the place').click();
+  await tab('Details');
   for (const summary of await page.locator('summary').all()) await summary.click();
+  await expect(page.locator('.entries .values').first()).toBeVisible();
+  if (isPhone) await check('the details');
+  await button('Export').click();
+  await check('saving the details');
+  await page.keyboard.press('Escape');
+  await button('Compare with…').click();
+  await check('choosing what to compare with');
+  await page.getByRole('dialog').getByRole('button', { name: 'plain.png' }).click();
+  await expect(page.locator('.comparison-picture img')).toHaveCount(2);
+  await page.getByRole('checkbox', { name: 'Show all details' }).check();
+  await check('a comparison');
+  await button('Back to the report').click();
+  await tab('Remove');
+  await page.locator('label', { has: page.getByRole('radio', { name: 'All', exact: true }) }).click();
+  if (isPhone) await check('what is removed');
+  await tab('Report');
   await button('Show the older version beside the picture').click();
-  await expect(page.locator('.pair img')).toHaveCount(2);
+  await expect(page.locator('.report .pair img')).toHaveCount(2);
   await check('everything open');
-  await tiles.nth(1).click();
+  const go = (at) => (isPhone ? button('Next image') : tiles.nth(at)).click();
+  await go(1);
   await expect(page.locator('.nothing')).toBeVisible();
   await check('nothing found');
-  await tiles.nth(2).click();
+  await go(2);
   await expect(page.locator('.report-picture')).toHaveText(/^This browser can’t show HEIC/);
+  await tab('Remove');
+  await expect(page.locator('.remove-trouble')).toBeVisible();
+  await check('a format that can’t be cleaned');
+  await tab('Report');
   await check('without a picture');
-  await tiles.nth(3).click();
+  await go(3);
   await expect(page.locator('.compare-message')).toBeVisible();
   await check('a file that is no image');
   await page.evaluate(() => {
@@ -283,7 +307,7 @@ for (const theme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme: theme });
       await page.setViewportSize(size);
       await page.goto('#inspect');
-      await inspectScreens(page, (where) => audit(page, where, problems));
+      await inspectScreens(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);
     });
   }
@@ -336,7 +360,7 @@ test('Inspect in high contrast, and with only the keyboard', async ({ page }) =>
   const { add, button } = parts(page);
   await add(await lake(page));
   await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
-  expect(await page.getByRole('heading').allTextContents()).toEqual(['PixelStudio', 'mountain-lake.jpg', 'What this photo reveals', 'Picture and camera', expect.stringMatching(/^Why /), 'What would help']);
+  expect(await page.getByRole('heading').allTextContents()).toEqual(['PixelStudio', 'mountain-lake.jpg', 'What this photo reveals', 'Picture and camera', expect.stringMatching(/^Why /), 'What would help', 'Everything']);
   await expect(page.locator('ul.findings')).toHaveRole('list');
   const tabTo = tabber(page);
   await tabTo(button('Remove mountain-lake.jpg'));
@@ -345,10 +369,18 @@ test('Inspect in high contrast, and with only the keyboard', async ({ page }) =>
     await expect(target).toBeFocused();
   }
   await page.keyboard.press('Enter');
-  await expect(page.locator('.pair')).toBeVisible();
+  await expect(page.locator('.report .pair')).toBeVisible();
   await tabTo(page.locator('summary').first());
   await page.keyboard.press('Enter');
   await expect(page.locator('details').first()).not.toHaveAttribute('open'); // It was open from before.
+  await tabTo(page.getByRole('checkbox', { name: 'Camera and software' }));
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked();
+  await tabTo(button('Export'));
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Export the details' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button('Export')).toBeFocused();
 });
 
 // Presses Tab until something has the focus.

@@ -100,6 +100,7 @@ test('works offline and updates only when asked', async ({ page, context, browse
       await page.locator('#files').setInputFiles(await lake(page));
       await page.locator('#strip .thumb').last().click();
       await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+      expect((await download(page, 'Download this image')).name).toBe('mountain-lake-clean.jpg');
       await button(page, 'Remove mountain-lake.jpg').click();
       await page.getByRole('link', { name: 'Convert' }).click();
       expect(requests.length).toBe(before);
