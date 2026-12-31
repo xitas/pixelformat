@@ -1,8 +1,7 @@
 'use strict';
 
 // Compares with ExifTool, another reader of hidden information: what it finds after a
-// group was removed. Without it, this is skipped and says so. Set EXIFTOOL to the script,
-// which runs with perl, if it is not a command.
+// group was removed. It comes with "npm install", for this test only.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,12 +24,16 @@ const TAGS = {
 };
 const ID_TAGS = ['DocumentID', 'InstanceID', 'OriginalDocumentID', 'DerivedFromInstanceID', 'DerivedFromDocumentID', 'HistoryAction', 'HistoryInstanceID', 'ImageUniqueID'];
 
-const [command, before] = process.env.EXIFTOOL ? ['perl', [process.env.EXIFTOOL]] : ['exiftool', []];
-const start = (...options) => spawnSync(command, [...before, ...options], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const isThere = start('-ver').status === 0;
-
+// On Windows a program of its own, elsewhere a script that runs with perl.
 function run(...options) {
-  const result = start(...options);
+  let result;
+  try {
+    const main = require.resolve('exiftool-vendored');
+    const file = require(require.resolve(`exiftool-vendored.${process.platform === 'win32' ? 'exe' : 'pl'}`, { paths: [main] }));
+    result = process.platform === 'win32' ? spawnSync(file, options, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }) : spawnSync('perl', [file, ...options], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch (error) {
+    assert.fail(`ExifTool is missing. Run "npm install", with optional packages. (${error.message})`);
+  }
   assert.equal(result.status, 0, `ExifTool doesn’t run: ${result.error?.message ?? result.stderr}`);
   return result.stdout;
 }
@@ -46,7 +49,7 @@ async function without(bytes, keys, name) {
   return made.bytes;
 }
 
-describe('ExifTool', { skip: isThere ? false : 'ExifTool is not installed, so nothing is compared with it (install it, or set EXIFTOOL)' }, () => {
+describe('ExifTool', () => {
   it('finds nothing of a group that was removed', async (t) => {
     t.diagnostic(`ExifTool ${run('-ver').trim()}`);
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'removed-'));
