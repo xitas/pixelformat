@@ -17,7 +17,8 @@ const PhotoExport = (() => {
   function cell(value) {
     if (value === null || value === undefined) return '';
     if (typeof value === 'number') return String(value);
-    const text = defused(/^[\t\r]/.test(value) ? `'${value}` : String(value));
+    const shown = Labels.visible(String(value));
+    const text = defused(/^[\t\r]/.test(shown) ? `'${shown}` : shown);
     return /[",;\t\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   }
 
@@ -68,7 +69,8 @@ const PhotoExport = (() => {
       entriesLeftOut: more || null,
       warnings: report.warnings,
     };
-    return `${JSON.stringify(all, null, 2)}\n`;
+    // Letters that can't be seen are written by their numbers, which means the same.
+    return `${JSON.stringify(all, null, 2).replace(/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|\udb40[\udc00-\udc7f]/g, (found) => [...Array(found.length).keys()].map((i) => `\\u${found.charCodeAt(i).toString(16).padStart(4, '0')}`).join(''))}\n`;
   }
 
   const fileName = (name) => `${name.replace(/\.[^.]*$/, '') || 'image'}-details.json`;

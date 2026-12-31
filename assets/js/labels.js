@@ -35,6 +35,15 @@ const Labels = (() => {
   // "a", "a and b", "a, b and c".
   const list = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
+  // Letters that can't be seen, or that turn the direction of the text around them, by
+  // their numbers: "a[U+202E]b". Flags of parts of a country are made of such letters too.
+  const HIDDEN = /\u{1f3f4}[\u{e0020}-\u{e007f}]{1,8}|[\u00ad\u180e\u200b\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e007f}]+/gu;
+  const visible = (text) => text.replace(HIDDEN, (found) => {
+    const [first, ...others] = found;
+    if (first === '\u{1f3f4}') return found;
+    return others.length ? `[${others.length + 1} invisible letters]` : `[U+${first.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`;
+  });
+
   const KINDS = { location: 'location', camera: 'camera', date: 'date', software: 'software' };
   const OTHER_KINDS = ['exif', 'xmp', 'iptc', 'text'];
 
@@ -77,5 +86,5 @@ const Labels = (() => {
     return words.join(' · ');
   }
 
-  return { size, change, changeInWords, count, list, information, removed, leftInside, totals };
+  return { size, change, changeInWords, count, list, visible, information, removed, leftInside, totals };
 })();

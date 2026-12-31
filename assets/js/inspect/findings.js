@@ -22,7 +22,7 @@ const Findings = (() => {
   const WITH_ARTICLE = /^(?:United |Netherlands|Philippines|Bahamas|Gambia|Maldives|Czech Republic|Dominican Republic|Central African|Democratic Republic|Republic of|Vatican)|(?:Islands|Territory|Territories|Emirates|Lands)$/;
 
   const short = (text) => {
-    const line = String(text).replace(/\s+/g, ' ').trim();
+    const line = Labels.visible(String(text)).replace(/\s+/g, ' ').trim();
     const letters = [...line];
     return letters.length > MAX_VALUE ? `${letters.slice(0, MAX_VALUE).join('').trimEnd()}…` : line;
   };

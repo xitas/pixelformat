@@ -103,7 +103,7 @@ const RemovePanel = (() => {
       const { isSame, also } = file.result;
       if (isSame) return 'Nothing of what is ticked was found in this image, so its file stays as it is.';
       const names = also.length > MOST_NAMES ? [...also.slice(0, MOST_NAMES), `${also.length - MOST_NAMES} more`] : also;
-      return `The new file was read again, and nothing of what is ticked was found in it.${also.length ? ` Also removed, as it can’t be taken apart or may hold any of these: ${Labels.list(names)}.` : ''}`;
+      return `The new file was read again, and nothing of what is ticked was found in it.${also.length ? ` Also removed, as it can’t be taken apart or may hold any of these: ${Labels.visible(Labels.list(names))}.` : ''}`;
     }
 
     function show(next, result, file) {
@@ -130,7 +130,7 @@ const RemovePanel = (() => {
       why.hidden = preset !== 'all' || Boolean(error);
       const isForConvert = error?.code === 'left-out' && Boolean(readable[image?.type]);
       trouble.hidden = !error;
-      Dom.setText(message, [error?.message, isForConvert && 'Convert makes a new file without the hidden information.'].filter(Boolean).join(' '));
+      Dom.setText(message, [error?.message, isForConvert && 'Convert makes a new file without the hidden information.'].filter(Boolean).map(Labels.visible).join(' '));
       convert.hidden = !isForConvert;
       Dom.setText(outcome, outcomeOf(file));
       outcome.hidden = !outcome.textContent;

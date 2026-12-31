@@ -96,7 +96,8 @@ const InspectView = (() => {
         return;
       }
     }
-    Dom.toast(`Copied: ${text.length > 60 ? `${text.slice(0, 60)}…` : text}`);
+    const seen = Labels.visible(text);
+    Dom.toast(`Copied: ${seen.length > 60 ? `${seen.slice(0, 60)}…` : seen}`);
   }
 
   // An <img> or a canvas of a blob, or null if this browser can't show it.

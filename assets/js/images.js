@@ -7,6 +7,9 @@ const Images = (() => {
   const MAX = 1000;
   const HEAD = 65536;
   const AT_ONCE = 16;
+  // Such letters in a name could show it backwards, or on two lines. Names of results have
+  // none of them either.
+  const MISLEADING = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 
   // TIFF files often have their directory at the end. Returns a file with only that.
   async function directoryOf(file, bytes) {
@@ -62,7 +65,7 @@ const Images = (() => {
     // items: [{ file, folder, type, pixels, sides }], the last four where they are known.
     function add(items) {
       const added = items.map(({ file, folder = '', type = null, pixels = null, sides = null }) => ({
-        id: ++lastId, file, name: file.name || 'image', folder, size: file.size, type, pixels, sides, facts: null, thumbnail: null,
+        id: ++lastId, file, name: file.name.replace(MISLEADING, '_') || 'image', folder: folder.replace(MISLEADING, '_'), size: file.size, type, pixels, sides, facts: null, thumbnail: null,
       }));
       if (!added.length) return added;
       images = [...images, ...added];

@@ -96,7 +96,7 @@ const PhotoDetails = (() => {
       ['Transparency', report.alphaDetail && (report.alpha ? 'Yes' : 'No')],
       ['JPEG quality', quality(report) && `About ${quality(report)} of 100, estimated`],
       ['Animation', report.animation && animation(report.animation)],
-    ].filter(([, value]) => value).map(([name, value]) => ({ name, value }));
+    ].filter(([, value]) => value).map(([name, value]) => ({ name, value: Labels.visible(String(value)) }));
   }
 
   // Numbers only where they were measured.

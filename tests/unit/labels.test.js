@@ -43,6 +43,16 @@ test('lists words', () => {
   assert.deepEqual([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(Labels.list), ['', 'a', 'a and b', 'a, b and c']);
 });
 
+test('shows letters that can’t be seen by their numbers', () => {
+  const shown = {
+    'gpj.\u202eexe': 'gpj.[U+202E]exe', 'a\u200bb': 'a[U+200B]b', 'a\u200b\u2060\ufeffb': 'a[3 invisible letters]b', '\u{e0041}': '[U+E0041]', 'a\u00adb': 'a[U+00AD]b',
+    // What people write with stays: joined emojis, the flag of Scotland, and marks and joiners of scripts.
+    '👩\u200d🚀': '👩\u200d🚀', '🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}': '🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}', 'می\u200cخواهم': 'می\u200cخواهم', 'Zoë, 東京': 'Zoë, 東京', '': '',
+  };
+  for (const [text, seen] of Object.entries(shown)) assert.equal(Labels.visible(text), seen);
+  assert.equal(Labels.visible('\u200b'.repeat(1e6)), '[1000000 invisible letters]');
+});
+
 test('says when hidden information is still in a file', () => {
   const nothing = { isChecked: true, hasLocation: false, make: null, model: null, date: null, software: null };
   const text = (type, metadata, isCleaned = false) => Labels.leftInside({ isCleaned, metadata: { ...nothing, ...metadata }, original: { type } });
