@@ -144,6 +144,25 @@ describe('the check of the new file', () => {
     assert.deepEqual((await analyze((await Remover.remove(photo(brand), ['names'])).bytes)).exif.fields, { make: 'Lumen' });
   });
 
+  it('finds the IDs of the file in what stays, but not other words of its history', async () => {
+    const photo = (...segments) => I.injectJpeg(X.plain.jpeg(), segments);
+    const packet = J.xmp(X.xmp(['names']));
+    for (const id of [X.IDS.document, X.IDS.instance, X.IDS.original, X.IDS.from, X.IDS.step, X.IDS.picture]) {
+      await fails(Remover.remove(photo(packet, J.com(`made from ${id}`)), ['names']), 'still-there', /is also in “Comment”/);
+    }
+    await fails(Remover.remove(photo(J.photoshop({ iptc: X.iptc(['names']) }), J.com(X.IDS.iptc)), ['names']), 'still-there', /“doc-6620-41ff” is also in/);
+    const { bytes } = await Remover.remove(photo(packet, J.com(`saved with ${X.PROGRAM}`)), ['names']);
+    assert.deepEqual(tracesIn(bytes), ['camera']);
+  });
+
+  it('takes the program out of the history with the camera and software, and leaves the IDs', async () => {
+    const photo = I.injectJpeg(X.plain.jpeg(), [J.xmp(X.xmp(['names', 'camera']))]);
+    assert.deepEqual(tracesIn(photo), ['names', 'camera']);
+    const { bytes } = await Remover.remove(photo, ['camera']);
+    assert.deepEqual(tracesIn(bytes), ['names']);
+    assert.ok(Object.values(X.IDS).filter((id) => id !== X.IDS.iptc).every((id) => Buffer.from(bytes).includes(id)));
+  });
+
   it('finds a place in the photo or video after the end', async () => {
     const photo = I.injectJpeg(X.plain.jpeg(), [J.exif(X.exif(['location']))]);
     await fails(Remover.remove(I.concat(photo, X.make('jpeg', { groups: ['location'], places: ['exif'] })), ['location']), 'still-there', /Tick “data after the end” too/);

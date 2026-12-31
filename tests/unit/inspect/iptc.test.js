@@ -77,7 +77,12 @@ describe('IPTC fields', () => {
     }
     // Zero bytes after the last field are padding.
     assert.equal(X.parseIptc(I.concat(good, new Uint8Array(7))).damaged, null);
-    assert.deepEqual(X.parseIptc(new Uint8Array(0)), { fields: X.parseIptc(new Uint8Array(0)).fields, charset: 'Latin-1', count: 0, damaged: null, skipped: false });
+    assert.deepEqual(X.parseIptc(new Uint8Array(0)), { fields: X.parseIptc(new Uint8Array(0)).fields, ids: [], hasHistory: false, charset: 'Latin-1', count: 0, damaged: null, skipped: false });
+  });
+
+  it('tells of IDs and of a history', () => {
+    const { ids, hasHistory } = X.parseIptc(I.iim([[1, 100, 'object-000001'], [2, 187, 'doc-1'], [2, 231, 'opened']]));
+    assert.deepEqual([ids, hasHistory], [['Unique Object Name', 'Unique Document ID'], true]);
   });
 
   it('stops at the field limit', () => {
@@ -120,7 +125,7 @@ describe('Photoshop resources', () => {
 describe('IPTC in files', () => {
   it('JPEG: Photoshop data (APP13), resource 0x0404', async () => {
     const r = await jpegWith(I.iim(I.IPTC_FIELDS));
-    assert.deepEqual(r.iptc, { charset: 'Latin-1', count: I.IPTC_FIELDS.length, fields: EXPECTED });
+    assert.deepEqual(r.iptc, { charset: 'Latin-1', count: I.IPTC_FIELDS.length, fields: EXPECTED, ids: [], hasHistory: false });
     assert.equal(Object.fromEntries(r.encoding)['Photoshop data (APP13)'], '1 resource');
     assert.deepEqual(r.warnings, []);
   });

@@ -98,8 +98,18 @@ describe('Medium', () => {
     assert.equal(await finding('text', I.png({ before: [P.rawProfile('icc', [0, 0])] })), undefined);
   });
 
-  it('the history of the file', async () => {
-    assert.deepEqual(await finding('history', I.jpeg([J.xmp(I.xmp({ extra: I.XMP_HISTORY })), J.sof()])), ['medium', 'History of the file', '3 recorded steps and 3 numbers that can link it to other versions']);
+  it('IDs of the file and its history, wherever they are', async () => {
+    const [TITLE, END] = ['Unique IDs and history', 'This can show which files belong together.'];
+    const shared = (count) => `${count} that this picture can share with its copies and other versions`;
+    assert.deepEqual(await finding('history', I.jpeg([J.xmp(I.xmp({ extra: I.XMP_HISTORY })), J.sof()])), ['info', TITLE, `${shared('3 IDs')}, and a history of 3 editing steps. ${END}`]);
+    const id = ascii(0xa420, '5d0c7e11a94f4b0e');
+    assert.deepEqual(await finding('history', jpeg({ exif: [id] })), ['info', TITLE, `${shared('1 ID')}. ${END}`]);
+    // The same one in two places.
+    const both = I.png({ before: [P.exif(I.tiff({ exif: [id] })), P.text('exif:ImageUniqueID', '5d0c7e11a94f4b0e')] });
+    assert.equal((await finding('history', both))[2], `${shared('1 ID')}. ${END}`);
+    const iptc = [[2, 187, 'doc-1'], [2, 231, 'opened, saved']];
+    assert.equal((await finding('history', I.jpeg([J.photoshop({ iptc: I.iim(iptc) }), J.sof()])))[2], `${shared('1 ID')}, and a written history of what was done to it. ${END}`);
+    assert.equal(await finding('history', jpeg({ ifd0: [ascii(0x10f, 'Lumen')] })), undefined);
   });
 
   it('more pictures, data after the end and unknown parts', async () => {

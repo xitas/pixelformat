@@ -99,6 +99,8 @@ const Iptc = (function build() {
 
   // Names of the datasets, for lists of what was removed.
   const NAMES = {
+    '1:100': 'Unique Object Name', '2:184': 'Job ID', '2:185': 'Master Document ID', '2:186': 'Short Document ID', '2:187': 'Unique Document ID',
+    '2:188': 'Owner ID', '2:231': 'Document History',
     '1:70': 'Date Sent', '1:80': 'Time Sent', '1:90': 'Coded Character Set', '2:0': 'Record Version', '2:4': 'Object Attribute Reference',
     '2:5': 'Object Name (title)', '2:7': 'Edit Status', '2:10': 'Urgency', '2:12': 'Subject Reference', '2:15': 'Category',
     '2:20': 'Supplemental Categories', '2:22': 'Fixture Identifier', '2:25': 'Keywords', '2:26': 'Content Location Code',
@@ -109,6 +111,10 @@ const Iptc = (function build() {
     '2:101': 'Country', '2:103': 'Original Transmission Reference', '2:105': 'Headline', '2:110': 'Credit', '2:115': 'Source',
     '2:116': 'Copyright Notice', '2:118': 'Contact', '2:120': 'Caption/Abstract', '2:121': 'Local Caption', '2:122': 'Writer/Editor',
   };
+
+  // Those that tell which files belong together.
+  const DOCUMENT_IDS = ['1:100', '2:185', '2:186', '2:187'];
+  const HISTORY = '2:231';
 
   const idOf = (d) => `${d.record}:${d.number}`;
 
@@ -130,7 +136,7 @@ const Iptc = (function build() {
   }
 
   // The common fields of an IIM block.
-  // @returns {{ fields: object, charset: string, count: number, damaged: string|null, skipped: boolean }}
+  // @returns {{ fields: object, ids: string[], hasHistory: boolean, charset: string, count: number, damaged: string|null, skipped: boolean }}
   //   fields: { title, caption, keywords: [], creator: [], …, dateCreated }, null where absent
   function parseIptc(bytes) {
     const { datasets, damaged, skipped } = readDatasets(bytes);
@@ -143,7 +149,8 @@ const Iptc = (function build() {
     }
     const time = datasets.find((d) => idOf(d) === '2:60');
     if (fields.dateCreated || time) fields.dateCreated = formatDate(fields.dateCreated, time && text(time));
-    return { fields, charset: decoder === utf8 ? 'UTF-8' : 'Latin-1', count: datasets.length, damaged, skipped };
+    const has = (id) => datasets.some((d) => idOf(d) === id);
+    return { fields, ids: DOCUMENT_IDS.filter(has).map((id) => NAMES[id]), hasHistory: has(HISTORY), charset: decoder === utf8 ? 'UTF-8' : 'Latin-1', count: datasets.length, damaged, skipped };
   }
 
   // The IIM block in Photoshop data (resource 0x0404), or null.

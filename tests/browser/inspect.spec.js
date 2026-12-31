@@ -286,6 +286,7 @@ test('removes details from one image and from many of several formats', async ({
   await test.step('begins with what is personal, and says what stays', async () => {
     await expect(name).toHaveText('pier.JPG');
     expect(await chosen()).toBe(1);
+    await expect(page.locator('[data-finding="history"]')).toHaveText(/^InfoUnique IDs and history\d IDs that .+, and a history of 1 editing step\. This can show which files belong together\.$/);
     await expect(after).toHaveText('After this: camera and software, and color profile stay.');
     await expect(box('Location')).toHaveAccessibleDescription('High');
     await expect(box('Color profile')).toHaveAccessibleDescription('keeps colors right');

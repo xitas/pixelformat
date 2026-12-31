@@ -239,10 +239,15 @@ const Remover = (function build() {
   const BRANDS = /(?:Make|Model|Software|CreatorTool|softwareAgent|HostComputer|LensMake|Lens)$/;
   const isLetter = (letter) => letter !== undefined && /[\p{L}\p{N}]/u.test(letter);
 
-  // Names and serial numbers that had to go.
+  // Of the history of a file only the IDs are looked for, as its other words, such as
+  // "saved" or the name of a program, may well be elsewhere.
+  const TRACK = /(?:^|\/)(?:(?:xmpMM|stRef|stEvt):|photoshop:History)/;
+  const ID = /^(?:(?:xmp\.|adobe:|uuid:|urn:)\S{2,}|(?=.*\d)[\da-z-]{16,})$/i;
+
+  // Names, serial numbers and IDs that had to go.
   function valuesOf(entries, chosen) {
     if (!chosen.includes('names')) return [];
-    const values = entries.filter(({ groups }) => groups.includes('names')).flatMap(({ value }) => value.split('; ')).map((value) => value.trim());
+    const values = entries.filter(({ groups }) => groups.includes('names')).flatMap(({ name, value }) => value.split('; ').map((each) => each.trim()).filter((each) => !TRACK.test(name) || ID.test(each)));
     return [...new Set(values)].filter((value) => value.length >= 4 && value.length <= 200 && !COMMON.test(value) && !/^[\d,.]+ (?:bytes|values)/.test(value));
   }
 

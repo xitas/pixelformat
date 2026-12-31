@@ -13,13 +13,13 @@ const rational = (values, le) => {
 const inEveryForm = (text) => [Buffer.from(text, 'utf8'), Buffer.from(text, 'utf16le'), Buffer.from(text, 'utf16le').swap16()];
 
 const TRACES = {
-  names: [X.NAME, X.SERIAL, 'mira@example.com'].flatMap(inEveryForm),
+  names: [X.NAME, X.SERIAL, 'mira@example.com', ...Object.values(X.IDS), 'DerivedFrom', 'xmpMM:History'].flatMap(inEveryForm),
   location: [
     ...[X.TOWN, '46,36.192', '7,54.522', '46/1, 36/1', '46.6032', '7.9087', 'Old pier'].flatMap(inEveryForm),
     ...[true, false].flatMap((le) => [rational(X.LATITUDE, le), rational(X.LONGITUDE, le)]),
   ],
   dates: ['2026:06:2', '2026-06-2', '20260621', '184210'].flatMap(inEveryForm),
-  camera: [X.CAMERA, X.PROGRAM, 'Workstation 3', 'xmp.did:77'].flatMap(inEveryForm),
+  camera: [X.CAMERA, X.PROGRAM, 'Workstation 3'].flatMap(inEveryForm),
   text: [X.NOTE].flatMap(inEveryForm),
   trailing: [Buffer.from('something else')],
 };

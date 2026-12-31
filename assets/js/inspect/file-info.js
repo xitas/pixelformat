@@ -186,8 +186,8 @@ const FileInfo = (function build() {
     }
     if (out.iptcBytes) {
       out.step('iptc');
-      const { fields, charset, count, damaged, skipped } = parseIptc(out.iptcBytes);
-      out.iptc = { charset, count, fields };
+      const { fields, ids, hasHistory, charset, count, damaged, skipped } = parseIptc(out.iptcBytes);
+      out.iptc = { charset, count, fields, ids, hasHistory };
       if (damaged) out.warnings.push(`The IPTC data is damaged (${damaged}); only part of it was read.`);
       if (skipped) out.warnings.push(`Only the first ${fmtInt(count)} IPTC fields were read.`);
     }

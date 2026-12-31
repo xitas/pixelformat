@@ -132,8 +132,8 @@ describe('XMP data without some entries', () => {
     const history = (when) => `<xmpMM:History><rdf:Seq><rdf:li stEvt:action="saved"${when}/></rdf:Seq></xmpMM:History>`;
     const all = packet(`${DC} dc:title='A > B' photoshop:City="Porto"`, `\n ${history(' stEvt:when="2026-06-21"')}\n <dc:creator><rdf:Seq><rdf:li>x</rdf:li><rdf:li>y</rdf:li></rdf:Seq></dc:creator>`);
     assert.equal(XmpEdit.remove(all, ['dates']).xml, packet(`${DC} dc:title='A > B' photoshop:City="Porto"`, `\n ${history('')}\n <dc:creator><rdf:Seq><rdf:li>x</rdf:li><rdf:li>y</rdf:li></rdf:Seq></dc:creator>`));
-    assert.equal(XmpEdit.remove(all, ['location', 'names']).xml, packet(`${DC} dc:title='A > B'`, `\n ${history(' stEvt:when="2026-06-21"')}\n `));
-    assert.deepEqual(XmpEdit.list(all).filter(({ groups }) => groups.includes('names')).map(({ name, value }) => `${name}=${value}`), ['dc:creator[1]=x', 'dc:creator[2]=y']);
+    assert.equal(XmpEdit.remove(all, ['location', 'names']).xml, packet(`${DC} dc:title='A > B'`, '\n \n '));
+    assert.deepEqual(XmpEdit.list(all).filter(({ groups }) => groups.includes('names')).map(({ name, value }) => `${name}=${value}`), ['xmpMM:History/stEvt:action=saved', 'xmpMM:History/stEvt:when=2026-06-21', 'dc:creator[1]=x', 'dc:creator[2]=y']);
     assert.deepEqual(XmpEdit.remove(all, Groups.PRESETS.all), { xml: null, isChanged: true });
     assert.deepEqual(XmpEdit.remove(all, ['trailing']), { xml: all, isChanged: false });
   });

@@ -20,7 +20,7 @@ const RemovePanel = (() => {
   // The kinds that the findings are about.
   const ABOUT = {
     location: 'location', places: 'location', gps: 'location', names: 'names', preview: 'previews', 'same-preview': 'previews', pictures: 'previews', date: 'dates',
-    camera: 'camera', 'maker-notes': 'camera', history: 'camera', text: 'text', unknown: 'text', trailing: 'trailing', padding: 'trailing',
+    camera: 'camera', 'maker-notes': 'camera', history: 'names', text: 'text', unknown: 'text', trailing: 'trailing', padding: 'trailing',
   };
   const ONE = ['location', 'trailing', 'profile']; // A single thing, which "stays".
   const MOST_NAMES = 4;

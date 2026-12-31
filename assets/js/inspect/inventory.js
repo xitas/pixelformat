@@ -163,16 +163,16 @@ const Inventory = (function build() {
     const inXmp = (...keys) => keys.some((key) => report.xmp?.fields.some((field) => field.key === key));
     const { events = 0, photoshopHistory = false, ids = [] } = report.xmp?.history ?? {};
     const inText = (test) => report.text.some(({ key }) => test(key));
-    const isOther = (key) => !NAME_KEYS.test(key) && !DATE_KEYS.test(key) && !/^(?:software|source|raw profile type.*)$/i.test(key);
+    const isOther = (key) => !NAME_KEYS.test(key) && !Groups.isTrack(key) && !DATE_KEYS.test(key) && !/^(?:software|source|raw profile type.*)$/i.test(key);
     const there = {
       location: report.gps || iptc.city || iptc.region || iptc.country || iptc.location,
-      names: fields.artist || fields.copyright || fields.cameraOwner || fields.bodySerialNumber || fields.lensSerialNumber || fields.uniqueId
-        || inXmp('dc:creator', 'dc:rights', 'photoshop:Credit') || iptc.creator || iptc.credit || iptc.source || iptc.copyright || inText((key) => NAME_KEYS.test(key)),
+      names: fields.artist || fields.copyright || fields.cameraOwner || fields.bodySerialNumber || fields.lensSerialNumber || fields.uniqueId || events || photoshopHistory || ids.length || report.iptc?.ids.length || report.iptc?.hasHistory
+        || inXmp('dc:creator', 'dc:rights', 'photoshop:Credit') || iptc.creator || iptc.credit || iptc.source || iptc.copyright || inText((key) => NAME_KEYS.test(key) || Groups.isTrack(key)),
       previews: report.thumbnails.length || report.multiPicture?.length > 1,
       dates: fields.dateTaken || fields.dateDigitized || fields.dateModified || report.gps?.timestamp || iptc.dateCreated || inText((key) => DATE_KEYS.test(key))
         || inXmp('xmp:CreateDate', 'xmp:ModifyDate', 'xmp:MetadataDate', 'photoshop:DateCreated', 'exif:DateTimeOriginal') || report.encoding.some(([name]) => name === 'Last modified (tIME)'),
       camera: fields.make || fields.model || fields.lensMake || fields.lensModel || fields.software || fields.hostComputer || fields.iso || fields.aperture || fields.shutterSpeed || report.exif?.hasMakerNote
-        || events || photoshopHistory || ids.length || inXmp('tiff:Make', 'tiff:Model', 'aux:Lens', 'exifEX:LensModel', 'xmp:CreatorTool', 'xmpMM:DocumentID') || inText((key) => /^software$/i.test(key)),
+        || photoshopHistory || inXmp('tiff:Make', 'tiff:Model', 'aux:Lens', 'exifEX:LensModel', 'xmp:CreatorTool') || inText((key) => /^software$/i.test(key)),
       text: fields.description || fields.userComment || fields.keywords || iptc.title || iptc.caption || iptc.keywords || iptc.instructions || inXmp('dc:title', 'dc:description', 'dc:subject')
         || inText(isOther) || hidden?.unknown?.length,
       trailing: hidden?.trailing,

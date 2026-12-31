@@ -144,7 +144,7 @@ const Xmp = (function build() {
   }
 
   // Properties that track a file across edits.
-  const DOCUMENT_IDS = ['xmpMM:DocumentID', 'xmpMM:InstanceID', 'xmpMM:OriginalDocumentID', 'xmpMM:DerivedFrom', 'xmpMM:Ingredients'];
+  const DOCUMENT_IDS = ['xmpMM:DocumentID', 'xmpMM:InstanceID', 'xmpMM:OriginalDocumentID', 'xmpMM:DerivedFrom', 'xmpMM:Ingredients', 'photoshop:DocumentAncestors', 'exif:ImageUniqueID'];
 
   // The edit history: how many steps xmpMM:History records, and which document IDs are present.
   function xmpHistory(xml) {

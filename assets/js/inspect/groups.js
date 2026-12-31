@@ -12,6 +12,7 @@
 //                          all of it. The rest is what follows the picture and the profile
 //   exif(directory, tag, size), xmp(space, prefix, name), iptc(id), photoshop(id),
 //   png(keyword)           the kinds of such an entry. xmp() gives null for unknown names
+//   isTrack(keyword)       whether a text in a PNG file is an ID of the file or its history
 const Groups = (function build() {
   const CONTENT = ['location', 'names', 'previews', 'dates', 'camera', 'text'];
   const KEYS = [...CONTENT, 'trailing', 'profile'];
@@ -79,8 +80,9 @@ const Groups = (function build() {
   const PREFIXES = new Set(Object.values(SPACES));
   // Of names in no list: the kind of the whole space, or mixed.
   const SPACE = byItem({
-    names: ['xmpRights', 'plus'],
-    camera: ['exif', 'exifEX', 'aux', 'xmpMM', 'crs', 'stRef', 'stEvt', 'GPano'],
+    // The IDs of a file and its history tell which files belong together, as a serial number does.
+    names: ['xmpRights', 'plus', 'xmpMM', 'stRef', 'stEvt'],
+    camera: ['exif', 'exifEX', 'aux', 'crs', 'GPano'],
     'names text': ['mwg-rs', 'MP'],
     text: ['mwg-kw', 'lr'],
     'previews mixed': ['GImage', 'GDepth', 'Container', 'Item', 'hdrgm', 'xmpGImg'],
@@ -99,13 +101,13 @@ const Groups = (function build() {
     names: [
       'dc:creator', 'dc:rights', 'dc:contributor', 'dc:publisher', 'photoshop:Credit', 'photoshop:Source', 'photoshop:AuthorsPosition', 'photoshop:CaptionWriter',
       'tiff:Artist', 'tiff:Copyright', 'aux:SerialNumber', 'aux:LensSerialNumber', 'aux:OwnerName', 'aux:ImageNumber', 'exif:ImageUniqueID', 'exifEX:BodySerialNumber',
-      'exifEX:LensSerialNumber', 'exifEX:CameraOwnerName', 'exifEX:Photographer', 'exifEX:ImageEditor',
+      'exifEX:LensSerialNumber', 'exifEX:CameraOwnerName', 'exifEX:Photographer', 'exifEX:ImageEditor', 'photoshop:DocumentAncestors',
     ],
     dates: [
       'xmp:CreateDate', 'xmp:ModifyDate', 'xmp:MetadataDate', 'photoshop:DateCreated', 'exif:DateTimeOriginal', 'exif:DateTimeDigitized', 'tiff:DateTime', 'dc:date',
       'stEvt:when', 'stRef:lastModifyDate', 'GPano:FirstPhotoDate', 'GPano:LastPhotoDate', 'Iptc4xmpExt:CircaDateCreated',
     ],
-    camera: ['tiff:Make', 'tiff:Model', 'tiff:Software', 'xmp:CreatorTool', 'photoshop:DocumentAncestors'],
+    camera: ['tiff:Make', 'tiff:Model', 'tiff:Software', 'xmp:CreatorTool'],
     text: [
       'dc:title', 'dc:description', 'dc:subject', 'photoshop:Headline', 'photoshop:Instructions', 'photoshop:Category', 'photoshop:SupplementalCategories',
       'photoshop:TransmissionReference', 'photoshop:Urgency', 'photoshop:TextLayers', 'tiff:ImageDescription', 'exif:UserComment', 'exifEX:ImageTitle',
@@ -114,8 +116,11 @@ const Groups = (function build() {
     ],
     'previews mixed': ['xmp:Thumbnails'],
     // Names of files and folders, which often have the name of a person, and free text.
-    'camera names': ['stRef:filePath', 'crs:RawFileName', 'xmpMM:PreservedFileName'],
-    'camera mixed': ['photoshop:History', 'exif:MakerNote', 'exif:DeviceSettingDescription'],
+    'camera names': ['crs:RawFileName'],
+    // Which program did it.
+    'names camera': ['stEvt:softwareAgent', 'stEvt:parameters'],
+    'names camera mixed': ['photoshop:History'],
+    'camera mixed': ['exif:MakerNote', 'exif:DeviceSettingDescription'],
   });
 
   // Some programs forget to say which space a prefix stands for, and readers go by the
@@ -132,7 +137,7 @@ const Groups = (function build() {
   const FIELD = byItem({
     keep: ['1:0', '1:90', '2:0'],
     location: ['2:26', '2:27', '2:90', '2:92', '2:95', '2:100', '2:101'],
-    names: ['2:80', '2:85', '2:110', '2:115', '2:116', '2:118', '2:122'],
+    names: ['1:100', '2:80', '2:85', '2:110', '2:115', '2:116', '2:118', '2:122', '2:184', '2:185', '2:186', '2:187', '2:188', '2:231'],
     dates: ['1:70', '1:80', '2:30', '2:35', '2:37', '2:38', '2:47', '2:55', '2:60', '2:62', '2:63'],
     camera: ['2:65', '2:70'],
     text: ['2:4', '2:5', '2:7', '2:10', '2:12', '2:15', '2:20', '2:22', '2:25', '2:40', '2:103', '2:105', '2:120', '2:121'],
@@ -150,6 +155,8 @@ const Groups = (function build() {
 
   // ===== Text in PNG files =====
 
+  // The IDs of a file and its history, as some programs copy them from other places.
+  const isTrack = (keyword) => /(?:Document|Instance|ImageUnique)ID$|DerivedFrom|\b(?:xmpMM|stRef|stEvt):/i.test(keyword);
   const KEYWORDS = [
     [/^(?:author|copyright|creator|artist|owner|disclaimer|photographer|rights)$/i, ['names']],
     [/^(?:creation time|modification time|date|datetime|modify date|date:\w+|timestamp)$/i, ['dates']],
@@ -157,7 +164,7 @@ const Groups = (function build() {
     [/gps|latitude|longitude|location/i, ['location', 'mixed']],
     [/^raw profile type|[:=]/i, MIXED],
   ];
-  const png = (keyword) => KEYWORDS.find(([pattern]) => pattern.test(keyword))?.[1] ?? ['text'];
+  const png = (keyword) => (isTrack(keyword) ? ['names'] : KEYWORDS.find(([pattern]) => pattern.test(keyword))?.[1] ?? ['text']);
 
-  return { CONTENT, KEYS, PRESETS, presetOf, goes, isPersonal, isAll, exif, xmp, iptc, photoshop, png, source: `const Groups = (${build})();` };
+  return { CONTENT, KEYS, PRESETS, presetOf, goes, isPersonal, isAll, exif, xmp, iptc, photoshop, png, isTrack, source: `const Groups = (${build})();` };
 })();

@@ -14,6 +14,8 @@ const { T, J, P, W } = I;
 
 const NAME = 'Mira Solenne';
 const SERIAL = 'QX-7719-204';
+// The IDs of the file, of what it was made from, and of the picture.
+const IDS = { document: 'xmp.did:77c1-4e02', instance: 'xmp.iid:58d9-1b7a', original: 'xmp.did:03f6-9a41', from: 'xmp.iid:e2b8-7705', step: 'xmp.iid:91aa-60c3', picture: '5d0c7e11a94f4b0e8b6627f1c3d2a980', iptc: 'doc-6620-41ff' };
 const TOWN = 'Vorrinhaven';
 const NOTE = 'a quiet evening by the pier';
 const CAMERA = 'Lumen X100';
@@ -30,7 +32,7 @@ const wide = (tag, value) => ({ tag, type: T.BYTE, value: Uint8Array.from(Buffer
 
 const EXIF = {
   location: { gps: [{ tag: 0, type: T.BYTE, value: [2, 3, 0, 0] }, text(1, 'N'), { tag: 2, type: T.RATIONAL, value: LATITUDE }, text(3, 'E'), { tag: 4, type: T.RATIONAL, value: LONGITUDE }, { tag: 6, type: T.RATIONAL, value: [[568, 1]] }] },
-  names: { ifd0: [text(0x13b, NAME), text(0x8298, `(c) ${NAME}`), wide(0x9c9d, NAME)], exif: [text(0xa430, NAME), text(0xa431, SERIAL), text(0xa435, SERIAL), text(0xa437, NAME)] },
+  names: { ifd0: [text(0x13b, NAME), text(0x8298, `(c) ${NAME}`), wide(0x9c9d, NAME)], exif: [text(0xa430, NAME), text(0xa431, SERIAL), text(0xa435, SERIAL), text(0xa437, NAME), text(0xa420, IDS.picture)] },
   dates: { ifd0: [text(0x132, '2026:06:22 08:00:00')], exif: [text(0x9003, '2026:06:21 18:42:10'), text(0x9004, '2026:06:21 18:42:10'), text(0x9011, '+02:00'), text(0x9291, '123')] },
   camera: { ifd0: [text(0x10f, 'Lumen'), text(0x110, CAMERA), text(0x131, PROGRAM), text(0x13c, 'Workstation 3')], exif: [{ tag: 0x829a, type: T.RATIONAL, value: [[1, 250]] }, { tag: 0x829d, type: T.RATIONAL, value: [[56, 10]] }, { tag: 0x8827, type: T.SHORT, value: 200 }, text(0xa434, 'Lumen 23 mm F2')] },
   text: { ifd0: [text(0x10e, NOTE), wide(0x9c9c, NOTE), wide(0x9c9e, 'pier;evening')], exif: [{ tag: 0x9286, type: T.UNDEFINED, value: I.concat('ASCII\0\0\0', NOTE) }] },
@@ -40,21 +42,23 @@ const list = (kind, ...items) => `<rdf:${kind}>${items.map((item) => `<rdf:li>${
 const XMP = {
   location: { attributes: ['exif:GPSLatitude="46,36.192N"', `photoshop:City="${TOWN}"`], elements: ['<exif:GPSLongitude>7,54.522E</exif:GPSLongitude>', `<Iptc4xmpExt:LocationShown>${list('Bag', `<rdf:Description Iptc4xmpExt:City="${TOWN}"/>`)}</Iptc4xmpExt:LocationShown>`] },
   names: {
-    attributes: [`aux:SerialNumber="${SERIAL}"`, `photoshop:Credit="${NAME}"`],
+    attributes: [`aux:SerialNumber="${SERIAL}"`, `photoshop:Credit="${NAME}"`, `xmpMM:DocumentID="${IDS.document}"`, `exif:ImageUniqueID="${IDS.picture}"`],
     elements: [
       `<dc:creator>${list('Seq', NAME)}</dc:creator>`, `<dc:rights>${list('Alt', `(c) ${NAME}`)}</dc:rights>`, `<Iptc4xmpExt:PersonInImage>${list('Bag', NAME)}</Iptc4xmpExt:PersonInImage>`,
       `<mwg-rs:Regions rdf:parseType="Resource"><mwg-rs:RegionList>${list('Bag', `<rdf:Description mwg-rs:Name="${NAME}" mwg-rs:Type="Face"/>`)}</mwg-rs:RegionList></mwg-rs:Regions>`,
+      `<xmpMM:InstanceID>${IDS.instance}</xmpMM:InstanceID>`, `<xmpMM:OriginalDocumentID>${IDS.original}</xmpMM:OriginalDocumentID>`, `<xmpMM:DerivedFrom stRef:instanceID="${IDS.from}" stRef:documentID="${IDS.original}"/>`,
+      `<xmpMM:History><rdf:Seq><rdf:li stEvt:action="saved" stEvt:instanceID="${IDS.step}" stEvt:softwareAgent="${PROGRAM}"/></rdf:Seq></xmpMM:History>`,
     ],
   },
   previews: { attributes: [], elements: ['<xmp:Thumbnails><rdf:Alt><rdf:li rdf:parseType="Resource"><xmpGImg:format>JPEG</xmpGImg:format><xmpGImg:image>THUMBNAIL</xmpGImg:image></rdf:li></rdf:Alt></xmp:Thumbnails>'] },
   dates: { attributes: ['xmp:CreateDate="2026-06-21T18:42:10+02:00"', 'photoshop:DateCreated="2026-06-21"'], elements: ['<exif:DateTimeOriginal>2026-06-21T18:42:10</exif:DateTimeOriginal>'] },
-  camera: { attributes: [`tiff:Make="Lumen"`, `xmp:CreatorTool="${PROGRAM}"`, 'xmpMM:DocumentID="xmp.did:77"'], elements: [`<tiff:Model>${CAMERA}</tiff:Model>`, `<xmpMM:History><rdf:Seq><rdf:li stEvt:action="saved" stEvt:softwareAgent="${PROGRAM}"/></rdf:Seq></xmpMM:History>`] },
+  camera: { attributes: [`tiff:Make="Lumen"`, `xmp:CreatorTool="${PROGRAM}"`], elements: [`<tiff:Model>${CAMERA}</tiff:Model>`] },
   text: { attributes: [`photoshop:Headline="${NOTE}"`], elements: [`<dc:title>${list('Alt', NOTE)}</dc:title>`, `<dc:subject>${list('Bag', 'pier', 'evening')}</dc:subject>`, `<dc:description>${list('Alt', `<![CDATA[${NOTE}]]>`)}</dc:description>`] },
 };
 
 const IPTC = {
   location: [[2, 90, TOWN], [2, 92, 'Old pier'], [2, 101, 'Examplia'], [2, 100, 'EXA']],
-  names: [[2, 80, NAME], [2, 110, NAME], [2, 116, `(c) ${NAME}`], [2, 118, 'mira@example.com']],
+  names: [[2, 80, NAME], [2, 110, NAME], [2, 116, `(c) ${NAME}`], [2, 118, 'mira@example.com'], [2, 187, IDS.iptc]],
   dates: [[2, 55, '20260621'], [2, 60, '184210+0200']],
   camera: [[2, 65, PROGRAM], [2, 70, '9.0']],
   text: [[2, 5, NOTE], [2, 25, 'pier'], [2, 120, NOTE]],
@@ -62,7 +66,7 @@ const IPTC = {
 
 const PNG_TEXT = {
   location: [P.text('exif:GPSLatitude', '46/1, 36/1, 1152/100'), P.itxt('Location', TOWN)],
-  names: [P.text('Author', NAME), P.ztxt('Copyright', `(c) ${NAME}`)],
+  names: [P.text('Author', NAME), P.ztxt('Copyright', `(c) ${NAME}`), P.text('exif:ImageUniqueID', IDS.picture)],
   dates: [P.time(), P.text('Creation Time', '2026-06-21'), P.text('date:create', '2026-06-21T18:42:10')],
   camera: [P.text('Software', PROGRAM)],
   text: [P.text('Comment', NOTE), P.ztxt('Description', NOTE), P.itxt('Title', NOTE, { compressed: true })],
@@ -70,7 +74,7 @@ const PNG_TEXT = {
 
 const SPACES = {
   xmp: 'http://ns.adobe.com/xap/1.0/', dc: 'http://purl.org/dc/elements/1.1/', tiff: 'http://ns.adobe.com/tiff/1.0/', exif: 'http://ns.adobe.com/exif/1.0/', aux: 'http://ns.adobe.com/exif/1.0/aux/',
-  photoshop: 'http://ns.adobe.com/photoshop/1.0/', xmpMM: 'http://ns.adobe.com/xap/1.0/mm/', stEvt: 'http://ns.adobe.com/xap/1.0/sType/ResourceEvent#', Iptc4xmpExt: 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/',
+  photoshop: 'http://ns.adobe.com/photoshop/1.0/', xmpMM: 'http://ns.adobe.com/xap/1.0/mm/', stEvt: 'http://ns.adobe.com/xap/1.0/sType/ResourceEvent#', stRef: 'http://ns.adobe.com/xap/1.0/sType/ResourceRef#', Iptc4xmpExt: 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/',
   'mwg-rs': 'http://www.metadataworkinggroup.com/schemas/regions/', xmpGImg: 'http://ns.adobe.com/xap/1.0/g/img/', xmpNote: 'http://ns.adobe.com/xmp/note/',
 };
 const XMP_ORDER = ['location', 'names', 'previews', 'dates', 'camera', 'text'];
@@ -223,4 +227,4 @@ function makeGif({ groups, places }) {
 const MAKE = { jpeg: makeJpeg, png: makePng, webp: makeWebp, gif: makeGif };
 const make = (kind, { groups = GROUPS, places = PLACES[kind], le = true } = {}) => MAKE[kind]({ groups, places, le });
 
-module.exports = { NAME, SERIAL, TOWN, NOTE, CAMERA, PROGRAM, PLACE, LATITUDE, LONGITUDE, GROUPS, KINDS, PLACES, TRAILING, plain, make, exif, xmp, iptc, photoshop, smallJpeg };
+module.exports = { NAME, SERIAL, IDS, TOWN, NOTE, CAMERA, PROGRAM, PLACE, LATITUDE, LONGITUDE, GROUPS, KINDS, PLACES, TRAILING, plain, make, exif, xmp, iptc, photoshop, smallJpeg };

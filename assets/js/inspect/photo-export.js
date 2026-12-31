@@ -41,7 +41,7 @@ const PhotoExport = (() => {
     ['Date and time', finding('date')],
     ['Camera and software', finding('camera')],
     ['Comments and text', finding('text')],
-    ['Other findings', ({ findings }) => findings.filter(({ id, level }) => level !== 'info' && !['location', 'places', 'names', 'date', 'camera', 'text'].includes(id)).map(({ title }) => title).join(', ')],
+    ['Other findings', ({ findings }) => findings.filter(({ id, level }) => (level !== 'info' || id === 'history') && !['location', 'places', 'names', 'date', 'camera', 'text'].includes(id)).map(({ title }) => title).join(', ')],
     ['Problem', ({ error }) => error?.message],
   ];
 
