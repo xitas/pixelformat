@@ -222,6 +222,12 @@ test('takes shared images, keeps nothing of them and sends nothing', async ({ pa
     await expect(page.locator('.crop-line')).toHaveText(/^Crop 16 × 32, kept as it was · JPEG/);
     await expect(tiles(page)).toHaveCount(2);
     await download(page, 'Download all (.zip)');
+    await page.getByRole('link', { name: 'Inspect' }).click();
+    await expect(page.locator('.report-counts')).toBeVisible();
+    await share([await lake(page)], 'inspect');
+    await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+    await expect(tiles(page)).toHaveCount(1);
+    await download(page, 'Download this image');
 
     // What a page that was closed too early has left behind.
     await page.evaluate(async () => (await caches.open(SharedImages.CACHE)).put('shared/old/0', new Response('old')));
@@ -339,6 +345,10 @@ test('offers to install, and opens files as an app', async ({ page }) => {
   await launch(['4.jpg', 'gone.jpg', '5.jpg']);
   await expect(tiles(page)).toHaveCount(5);
   await expect(page).toHaveURL(/#resize$/);
+  await page.getByRole('link', { name: 'Inspect' }).click();
+  await launch(['6.jpg']);
+  await expect(page.locator('#strip .thumb[data-state="read"]')).toHaveCount(6);
+  await expect(page).toHaveURL(/#inspect$/);
   await launch([]); // The app was only started.
   await expect(toast).toHaveText('2 images added. 1 file could not be read.');
   await launch([], 'share');
@@ -370,6 +380,12 @@ test('the installed app begins with the tool used last, a tab with Convert', asy
   await app.getByRole('link', { name: 'Resize & Crop' }).click();
   await expect(app.locator('#intro-note')).toHaveText(/^Images are cut and resized on this device/);
   await begins(app, '', 'resize');
+  await app.getByRole('link', { name: 'Inspect' }).click();
+  await expect(app.locator('#can-open')).toHaveText(/HEIC$/);
+  await begins(app, '', 'inspect');
+  await app.locator('#files').setInputFiles(await lake(app));
+  await expect(app.locator('.map-place')).toHaveText(/^Switzerland/);
+  app.on('dialog', (dialog) => dialog.accept());
   await begins(page, '', 'convert');
   await page.locator('#files').setInputFiles(photo('1.jpg'));
   await expect(doneTiles(page)).toHaveCount(1);

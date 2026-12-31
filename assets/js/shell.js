@@ -278,8 +278,7 @@ const Shell = (() => {
     }
 
     function followAddress() {
-      const { id, missing } = Tools.resolve(window.location.hash, beginsWithLast ? Settings.get(LAST) : null);
-      if (missing) Dom.toast(missing.reason);
+      const id = Tools.resolve(window.location.hash, beginsWithLast ? Settings.get(LAST) : null);
       // Without a new step for the Back button.
       if (window.location.hash !== `#${id}`) window.location.replace(`#${id}`);
       // Opening the app is no use of a tool yet. Going to another one is.
@@ -288,13 +287,7 @@ const Shell = (() => {
     }
 
     function renderRow() {
-      $('tools').replaceChildren(...Tools.row().map(({ id, name, isReady, reason }) => {
-        if (isReady) return Dom.make('li', {}, Dom.make('a', { href: `#${id}`, class: 'tool', 'aria-current': session?.tool.id === id && 'page' }, name));
-        // Can be focused, to hear why it can't be used.
-        const button = Dom.make('button', { type: 'button', class: 'tool', 'aria-disabled': 'true', 'aria-label': `${name} soon. ${reason}`, 'data-tip': reason }, `${name} `, Dom.make('span', { class: 'soon' }, 'soon'));
-        button.addEventListener('click', () => Dom.toast(reason));
-        return Dom.make('li', { class: 'not-phone' }, button);
-      }));
+      $('tools').replaceChildren(...Tools.row().map(({ id, name }) => Dom.make('li', {}, Dom.make('a', { href: `#${id}`, class: 'tool', 'aria-current': session?.tool.id === id && 'page' }, name))));
     }
 
     // An image the tool can't take. Nothing is wrong with it, and trying again is of no

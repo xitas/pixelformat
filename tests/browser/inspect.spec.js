@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
-const { asPublicSite, checkSizes, fixture, parts, watch } = require('./parts.js');
+const { checkSizes, fixture, parts, watch } = require('./parts.js');
 const { drawn, exif, heic, lake, plain } = require('./inspect-files.js');
 const I = require('../unit/inspect/images.js');
 const rich = require('../unit/inspect/rich.js');
@@ -248,7 +248,7 @@ test('says what could not be loaded, and tries again', async ({ page }) => {
   await expect(map.locator('.map-place')).toHaveText(/^Switzerland/);
 });
 
-test('works opened from a file on disk, and is still to come at any other address', async ({ page, baseURL }) => {
+test('works opened from a file on disk', async ({ page }) => {
   const problems = watch(page);
   await page.goto(`${FILE_URL}#inspect`);
   const { add, counts, map, findings } = own(page);
@@ -257,16 +257,6 @@ test('works opened from a file on disk, and is still to come at any other addres
   await expect(findings.first()).toContainText('In Switzerland.');
   await expect(map).toBeVisible();
   expect(problems).toEqual([]);
-
-  await page.goto(`${await asPublicSite(page, baseURL)}#inspect`);
-  const soon = page.getByRole('button', { name: /^Inspect soon\. Inspect is not available yet/ });
-  await expect(soon).toBeVisible();
-  await expect(page.locator('#toast')).toHaveText('Inspect is not available yet. It comes in a later version.');
-  await expect(page).toHaveURL(/#convert$/);
-  await page.locator('#tools a').last().focus();
-  await page.keyboard.press('Tab');
-  await expect(soon).toBeFocused();
-  await expect(page.locator('#tip')).toHaveText(/^Inspect is not available yet/);
 });
 
 test('removes details from one image and from many of several formats', async ({ page }) => {

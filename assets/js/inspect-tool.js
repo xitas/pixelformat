@@ -2,8 +2,7 @@
 
 // Page UI: the Inspect tool, as far as the app has to know it before it is opened. Its
 // code is large, so the rest is loaded then, and the map only for a photo with a
-// location. For now it is offered on this computer only: by "npm run serve", or opened
-// from a file on disk.
+// location.
 const InspectTool = (() => {
   const FOLDER = 'assets/js/inspect/';
   const STYLE = 'assets/css/inspect.css';
@@ -17,8 +16,6 @@ const InspectTool = (() => {
   ].map((name) => `${FOLDER}${name}.js`);
   const WORLD = `${FOLDER}world.js`;
   const READS = ['jpeg', 'png', 'webp', 'avif', 'gif', 'tiff', 'heic'];
-
-  const isOffered = ({ protocol, hostname } = {}) => protocol === 'file:' || ['localhost', '127.0.0.1'].includes(hostname);
 
   const loaded = new Map(); // Promises, by address.
 
@@ -61,7 +58,7 @@ const InspectTool = (() => {
     id: 'inspect', name: 'Inspect', isReport: true, busyText: 'Reading…', saveTexts: ['Remove and save', 'Remove from all (.zip)'],
     intro: { note: 'Shows what a photo reveals, such as where, when and with which camera it was taken.', formats: () => [['Reads', READS]] },
     shortcuts: [['Zoom the map, when it is focused', 'Plus', 'Minus', '0']],
-    isOffered, load, settingsPanel, loadWorld: () => load(WORLD), CODE, WORLD, STYLE,
+    load, settingsPanel, loadWorld: () => load(WORLD), CODE, WORLD, STYLE,
     makeFile: (...all) => InspectView.makeFile(...all),
     process: (...all) => InspectView.process(...all),
     describeResult: (...all) => InspectView.describeResult(...all),
@@ -70,4 +67,4 @@ const InspectTool = (() => {
   };
 })();
 
-if (InspectTool.isOffered(window.location)) Tools.register(InspectTool);
+Tools.register(InspectTool);

@@ -4,7 +4,7 @@
 // walk with only the keyboard, the focus after dialogs, and 200% zoom.
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { asPublicSite, fixture, grainyPicture, photos, largePicture, parts } = require('./parts.js');
+const { fixture, grainyPicture, photos, largePicture, parts } = require('./parts.js');
 const { heic, lake, plain } = require('./inspect-files.js');
 const { readZip } = require('../read-images.js');
 
@@ -269,12 +269,12 @@ async function inspectScreens(page, check, { isPhone = false } = {}) {
 
 for (const theme of ['dark', 'light']) {
   for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) {
-    test(`axe: every screen ${name}, ${theme}`, async ({ page, baseURL }) => {
+    test(`axe: every screen ${name}, ${theme}`, async ({ page }) => {
       const problems = [];
       await page.addInitScript((choice) => localStorage.setItem('pixelstudio.theme', JSON.stringify(choice)), theme);
       await page.setViewportSize(size);
-      // Also a message, as this tool is not there yet.
-      await page.goto(`${await asPublicSite(page, baseURL)}#inspect`);
+      await page.goto('');
+      await page.evaluate(() => Dom.toast('100 images added.', 60_000)); // With a message.
       await expect(page.locator('#toast')).toBeVisible();
       await eachScreen(page, (where) => audit(page, where, problems), { isPhone: size === PHONE });
       expect(problems).toEqual([]);
