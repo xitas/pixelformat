@@ -248,6 +248,21 @@ test('says what could not be loaded, and tries again', async ({ page }) => {
   await expect(map.locator('.map-place')).toHaveText(/^Switzerland/);
 });
 
+test('says so when loading its code takes a while', async ({ page }) => {
+  await page.goto('');
+  await expect(page.locator('#can-open')).toContainText('PNG');
+  let answer;
+  const isAnswered = new Promise((resolve) => (answer = resolve));
+  await page.route(/iptc\.js/, async (route) => { await isAnswered; await route.continue(); });
+  await own(page).tool('Inspect').click();
+  await expect(page.locator('#load-text')).toHaveText('Loading Inspect…');
+  await expect(page.locator('#announce')).toHaveText('Loading Inspect…');
+  await expect(page.locator('#load-again')).toBeHidden();
+  answer();
+  await expect(page.locator('#can-open')).toContainText('HEIC');
+  await expect(page.locator('#load')).toBeHidden();
+});
+
 test('works opened from a file on disk', async ({ page }) => {
   const problems = watch(page);
   await page.goto(`${FILE_URL}#inspect`);

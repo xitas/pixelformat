@@ -156,7 +156,11 @@ const Shell = (() => {
           made.message = message;
           renderSoon();
         };
-        const slow = setTimeout(say, CALM_MS, `Loading ${tool.name}…`);
+        const slow = setTimeout(() => {
+          const text = `Loading ${tool.name}…`;
+          say(text);
+          if (session === made) Dom.announce(text);
+        }, CALM_MS);
         made.ready = Promise.resolve(tool.settingsPanel(host)).then((panel) => {
           made.panel = panel;
           output.setSettings(panel.settings);
