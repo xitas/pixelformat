@@ -234,6 +234,7 @@ const Shell = (() => {
       }
       if (session !== opened) return; // Another one was opened meanwhile.
       $('tool-settings').replaceChildren(opened.panel.node);
+      $('tool-settings').scrollTop = 0; // Not as far down as the one before.
       $('stage').replaceChildren(...(opened.panel.stage ? [opened.panel.stage] : []));
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
       $('panel').classList.toggle('has-tabs', Boolean(opened.panel.hasTabs));
