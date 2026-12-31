@@ -90,7 +90,7 @@ describe('the choice of what goes', () => {
     assert.equal(RemovePanel.stays(['location', 'names', 'camera'], personal), 'After this: camera and software stay.');
     assert.equal(RemovePanel.stays(Groups.KEYS, personal), 'After this: camera and software, and color profile stay.');
     assert.equal(RemovePanel.stays(Groups.KEYS, all), 'After this: color profile stays.');
-    assert.equal(RemovePanel.stays(['location'], all), 'After this: nothing of these kinds stays.');
+    assert.equal(RemovePanel.stays(['location'], all), 'After this: nothing that was found of these kinds stays.');
     assert.equal(RemovePanel.stays([], []), 'None of these kinds was found in this image.');
   });
 

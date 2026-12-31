@@ -130,7 +130,7 @@ const InspectView = (() => {
 
   const noPicture = (type, readable) => (readable[type]
     ? 'The picture can’t be shown, as the file is damaged. The report has what could be read.'
-    : `This browser can’t show ${Formats.TYPES[type]?.name ?? 'these'} pictures. The report is complete without it.`);
+    : `This browser can’t show ${Formats.TYPES[type]?.name ?? 'these'} pictures. The report doesn’t need it.`);
 
   async function settingsPanel(host) {
     const { make, icon } = Dom;

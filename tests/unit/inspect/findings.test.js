@@ -29,10 +29,10 @@ describe('High', () => {
     const file = jpeg(at(46.6, 7.9));
     const text = async (checks) => (await finding('location', file, checks))[2];
     const place = Geo.countryAt(7.9, 46.6, Geo.decodeWorld(World));
-    assert.deepEqual(await finding('location', file, { place }), ['high', 'Location', 'In Switzerland. Anyone with the file can find the exact spot.']);
-    assert.equal(await text({ place: { reason: 'near', country: { name: 'Portugal' } } }), 'Near Portugal. Anyone with the file can find the exact spot.');
-    assert.equal(await text({ place: { reason: 'sea', country: null } }), 'At 46.600000, 7.900000. Anyone with the file can find the exact spot.');
-    assert.equal(await text(), 'At 46.600000, 7.900000. Anyone with the file can find the exact spot.');
+    assert.deepEqual(await finding('location', file, { place }), ['high', 'Location', 'In Switzerland. Anyone with the file can look up the exact spot.']);
+    assert.equal(await text({ place: { reason: 'near', country: { name: 'Portugal' } } }), 'Near Portugal. Anyone with the file can look up the exact spot.');
+    assert.equal(await text({ place: { reason: 'sea', country: null } }), 'At 46.600000, 7.900000. Anyone with the file can look up the exact spot.');
+    assert.equal(await text(), 'At 46.600000, 7.900000. Anyone with the file can look up the exact spot.');
     for (const name of ['Netherlands', 'United Kingdom', 'Philippines', 'Falkland Islands']) assert.match(await text({ place: { reason: 'inside', country: { name } } }), new RegExp(`^In the ${name}\\.`));
   });
 
@@ -56,7 +56,7 @@ describe('High', () => {
     const seen = (same) => ({ thumbnails: [{ source: 'EXIF', same, score: 0 }] });
     assert.deepEqual(await finding('preview', file, seen(false)), ['high', 'An older version of the picture', 'The small preview inside the file differs from the picture. It may show what was cut off or covered later.']);
     assert.equal(await finding('same-preview', file, seen(false)), undefined);
-    assert.deepEqual(await finding('same-preview', file, seen(true)), ['info', 'Small preview', 'It shows the same as the picture.']);
+    assert.deepEqual(await finding('same-preview', file, seen(true)), ['info', 'Small preview', 'It looks the same as the picture.']);
     assert.deepEqual(await finding('same-preview', file, seen(null)), ['info', 'Small preview', 'It could not be compared with the picture.']);
     assert.equal(await finding('preview', file, seen(null)), undefined);
   });
@@ -85,7 +85,7 @@ describe('Medium', () => {
     const gps = [{ tag: 6, type: T.RATIONAL, value: [[568, 1]] }, ascii(0x10, 'T'), { tag: 0x11, type: T.RATIONAL, value: [[90, 1]] }];
     assert.deepEqual(await finding('gps', jpeg({ gps })), ['medium', 'GPS data without a position', '568 m above sea level, direction 90° (true north)']);
     assert.equal(await finding('location', jpeg({ gps })), undefined);
-    assert.deepEqual(await finding('maker-notes', jpeg({ exif: [{ tag: 0x927c, type: T.UNDEFINED, value: new Uint8Array(40) }] })), ['medium', 'Notes of the camera', 'Only programs of its maker can read them. They often have serial numbers.']);
+    assert.deepEqual(await finding('maker-notes', jpeg({ exif: [{ tag: 0x927c, type: T.UNDEFINED, value: new Uint8Array(40) }] })), ['medium', 'Notes of the camera', 'This app can’t read them. They often have serial numbers.']);
   });
 
   it('comments and text, not longer than a line or two', async () => {
@@ -116,7 +116,7 @@ describe('Medium', () => {
     const file = I.jpeg([J.mpfIndex([[0x030000, 5000, 0], [0x000000, 2048, 6000]]), J.sof()]);
     assert.deepEqual(await finding('pictures', file), ['medium', 'More pictures in the file', 'Unspecified image (often a depth or gain map), 2.0 KB']);
     const trailing = (type, size = 3000) => ({ hidden: { trailing: { offset: 9, size, type }, unknown: [] } });
-    assert.deepEqual(await finding('trailing', file, trailing('ZIP archive')), ['medium', 'Data after the end of the picture', '3.0 KB, by its first bytes: ZIP archive. Programs that show the picture ignore it.']);
+    assert.deepEqual(await finding('trailing', file, trailing('ZIP archive')), ['medium', 'Data after the end of the picture', '3.0 KB, by its first bytes: ZIP archive. Most programs that show the picture ignore it.']);
     assert.equal(await finding('trailing', file, trailing('zero bytes (padding)')), undefined);
     assert.deepEqual(await finding('padding', file, trailing('zero bytes (padding)', 10)), ['info', 'Empty bytes after the end of the picture', '10 bytes of zeros.']);
     assert.deepEqual(await finding('unknown', file, { hidden: { trailing: null, unknown: [{ name: 'APP4 (Meta)', count: 1, size: 20 }] } }), ['medium', 'Unknown parts', 'APP4 (Meta), 20 bytes. They can hold anything.']);

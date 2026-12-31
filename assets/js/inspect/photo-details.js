@@ -113,7 +113,7 @@ const PhotoDetails = (() => {
       found.push({ text: `Most of the file is the picture itself. ${report.kind === 'png' ? 'Fewer colors' : 'A lower quality'} can make it smaller.`, tool: 'compress' });
     }
     if (of('previews', 'information') > total * NOTABLE) {
-      found.push({ text: `Hidden information and small previews take ${Labels.size(of('previews', 'information'))}. Compress removes them.`, tool: 'compress' });
+      found.push({ text: `Hidden information and small previews take ${Labels.size(of('previews', 'information'))}. Compress leaves them out.`, tool: 'compress' });
     }
     return found;
   }

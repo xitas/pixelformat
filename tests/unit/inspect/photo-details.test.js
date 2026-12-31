@@ -64,7 +64,7 @@ describe('what would help', () => {
     const [size, quality, information] = PhotoDetails.advice(await analyze(photo(92, 6000, 4000)), parts(8e6, 1.2e6));
     assert.deepEqual(size, { text: 'The picture has 6000 × 4000 pixels, which is more than most screens show. Fewer pixels make a smaller file.', tool: 'resize' });
     assert.deepEqual(quality, { text: 'Most of the file is the picture itself. A lower quality can make it smaller.', tool: 'compress' });
-    assert.deepEqual(information, { text: 'Hidden information and small previews take 1.2 MB. Compress removes them.', tool: 'compress' });
+    assert.deepEqual(information, { text: 'Hidden information and small previews take 1.2 MB. Compress leaves them out.', tool: 'compress' });
   });
 
   it('is left out where it would not help', async () => {

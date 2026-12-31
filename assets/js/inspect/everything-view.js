@@ -87,7 +87,7 @@ const EverythingView = (() => {
       addRows();
       inside.hidden = !pictures.length || Boolean(field.value.trim());
       const all = Labels.count(total, 'entry', 'entries');
-      Dom.setText(status, !total ? 'This file has nothing besides the picture.' : found.length === total ? `${all}${more ? `. ${more.toLocaleString('en')} more are not listed` : ''}` : `${found.length} of ${all}`);
+      Dom.setText(status, !total ? 'Nothing was found besides the picture.' : found.length === total ? `${all}${more ? `. ${more.toLocaleString('en')} more are not listed` : ''}` : `${found.length} of ${all}`);
     }
 
     function pictureRow({ place, name, size, mime, blob }) {

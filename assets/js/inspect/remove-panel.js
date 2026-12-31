@@ -38,7 +38,7 @@ const RemovePanel = (() => {
 
   function stays(groups, chosen) {
     const left = groups.filter((key) => !chosen.includes(key));
-    if (!left.length) return groups.length ? 'After this: nothing of these kinds stays.' : 'None of these kinds was found in this image.';
+    if (!left.length) return groups.length ? 'After this: nothing that was found of these kinds stays.' : 'None of these kinds was found in this image.';
     const names = left.map((key) => Remover.LABELS[key]);
     // Some names have an "and" of their own.
     return `After this: ${names.length > 1 ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}` : names[0]} ${left.length === 1 && ONE.includes(left[0]) ? 'stays' : 'stay'}.`;
@@ -101,7 +101,7 @@ const RemovePanel = (() => {
     function outcomeOf(file) {
       if (file?.state !== 'done' || !chosen().length) return '';
       const { isSame, also } = file.result;
-      if (isSame) return 'This image has nothing of what is ticked, so its file stays as it is.';
+      if (isSame) return 'Nothing of what is ticked was found in this image, so its file stays as it is.';
       const names = also.length > MOST_NAMES ? [...also.slice(0, MOST_NAMES), `${also.length - MOST_NAMES} more`] : also;
       return `The new file was read again, and nothing of what is ticked was found in it.${also.length ? ` Also removed, as it can’t be taken apart or may hold any of these: ${Labels.list(names)}.` : ''}`;
     }
@@ -121,16 +121,17 @@ const RemovePanel = (() => {
         const isAnywhere = all.some((groups) => groups?.includes(key));
         row.box.checked = keys.includes(key);
         Dom.setText(row.level, key === 'profile' ? 'keeps colors right' : Findings.LEVELS[level[key]]);
-        Dom.setText(row.note, !own || own.includes(key) ? '' : isAnywhere || !isRead || images.length < 2 ? 'Not in this image' : 'In none of the images');
+        Dom.setText(row.note, !own || own.includes(key) ? '' : isAnywhere || !isRead || images.length < 2 ? 'Not found in this image' : 'Found in none of the images');
         row.node.classList.toggle('is-quiet', isRead && !isAnywhere);
       }
       const error = file?.state === 'failed' ? file.error : null;
       Dom.setText(after, own && !error ? stays(own, keys) : '');
       after.hidden = !after.textContent;
       why.hidden = preset !== 'all' || Boolean(error);
+      const isForConvert = error?.code === 'left-out' && Boolean(readable[image?.type]);
       trouble.hidden = !error;
-      Dom.setText(message, error?.code === 'left-out' ? `${error.message} Convert makes a new file without the hidden information.` : error?.message ?? '');
-      convert.hidden = error?.code !== 'left-out' || !readable[image?.type];
+      Dom.setText(message, [error?.message, isForConvert && 'Convert makes a new file without the hidden information.'].filter(Boolean).join(' '));
+      convert.hidden = !isForConvert;
       Dom.setText(outcome, outcomeOf(file));
       outcome.hidden = !outcome.textContent;
       use.show({ count: images.length, isOwn: Boolean(image && choices.entryOf(state, image).own), others: images.filter((each) => each !== image && choices.entryOf(state, each).own).length });
