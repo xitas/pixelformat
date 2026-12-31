@@ -7,12 +7,15 @@
 //   media/compress-light.png, media/compress-dark.png   photos that fit a file size
 //   media/resize-light.png, media/resize-dark.png   a photo with a frame to crop it
 //   media/phone-light.png, media/phone-dark.png   Resize & Crop on a phone
+//   media/inspect-light.png, media/inspect-dark.png   what a photo reveals
+//   media/inspect-phone-light.png, media/inspect-phone-dark.png   the same on a phone
 //   media/demo.gif   images are dropped → the divider is dragged → another format
 //                    and quality are chosen → in Compress, all are made to fit a
 //                    file size → in Resize & Crop, all get a shape and a size, and
-//                    one its own frame → the ZIP file is downloaded
+//                    one its own frame → in Inspect, one shows what it reveals, and
+//                    without all of that they are downloaded as a ZIP file
 //
-// The photos are drawn by tools/pictures.js. The same on every run: reduced motion
+// The photos are drawn by tools/pictures.js. Their names, cameras and places are made up. The same on every run: reduced motion
 // and no service worker. The pictures are for the README only; the app never loads
 // them.
 // Usage: node tools/make-readme-media.js
@@ -23,6 +26,8 @@ const gif = require('./gif.js');
 const png = require('./png.js');
 const { drawPhotos } = require('./pictures.js');
 const { createServer, listen } = require('./serve.js');
+const { exif } = require('../tests/browser/inspect-files.js');
+const { J, injectJpeg } = require('../tests/unit/inspect/images.js');
 
 const OUTPUT = path.join(__dirname, '..', 'media');
 const DEMO = { width: 1000, height: 660 }; // Not made smaller, so that its text can be read.
@@ -75,9 +80,45 @@ async function openPage(browser, url, options, scripts = []) {
 }
 
 const draw = (page, count, { grain = 0, names = NAMES } = {}) => page.evaluateHandle(drawPhotos, { count, width: 1600, height: 1000, names, grain });
+
+// The same files, some of them as a camera writes them: with a place, a name and a serial
+// number, and a small preview from before the photo was cut.
+async function withDetails(page, files, which) {
+  const cut = await files.evaluate(async (all, chosen) => {
+    const base64 = async (canvas, quality) => {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(blob);
+      });
+    };
+    const draw = (image, width, height, from = 0) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width, height });
+      canvas.getContext('2d').drawImage(image, from, 0, image.width - from, image.height, 0, 0, width, height);
+      return canvas;
+    };
+    return Promise.all(chosen.map(async (at) => {
+      const image = await createImageBitmap(all[at]);
+      return Promise.all([base64(draw(image, image.width - 300, image.height, 300), 0.9), base64(draw(image, 160, 100), 0.8)]);
+    }));
+  }, which);
+  const bytes = (base64) => new Uint8Array(Buffer.from(base64, 'base64'));
+  const made = cut.map(([picture, preview]) => Buffer.from(injectJpeg(bytes(picture), [J.exif(exif(bytes(preview)))])).toString('base64'));
+  return files.evaluateHandle((all, [chosen, texts]) => all.map((file, i) => {
+    const text = texts[chosen.indexOf(i)];
+    return text ? new File([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], file.name, { type: file.type }) : file;
+  }), [which, made]);
+}
+
 const allDone = (page, count) => page.locator('.strip-side .totals').filter({ hasText: `${count} images · ` }).waitFor({ state: 'attached' });
 const choose = (page, name) => page.locator('label', { has: page.getByRole('radio', { name, exact: true }) });
 
+async function isReported(page, totals) {
+  await page.locator('.strip-side .totals').filter({ hasText: totals }).waitFor({ state: 'attached' });
+  await page.locator('.map-place').filter({ hasText: 'Switzerland' }).waitFor({ state: 'attached' });
+  await page.locator('.report-picture img').waitFor();
+}
 const cropped = (page, text) => page.locator('.crop-line').filter({ hasText: text }).waitFor();
 const smallOnes = (page, count) => page.waitForFunction((least) => document.querySelectorAll('.thumb-result').length >= least, count);
 async function fill(page, name, value) {
@@ -140,7 +181,7 @@ function savePictures(browser, url) {
       await cropped(page, /^Crop .* · JPEG · /);
       await smallOnes(page, 8);
       await page.locator(':focus').blur();
-      await page.locator('#tool-settings').evaluate((node) => (node.closest('.panel').scrollTop = 0));
+      await page.locator('#tool-settings').evaluate((node) => (node.scrollTop = 0));
     }),
     savePicture(browser, `${url}#resize`, 'phone', theme, phone, async (page) => {
       await page.evaluate(drag, ['drop', await draw(page, 8, { grain: 1, names: JPEGS })]);
@@ -149,12 +190,20 @@ function savePictures(browser, url) {
       await cropped(page, /^Crop 1000 × 1000, saved as .* · JPEG · /);
       await smallOnes(page, 4);
     }),
+    savePicture(browser, `${url}#inspect`, 'inspect', theme, desktop, async (page) => {
+      await page.evaluate(drag, ['drop', await withDetails(page, await draw(page, 8, { names: JPEGS }), [0, 3, 5])]);
+      await isReported(page, '8 images · 3 with a location');
+    }),
+    savePicture(browser, `${url}#inspect`, 'inspect-phone', theme, phone, async (page) => {
+      await page.evaluate(drag, ['drop', await withDetails(page, await draw(page, 8, { names: JPEGS }), [0, 3, 5])]);
+      await isReported(page, '8 images · 3 with a location');
+    }),
   ]);
 }
 
 async function saveDemo(browser, url) {
   const page = await openPage(browser, url, { viewport: DEMO, colorScheme: 'light' }, [addPointer]);
-  const files = await draw(page, 6, { names: JPEGS });
+  const files = await withDetails(page, await draw(page, 6, { names: JPEGS }), [0, 3]);
   const frames = [];
   const shoot = async (delay) => {
     // The page draws at the next frame what the pointer did.
@@ -248,7 +297,13 @@ async function saveDemo(browser, url) {
   const common = page.getByRole('button', { name: /^Common size/ });
   await common.scrollIntoViewIfNeeded();
   await click(common, async () => {}, 900);
-  await click(page.getByRole('option', { name: /^Profile photo/ }), () => cropped(page, /saved as 400 × 400 · JPEG · /), 1900);
+  await click(page.getByRole('option', { name: /^Profile photo/ }), () => cropped(page, /saved as 400 × 400 · JPEG · /), 1700);
+
+  await click(page.getByRole('link', { name: 'Inspect' }), () => isReported(page, '6 images · 2 with a location'), 2600);
+  await click(page.getByRole('button', { name: 'Zoom in' }), async () => {}, 1000);
+  await click(choose(page, 'All'), async () => {
+    await page.locator('.remove-after').filter({ hasText: /^After this: (?:nothing|color profile)/ }).waitFor();
+  }, 1300);
 
   const download = page.waitForEvent('download');
   await click(page.locator('#download-all'), async () => {

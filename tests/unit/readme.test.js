@@ -69,6 +69,7 @@ test('the table of shortcuts has every one of the list in the app', () => {
   const actions = [...list.matchAll(/^ {4}\['([^']+)'/gm)].map(([, action]) => action);
   const tool = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'resize-tool.js'), 'utf8').match(/shortcuts: \[([^]*?)\n {4}\],/)[1];
   actions.push(...[...tool.matchAll(/^ {6}\['([^']+)'/gm)].map(([, action]) => action));
-  assert.ok(actions.length > 16);
+  actions.push(fs.readFileSync(path.join(ROOT, 'assets', 'js', 'inspect-tool.js'), 'utf8').match(/shortcuts: \[\['([^']+)'/)[1]);
+  assert.ok(actions.length > 17);
   for (const action of actions) assert.ok(readme.includes(`| ${action} |`), action);
 });
