@@ -109,6 +109,12 @@ main:focus {
 }
 
 /* ===== Buttons ===== */
+/* A picture, icon or word in a button may be replaced while the button is pressed. What
+ * was pressed is then gone, and there would be no click. So it is always the button. */
+button * {
+  pointer-events: none;
+}
+
 .button,
 .icon-button,
 .menu-item {

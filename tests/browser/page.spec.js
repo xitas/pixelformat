@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
-const { checkSizes } = require('./parts.js');
+const { checkSizes, parts, photos } = require('./parts.js');
 
 // Recording a trace fetches the blob: images from the page. The policy blocks that,
 // which would count as an error of the page.
@@ -114,6 +114,49 @@ test('fits a small phone, with targets large enough to touch', async ({ page }) 
   await page.getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByText('The app never uploads your images.')).toBeVisible();
   await checkSizes(page);
+});
+
+// Presses on what is inside a button, changes that as a slow image or a new result does,
+// and lets go. The click must still be the button's.
+test('takes a click on a button although what is in it was replaced meanwhile', async ({ page }) => {
+  const { add, choose, tiles, inState } = parts(page);
+  // [x, y] is the place in the button, from 0 to 1.
+  const press = async (target, x, y, replace) => {
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+    await page.mouse.down();
+    await replace();
+    await page.mouse.up();
+  };
+  const renew = (target) => () => target.evaluate((node) => node.replaceChildren(...[...node.children].map((each) => each.cloneNode(true))));
+
+  await page.goto('#inspect');
+  await add(...photos(3));
+  const isChosen = (at) => expect(tiles.nth(at)).toHaveAttribute('aria-current', 'true');
+  await expect(tiles.last().locator('img')).toBeVisible();
+  await isChosen(0);
+  // As where blob: addresses are refused: a canvas takes the place of the picture.
+  await press(tiles.last(), 0.5, 0.5, async () => {
+    await tiles.last().locator('img').dispatchEvent('error');
+    await expect(tiles.last().locator('canvas')).toBeVisible();
+  });
+  await isChosen(2);
+  await expect(page.locator('#tip')).toHaveText('3.jpg');
+  await expect(page.locator('#tip')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Resize & Crop' }).click();
+  await expect(inState('done').first()).toBeVisible();
+  await expect(tiles.nth(1).locator('img:visible, canvas:visible')).toHaveCount(1);
+  await press(tiles.nth(1), 0.5, 0.5, renew(tiles.nth(1)));
+  await isChosen(1);
+  await expect(inState('done')).toHaveCount(2);
+  await press(tiles.last(), 0.86, 0.86, renew(tiles.last())); // On its mark.
+  await isChosen(2);
+  await choose('Pixels');
+  const lock = page.getByRole('button', { name: 'Keep the shape' });
+  const was = await lock.getAttribute('aria-pressed');
+  await press(lock, 0.5, 0.5, renew(lock));
+  await expect(lock).toHaveAttribute('aria-pressed', was === 'true' ? 'false' : 'true');
 });
 
 test('does not run inside another page', async ({ page, baseURL }) => {
