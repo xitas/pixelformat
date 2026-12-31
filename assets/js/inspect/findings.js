@@ -22,7 +22,7 @@ const Findings = (() => {
   const WITH_ARTICLE = /^(?:United |Netherlands|Philippines|Bahamas|Gambia|Maldives|Czech Republic|Dominican Republic|Central African|Democratic Republic|Republic of|Vatican)|(?:Islands|Territory|Territories|Emirates|Lands)$/;
 
   const short = (text) => {
-    const line = String(text).replace(/\s+/g, ' ').trim();
+    const line = Labels.visible(String(text)).replace(/\s+/g, ' ').trim();
     const letters = [...line];
     return letters.length > MAX_VALUE ? `${letters.slice(0, MAX_VALUE).join('').trimEnd()}…` : line;
   };
@@ -40,7 +40,7 @@ const Findings = (() => {
   function location(gps, place) {
     const country = place?.country && `${WITH_ARTICLE.test(place.country.name) ? 'the ' : ''}${place.country.name}`;
     const where = country ? `${place.reason === 'near' ? 'Near' : 'In'} ${country}` : `At ${gps.coordinates}`;
-    return `${where}. Anyone with the file can find the exact spot.`;
+    return `${where}. Anyone with the file can look up the exact spot.`;
   }
 
   function names(report) {
@@ -102,17 +102,17 @@ const Findings = (() => {
     const device = camera(report);
     if (device.text) add('medium', 'camera', device.hasDevice ? (/saved with/i.test(device.text) ? 'Camera and software' : 'Camera') : 'Software', device.text);
     if (gps && !gps.coordinates) add('medium', 'gps', 'GPS data without a position', capital([gps.altitude, gps.direction && `direction ${gps.direction}`, gps.timestamp, gps.speed].filter(Boolean).join(', ') || 'It may tell where the photo was taken.'));
-    if (exif?.hasMakerNote) add('medium', 'maker-notes', 'Notes of the camera', 'Only programs of its maker can read them. They often have serial numbers.');
+    if (exif?.hasMakerNote) add('medium', 'maker-notes', 'Notes of the camera', 'This app can’t read them. They often have serial numbers.');
     const written = texts(report);
     if (written.length) add('medium', 'text', 'Comments and text', capital(some(written)));
     const pictures = (report.multiPicture ?? []).slice(1);
     if (pictures.length) add('medium', 'pictures', 'More pictures in the file', capital(some(pictures.map(({ type, size }) => `${type}, ${Labels.size(size)}`))));
     const { trailing = null, unknown = [] } = hidden ?? {};
     const isPadding = /padding/.test(trailing?.type);
-    if (trailing && !isPadding) add('medium', 'trailing', 'Data after the end of the picture', `${Labels.size(trailing.size)}, by its first bytes: ${trailing.type}. Programs that show the picture ignore it.`);
+    if (trailing && !isPadding) add('medium', 'trailing', 'Data after the end of the picture', `${Labels.size(trailing.size)}, by its first bytes: ${trailing.type}. Most programs that show the picture ignore it.`);
     if (unknown.length) add('medium', 'unknown', 'Unknown parts', `${some(unknown.map(({ name, size }) => `${short(name)}, ${Labels.size(size)}`))}. They can hold anything.`);
 
-    if (report.thumbnails.length && !isOther) add('info', 'same-preview', 'Small preview', thumbnails?.length && thumbnails.every(({ same }) => same) ? 'It shows the same as the picture.' : 'It could not be compared with the picture.');
+    if (report.thumbnails.length && !isOther) add('info', 'same-preview', 'Small preview', thumbnails?.length && thumbnails.every(({ same }) => same) ? 'It looks the same as the picture.' : 'It could not be compared with the picture.');
     const linked = tracks(report);
     if (linked) add('info', 'history', 'Unique IDs and history', linked);
     if (report.icc) add('info', 'profile', 'Color profile', report.icc.description ? `${capital(quoted(report.icc.description))}. It tells how to show the colors.` : 'It tells how to show the colors.');

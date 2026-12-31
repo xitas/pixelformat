@@ -374,7 +374,7 @@ const Isobmff = (function build() {
   }
 
   return {
-    MAX_DEPTH, MAX_BOXES, MAX_ITEMS, MAX_EXTENTS, MAX_PROPERTIES, MAX_REFERENCES, MAX_ITEM_BYTES, MAX_ITEM_HOPS, MAX_RANGES, BoxError,
+    MAX_DEPTH, MAX_BOXES, MAX_ITEMS, MAX_EXTENTS, MAX_ITEM_HOPS, BoxError,
     boxBudget, readBoxes, children, cursor, fullBox, readMeta, propertiesOf, refsFrom, refsTo, itemRanges, itemData,
     source: `const Isobmff = (${build})();`,
   };

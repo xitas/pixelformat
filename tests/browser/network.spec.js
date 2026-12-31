@@ -2,9 +2,12 @@
 
 // Records every request of a session that uses everything, with content that tries
 // to load something from elsewhere or to become part of the page.
+const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const { fixture, parts } = require('./parts.js');
-const { lake } = require('./inspect-files.js');
+const { exif, file, lake } = require('./inspect-files.js');
+const I = require('../unit/inspect/images.js');
+const rich = require('../unit/inspect/rich.js');
 const { chunk, png, picture } = require('../../tools/make-fixtures.js');
 
 const OUTSIDE = 'https://outside.example';
@@ -107,4 +110,67 @@ test('adding, converting, compressing, cropping, inspecting and downloading neve
     // Nothing is added to an address or sent along.
     expect([search, request.method(), request.postData()]).toEqual(['', 'GET', null]);
   }
+});
+
+test('markup, letters that can’t be seen and very long texts in names and tags are shown as text, and nothing leaves until the link of the map is clicked', async ({ page, context, baseURL }) => {
+  const outside = [];
+  context.on('request', (request) => !request.url().startsWith('blob:') && !request.url().startsWith(baseURL) && outside.push(request));
+  // Answered here, so that nothing is asked of the real one.
+  await context.route('https://www.openstreetmap.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Map</title>' }));
+  await page.goto('#inspect');
+  const { add, button, download, tiles } = parts(page);
+  const long = 'Long'.repeat(5000);
+  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:a="${OUTSIDE}/">
+    <dc:creator><rdf:Seq><rdf:li>Mira \u202egnp.exe</rdf:li><rdf:li>${long}</rdf:li></rdf:Seq></dc:creator><dc:title>&lt;script&gt;ran=1&lt;/script&gt;\u200b\u2060${long}</dc:title><a:${long}>javascript:ran=1</a:${long}></rdf:Description></rdf:RDF></x:xmpmeta>`;
+  const plain = rich.plain.png();
+  const texts = [I.P.itxt('XML:com.adobe.xmp', xmp), I.P.text(MARKUP.slice(0, 79), MARKUP), I.P.text('Comment', `=HYPERLINK("${OUTSIDE}")`), I.P.text('Author', '"><svg onload=ran=1>')];
+  await add(
+    file(`a\u202e${MARKUP}${'w'.repeat(150)}.png`, I.concat(plain.subarray(0, 33), ...texts, plain.subarray(33))),
+    file('place.jpg', I.injectJpeg(rich.plain.jpeg(), [I.J.exif(exif()), I.J.com(MARKUP)])),
+  );
+  await expect(page.locator('#image-name')).toHaveText(new RegExp(`^a_<img .*${'w'.repeat(150)}\\.png$`));
+  await expect(page.locator('[data-finding="names"]')).toContainText('Mira [U+202E]gnp.exe');
+  for (const summary of await page.locator('summary').all()) await summary.click();
+  const rows = page.locator('.entries .values > div');
+  await page.getByRole('searchbox').fill('ran=1');
+  await expect(rows).not.toHaveCount(0);
+  await expect(rows.filter({ hasText: '<script>ran=1</script>[2 invisible letters]Long' })).toHaveCount(1);
+  await page.getByRole('searchbox').fill('');
+  const isWide = () => page.evaluate(() => ['main', '.panel', 'body'].filter((name) => [...document.querySelectorAll(name)].some((node) => node.scrollWidth > node.clientWidth + 1)));
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width < 1000) await page.getByRole('tab', { name: 'Details' }).click();
+    expect(await isWide(), String(width)).toEqual([]);
+    if (width < 1000) await page.getByRole('tab', { name: 'Report' }).click();
+    expect(await isWide(), String(width)).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await button('Compare with…').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'place.jpg' }).click();
+  await expect(page.locator('.comparison')).toContainText('Mira [U+202E]gnp.exe');
+  expect(await isWide()).toEqual([]);
+  await button('Back to the report').click();
+  const saved = {};
+  for (const kind of ['JSON', 'CSV']) {
+    await button('Export').click();
+    const [each] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${kind}`) }).click()]);
+    expect(each.suggestedFilename()).not.toMatch(/[\u202e<>]/);
+    saved[kind] = fs.readFileSync(await each.path(), 'utf8');
+    expect(saved[kind]).not.toMatch(/[\u202e\u200b\u2060]/);
+  }
+  expect(JSON.stringify(JSON.parse(saved.JSON))).toContain('Mira \u202egnp.exe'); // It means the same.
+  const clean = await download('Download this image');
+  expect(clean.name).not.toMatch(/[\u202e<>]/);
+  for (const word of ['ran=1', 'Mira', 'LongLong', 'outside.example']) expect(clean.bytes.includes(word), word).toBe(false);
+
+  await tiles.nth(1).click();
+  const link = page.getByRole('link', { name: 'Open in OpenStreetMap' });
+  await link.hover();
+  await link.focus();
+  expect(outside.map((request) => request.url())).toEqual([]);
+  const [map] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await expect(map).toHaveTitle('Map');
+  expect(await map.evaluate(() => [window.opener, document.referrer])).toEqual([null, '']);
+  expect(outside.map((request) => [request.url(), request.method(), request.headers().referer])).toEqual([['https://www.openstreetmap.org/?mlat=46.6&mlon=7.9', 'GET', undefined]]);
+  expect(await page.evaluate(() => [typeof ran, document.querySelectorAll('img[onerror], svg[onload], main script').length])).toEqual(['undefined', 0]);
 });

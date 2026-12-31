@@ -156,7 +156,11 @@ const Shell = (() => {
           made.message = message;
           renderSoon();
         };
-        const slow = setTimeout(say, CALM_MS, `Loading ${tool.name}…`);
+        const slow = setTimeout(() => {
+          const text = `Loading ${tool.name}…`;
+          say(text);
+          if (session === made) Dom.announce(text);
+        }, CALM_MS);
         made.ready = Promise.resolve(tool.settingsPanel(host)).then((panel) => {
           made.panel = panel;
           output.setSettings(panel.settings);
@@ -230,6 +234,7 @@ const Shell = (() => {
       }
       if (session !== opened) return; // Another one was opened meanwhile.
       $('tool-settings').replaceChildren(opened.panel.node);
+      $('tool-settings').scrollTop = 0; // Not as far down as the one before.
       $('stage').replaceChildren(...(opened.panel.stage ? [opened.panel.stage] : []));
       $('panel').setAttribute('aria-label', `${opened.tool.name} settings`);
       $('panel').classList.toggle('has-tabs', Boolean(opened.panel.hasTabs));
@@ -278,8 +283,7 @@ const Shell = (() => {
     }
 
     function followAddress() {
-      const { id, missing } = Tools.resolve(window.location.hash, beginsWithLast ? Settings.get(LAST) : null);
-      if (missing) Dom.toast(missing.reason);
+      const id = Tools.resolve(window.location.hash, beginsWithLast ? Settings.get(LAST) : null);
       // Without a new step for the Back button.
       if (window.location.hash !== `#${id}`) window.location.replace(`#${id}`);
       // Opening the app is no use of a tool yet. Going to another one is.
@@ -288,13 +292,7 @@ const Shell = (() => {
     }
 
     function renderRow() {
-      $('tools').replaceChildren(...Tools.row().map(({ id, name, isReady, reason }) => {
-        if (isReady) return Dom.make('li', {}, Dom.make('a', { href: `#${id}`, class: 'tool', 'aria-current': session?.tool.id === id && 'page' }, name));
-        // Can be focused, to hear why it can't be used.
-        const button = Dom.make('button', { type: 'button', class: 'tool', 'aria-disabled': 'true', 'aria-label': `${name} soon. ${reason}`, 'data-tip': reason }, `${name} `, Dom.make('span', { class: 'soon' }, 'soon'));
-        button.addEventListener('click', () => Dom.toast(reason));
-        return Dom.make('li', { class: 'not-phone' }, button);
-      }));
+      $('tools').replaceChildren(...Tools.row().map(({ id, name }) => Dom.make('li', {}, Dom.make('a', { href: `#${id}`, class: 'tool', 'aria-current': session?.tool.id === id && 'page' }, name))));
     }
 
     // An image the tool can't take. Nothing is wrong with it, and trying again is of no

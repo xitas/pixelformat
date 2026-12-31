@@ -8,7 +8,7 @@
 //                               the one country within 25 km of a point in the
 //                               sea; else none (the sea, a border): never a guess
 //   viewBox(lon, lat, zoom)     the part of the map each zoom level shows
-//   formats: decimal degrees, degrees-minutes-seconds, geo: URI, OpenStreetMap link
+//   decimal(lat, lon), osmUrl(lat, lon)   the point as text, and its OpenStreetMap link
 //
 // Pure: data in, data out. No DOM, no network access, nothing is persisted.
 const Geo = (function build() {
@@ -176,27 +176,6 @@ const Geo = (function build() {
   // "48.858300, 2.294500": latitude first, as most maps take it.
   const decimal = (lat, lon) => `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
 
-  // 48° 51′ 29.88″ N
-  function dms(value, positive, negative) {
-    const abs = Math.abs(value);
-    let d = Math.floor(abs);
-    let m = Math.floor((abs - d) * 60);
-    let s = Math.round(((abs - d) * 60 - m) * 60 * 100) / 100;
-    if (s >= 60) {
-      s = 0;
-      m += 1;
-    }
-    if (m >= 60) {
-      m = 0;
-      d += 1;
-    }
-    return `${d}° ${m}′ ${s.toFixed(2)}″ ${value < 0 ? negative : positive}`;
-  }
-  const dmsPair = (lat, lon) => `${dms(lat, 'N', 'S')}, ${dms(lon, 'E', 'W')}`;
-
-  // RFC 5870: geo:lat,lon
-  const geoUri = (lat, lon) => `geo:${fixed(lat)},${fixed(lon)}`;
-
   // The OpenStreetMap page for the point, with a marker. Only ever opened by the user.
   const osmUrl = (lat, lon, zoom = 15) =>
     `https://www.openstreetmap.org/?mlat=${fixed(lat)}&mlon=${fixed(lon)}#map=${zoom}/${fixed(lat)}/${fixed(lon)}`;
@@ -208,8 +187,8 @@ const Geo = (function build() {
   }
 
   return {
-    BORDER_KM, DETAILED_BORDER_KM, NEAR_KM, ZOOMS, decodeWorld, normalizeLon, project, inRing, edgeDistanceKm, countryAt, pathData, viewBox, decimal, dms, dmsPair,
-    geoUri, osmUrl, directionDegrees,
+    BORDER_KM, DETAILED_BORDER_KM, NEAR_KM, ZOOMS, decodeWorld, normalizeLon, project, edgeDistanceKm, countryAt, pathData, viewBox, decimal,
+    osmUrl, directionDegrees,
     source: `const Geo = (${build})();`,
   };
 })();

@@ -216,7 +216,6 @@ const FileInfo = (function build() {
     analyze,
     detectFormat,
     PAUSE_EVERY,
-    SUPPORTED_FORMATS: Object.values(FORMATS).map((f) => f.name),
     source: `const FileInfo = (${build})();`,
   };
 })();

@@ -483,19 +483,6 @@ button.menu-item:hover {
   background: var(--chip-bg);
 }
 
-.tool[aria-disabled] {
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.soon {
-  padding: 0 0.375rem;
-  background: var(--chip-bg);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
 /* A tool whose code is on its way, or could not be loaded. */
 .load {
   flex-direction: column;

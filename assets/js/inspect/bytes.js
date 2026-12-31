@@ -199,8 +199,8 @@ const Bytes = (function build() {
   }
 
   return {
-    utf8, latin1, crc32, MAX_TEXT_LENGTH, MAX_INFLATED_BYTES, MAX_INFLATED_TOTAL, MAX_TEXT_ENTRIES, MAX_KEY_LENGTH,
-    MAX_LAYOUT_ENTRIES, ascii, decodeText, utf8Length, cleanText, truncate, round, fmtNum, fmtInt, first, num,
+    utf8, latin1, crc32, MAX_TEXT_LENGTH, MAX_INFLATED_BYTES, MAX_TEXT_ENTRIES,
+    ascii, decodeText, utf8Length, cleanText, truncate, round, fmtNum, fmtInt, first, num,
     str, pad2, indexOfByte, isPrintable, inflateBudget, inflate, addText, noteChunk, chunkLayout,
     source: `const Bytes = (${build})();`,
   };

@@ -1,6 +1,6 @@
 'use strict';
 
-// Runs analyze() in a worker with a time limit and a heap cap, and records
+// Runs a task of inspect-worker.js in a worker with a time limit and a heap cap, and records
 // how much memory the process gained. The worker's own limits don't cover
 // file buffers, so that gain is what catches copied or inflated data.
 const path = require('node:path');
@@ -8,16 +8,16 @@ const { Worker } = require('node:worker_threads');
 
 const ENTRY = path.join(__dirname, 'inspect-worker.js');
 
-function limitedWorker({ timeoutMs }) {
+function limitedWorker({ timeoutMs, heapMb = 256 }) {
   let worker = null;
   let id = 0;
   const start = () => {
-    worker = new Worker(ENTRY, { resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 } });
+    worker = new Worker(ENTRY, { resourceLimits: { maxOldGenerationSizeMb: heapMb, maxYoungGenerationSizeMb: 32 } });
   };
   start();
 
   // @returns {Promise<{ ok: boolean, error?: string, ms: number, gainedMb: number }>}
-  async function run(data) {
+  async function run(data, task = 'read') {
     const my = ++id;
     const copy = Uint8Array.from(data);
     const base = process.memoryUsage.rss();
@@ -36,7 +36,7 @@ function limitedWorker({ timeoutMs }) {
       const timer = setTimeout(() => done({ ok: false, error: `no result within ${timeoutMs} ms (hang?)`, dead: true }), timeoutMs);
       worker.on('message', onMessage);
       worker.on('error', onError);
-      worker.postMessage({ id: my, data: copy.buffer }, [copy.buffer]);
+      worker.postMessage({ id: my, task, data: copy.buffer }, [copy.buffer]);
     });
     clearInterval(sampler);
     if (result.dead) {

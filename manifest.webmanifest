@@ -2,7 +2,7 @@
   "id": "./",
   "name": "PixelStudio",
   "short_name": "PixelStudio",
-  "description": "Convert, compress, crop and resize images on your device. The app never uploads them.",
+  "description": "Convert, compress, crop and resize images on your device, and see and remove what photos reveal. The app never uploads them.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

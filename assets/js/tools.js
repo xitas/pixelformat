@@ -77,8 +77,6 @@
 //                      with the code "left-out" and the reason as its message.
 const Tools = (() => {
   const FIRST = 'convert';
-  // Those that are not there yet, in the order of the row.
-  const PLANNED = [['convert', 'Convert'], ['compress', 'Compress'], ['resize', 'Resize & Crop'], ['inspect', 'Inspect']];
   const NEEDED = { id: 'string', name: 'string', settingsPanel: 'function', process: 'function', describeResult: 'function' };
 
   const tools = new Map();
@@ -92,23 +90,14 @@ const Tools = (() => {
     for (const listener of listeners) listener();
   }
 
-  // What the row shows: [{ id, name, isReady, reason }].
-  function row() {
-    const known = PLANNED.map(([id, name]) => {
-      const isReady = tools.has(id);
-      return { id, name, isReady, reason: isReady ? null : `${name} is not available yet. It comes in a later version.` };
-    });
-    const others = [...tools.values()].filter(({ id }) => !PLANNED.some(([planned]) => planned === id));
-    return [...known, ...others.map(({ id, name }) => ({ id, name, isReady: true, reason: null }))];
-  }
+  // Their ids and names, in the order of the row.
+  const row = () => [...tools.values()].map(({ id, name }) => ({ id, name }));
 
-  // The tool of an address: { id, missing }. For any other address it is `last`, if
-  // there is such a tool, or else the first one, with the entry of the row in
-  // `missing` if one is planned there.
+  // The id of the tool at an address. For any other address it is `last`, if there is
+  // such a tool, or else the first one.
   function resolve(hash, last = null) {
     const id = hash.replace(/^#/, '');
-    if (tools.has(id)) return { id, missing: null };
-    return { id: tools.has(last) ? last : FIRST, missing: row().find((entry) => entry.id === id && !entry.isReady) ?? null };
+    return [id, last].find((each) => tools.has(each)) ?? FIRST;
   }
 
   return { register, row, resolve, get: (id) => tools.get(id) ?? null, onRegister: (listener) => void listeners.push(listener) };

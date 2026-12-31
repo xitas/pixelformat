@@ -10,6 +10,7 @@ const { execFileSync } = require('node:child_process');
 const { chromium } = require('@playwright/test');
 const { createServer, listen } = require('../../../tools/serve.js');
 const { grainyPicture } = require('../../browser/parts.js');
+const { lake } = require('../../browser/inspect-files.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const APP = ['index.html', 'manifest.webmanifest', 'sw.js', 'assets'];
@@ -23,10 +24,10 @@ function filesOf(tag) {
   }
 }
 
-for (const [version, missing] of [['1.0.0', 'Compress'], ['1.1.0', 'Resize & Crop']]) {
+for (const [version, missing] of [['1.0.0', 'Compress'], ['1.1.0', 'Resize & Crop'], ['1.2.0', 'Inspect']]) {
   const files = filesOf(`v${version}`);
   const skip = !files && `The tag v${version} is not in this copy of the repository`;
-  test(`an installed copy of ${version} updates, keeps its settings, and has three tools offline`, { timeout: 60_000, skip }, (t) => update(t, version, missing, files));
+  test(`an installed copy of ${version} updates, keeps its settings, and has all four tools offline`, { timeout: 60_000, skip }, (t) => update(t, version, missing, files));
 }
 
 async function update(t, version, missing, files) {
@@ -48,6 +49,7 @@ async function update(t, version, missing, files) {
   // As in a window of the installed app.
   await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   const page = await context.newPage();
+  const photo = await lake(page); // Drawn by the browser.
   page.setDefaultTimeout(10_000);
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -71,13 +73,22 @@ async function update(t, version, missing, files) {
     await result(/^(PNG|Already small)(?!.*colors)/);
     await page.getByRole('link', { name: 'Convert' }).click();
   }
+  const hasResize = hasCompress && missing !== 'Resize & Crop';
+  const square = page.locator('label', { has: page.getByRole('radio', { name: '1:1' }) });
+  const line = page.locator('.crop-line');
+  if (hasResize) {
+    await page.getByRole('link', { name: 'Resize & Crop' }).click();
+    await square.click();
+    await line.filter({ hasText: /^Crop (\d+) × \1,/ }).waitFor();
+    await page.getByRole('link', { name: 'Convert' }).click();
+  }
 
   for (const name of APP) fs.cpSync(path.join(ROOT, name), path.join(site, name), { recursive: true });
   await page.goto(url);
   await page.locator('#update-bar').waitFor();
   assert.ok(await isMissing(), 'the old version runs until Reload');
   await page.getByRole('button', { name: 'Reload' }).click();
-  await page.getByRole('link', { name: 'Resize & Crop' }).waitFor();
+  await page.getByRole('link', { name: 'Inspect' }).waitFor();
   assert.equal(new URL(page.url()).hash, '#convert');
 
   await page.waitForFunction(async () => (await caches.keys()).length === 1);
@@ -92,14 +103,25 @@ async function update(t, version, missing, files) {
   await page.getByRole('link', { name: 'Compress' }).click();
   await result(hasCompress ? /^(PNG|Already small)(?!.*colors)/ : /^PNG · .* colors$/);
   await page.getByRole('link', { name: 'Resize & Crop' }).click();
-  await page.locator('label', { has: page.getByRole('radio', { name: '1:1' }) }).click();
-  await page.locator('.crop-line').filter({ hasText: /^Crop (\d+) × \1, saved as .* PNG · .*KB/ }).waitFor();
+  if (!hasResize) await square.click();
+  await line.filter({ hasText: /^Crop (\d+) × \1, saved as .* PNG · .*KB/ }).waitFor();
   // Closed and opened again.
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto('about:blank');
   await page.goto(url);
   assert.equal(new URL(page.url()).hash, '#resize');
   await add();
-  await page.locator('.crop-line').filter({ hasText: / PNG · / }).waitFor();
+  await line.filter({ hasText: / PNG · / }).waitFor();
+  // Its code, its style and the map were never loaded before.
+  await page.getByRole('link', { name: 'Inspect' }).click();
+  await page.locator('#files').setInputFiles(photo);
+  await page.locator('#strip .thumb').last().click();
+  await page.locator('.map-place').filter({ hasText: /^Switzerland/ }).waitFor();
+  assert.ok(await page.locator('.map-picture path').count() > 100, 'the countries are drawn');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download this image' }).click()]);
+  assert.equal(file.suggestedFilename(), 'mountain-lake-clean.jpg');
+  await page.goto('about:blank');
+  await page.goto(url);
+  assert.equal(new URL(page.url()).hash, '#inspect');
   assert.deepEqual(problems, []);
 }

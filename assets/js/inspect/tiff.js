@@ -188,7 +188,7 @@ const Tiff = (function build() {
   }
 
   return {
-    TYPE_SIZES, RAW_TAGS, MAX_THUMBNAIL_BYTES, MAX_IFD_ENTRIES, MAX_ARRAY_VALUES, MAX_DIRECTORIES, VALUE_BUDGET_FACTOR, VALUE_BUDGET_SLACK, getTag, parseTiff, tiffFromBytes,
+    TYPE_SIZES, MAX_THUMBNAIL_BYTES, MAX_IFD_ENTRIES, MAX_ARRAY_VALUES, MAX_DIRECTORIES, getTag, parseTiff, tiffFromBytes,
     source: `const Tiff = (${build})();`,
   };
 })();

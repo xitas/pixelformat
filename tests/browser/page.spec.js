@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
-const { checkSizes, parts, photos } = require('./parts.js');
+const { checkSizes, fixture, parts, photos } = require('./parts.js');
 
 // Recording a trace fetches the blob: images from the page. The policy blocks that,
 // which would count as an error of the page.
@@ -157,6 +157,19 @@ test('takes a click on a button although what is in it was replaced meanwhile', 
   const was = await lock.getAttribute('aria-pressed');
   await press(lock, 0.5, 0.5, renew(lock));
   await expect(lock).toHaveAttribute('aria-pressed', was === 'true' ? 'false' : 'true');
+});
+
+test('shows the settings of each tool from their beginning', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('#resize');
+  await parts(page).add(fixture('photo.jpg'));
+  await expect(page.locator('.crop-line')).toHaveText(/^Crop/);
+  const panel = page.locator('#tool-settings');
+  await panel.evaluate((node) => (node.scrollTop = 200));
+  expect(await panel.evaluate((node) => node.scrollTop)).toBeGreaterThan(50);
+  await page.getByRole('link', { name: 'Inspect' }).click();
+  await expect(page.getByRole('radio', { name: 'Personal', exact: true })).toBeChecked();
+  expect(await panel.evaluate((node) => node.scrollTop)).toBe(0);
 });
 
 test('does not run inside another page', async ({ page, baseURL }) => {

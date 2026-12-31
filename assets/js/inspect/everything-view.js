@@ -45,16 +45,19 @@ const EverythingView = (() => {
     let shown = 0;
     let last = null; // { place, node } of the rows that were added last.
 
-    function row({ name, value }) {
-      const text = make('span', {}, value.length > LONG ? `${value.slice(0, LONG)}…` : value);
+    // What is copied is as it is in the file.
+    function row({ name: own, value }) {
+      const name = Labels.visible(own);
+      const seen = Labels.visible(value);
+      const text = make('span', {}, seen.length > LONG ? `${seen.slice(0, LONG)}…` : seen);
       const copy = make('button', { type: 'button', class: 'button small', 'aria-label': `Copy ${name}` }, 'Copy');
       copy.addEventListener('click', () => onCopy(value));
       const cell = make('dd', {}, text, copy);
-      if (value.length > LONG) {
+      if (seen.length > LONG) {
         const all = make('button', { type: 'button', class: 'button small', 'aria-expanded': 'false', 'aria-label': `Show all of ${name}` }, 'Show all');
         all.addEventListener('click', () => {
           const isOpen = all.getAttribute('aria-expanded') !== 'true';
-          Dom.setText(text, isOpen ? value : `${value.slice(0, LONG)}…`);
+          Dom.setText(text, isOpen ? seen : `${seen.slice(0, LONG)}…`);
           Dom.setText(all, isOpen ? 'Show less' : 'Show all');
           all.setAttribute('aria-expanded', String(isOpen));
         });
@@ -87,7 +90,7 @@ const EverythingView = (() => {
       addRows();
       inside.hidden = !pictures.length || Boolean(field.value.trim());
       const all = Labels.count(total, 'entry', 'entries');
-      Dom.setText(status, !total ? 'This file has nothing besides the picture.' : found.length === total ? `${all}${more ? `. ${more.toLocaleString('en')} more are not listed` : ''}` : `${found.length} of ${all}`);
+      Dom.setText(status, !total ? 'Nothing was found besides the picture.' : found.length === total ? `${all}${more ? `. ${more.toLocaleString('en')} more are not listed` : ''}` : `${found.length} of ${all}`);
     }
 
     function pictureRow({ place, name, size, mime, blob }) {

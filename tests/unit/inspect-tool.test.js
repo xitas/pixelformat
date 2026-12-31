@@ -7,20 +7,6 @@ const path = require('node:path');
 const { ROOT, FILES, READING, REPORT, loadScripts } = require('./helpers.js');
 
 const BASE = ['SvgFile', 'Formats', 'Metadata', 'Labels', 'Tools'];
-const at = (address) => {
-  const { protocol, hostname } = new URL(address);
-  return { protocol, hostname };
-};
-
-test('Inspect is offered on this computer only, until it is released', () => {
-  const load = (address) => loadScripts([...BASE, 'InspectTool'], { window: { location: at(address) } });
-  const isReady = (address) => load(address).Tools.row().find(({ id }) => id === 'inspect').isReady;
-  for (const address of ['http://localhost:8617/pixelstudio/', 'http://127.0.0.1:8618/', 'file:///C:/pixelstudio/index.html']) assert.equal(isReady(address), true, address);
-  for (const address of ['https://xitas.github.io/pixelstudio/', 'http://localhost.example/', 'https://127.0.0.1.example/', 'http://192.168.1.7:8617/']) assert.equal(isReady(address), false, address);
-  const { InspectTool } = loadScripts([...BASE, 'InspectTool']);
-  assert.equal(InspectTool.isOffered(undefined), false);
-});
-
 test('it loads its code in the order it is needed, and all of it is kept offline', () => {
   const { InspectTool, SwCore } = loadScripts([...BASE, 'InspectTool', 'SwCore']);
   const addresses = [...READING, ...REPORT].map((name) => `assets/js/${FILES[name]}`);

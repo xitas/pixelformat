@@ -16,27 +16,22 @@ const dummy = (id = 'echo') => ({
 test('each tool has an address, and all others lead to the first tool', () => {
   const { Tools } = load();
   for (const id of ['convert', 'compress']) Tools.register(dummy(id));
-  assert.deepEqual(Tools.resolve('#compress'), { id: 'compress', missing: null });
-  for (const hash of ['', '#', '#convert', '#nothing', '#Convert', '#constructor']) assert.deepEqual(Tools.resolve(hash), { id: 'convert', missing: null }, hash);
-  const { id, missing } = Tools.resolve('#resize');
-  assert.deepEqual([id, missing.name], ['convert', 'Resize & Crop']);
+  assert.equal(Tools.resolve('#compress'), 'compress');
+  for (const hash of ['', '#', '#convert', '#nothing', '#Convert', '#constructor']) assert.equal(Tools.resolve(hash), 'convert', hash);
 });
 
 test('an address without a tool can lead to the one used last', () => {
   const { Tools } = load();
   for (const id of ['convert', 'compress']) Tools.register(dummy(id));
-  for (const hash of ['', '#', '#nothing', '#resize']) assert.equal(Tools.resolve(hash, 'compress').id, 'compress', hash);
-  assert.equal(Tools.resolve('#convert', 'compress').id, 'convert');
+  for (const hash of ['', '#', '#nothing', '#resize']) assert.equal(Tools.resolve(hash, 'compress'), 'compress', hash);
+  assert.equal(Tools.resolve('#convert', 'compress'), 'convert');
   // What is saved can be damaged, or from a version with other tools.
-  for (const last of [null, 'resize', 'constructor', '', 7, {}, ['compress']]) assert.equal(Tools.resolve('', last).id, 'convert', JSON.stringify(last));
+  for (const last of [null, 'resize', 'constructor', '', 7, {}, ['compress']]) assert.equal(Tools.resolve('', last), 'convert', JSON.stringify(last));
 });
 
-test('the row has the planned tools, with a reason for those that are not there', () => {
-  const { Tools } = load();
-  Tools.register(dummy('convert'));
-  assert.deepEqual(Tools.row().map(({ id, isReady }) => [id, isReady]), [['convert', true], ['compress', false], ['resize', false], ['inspect', false]]);
-  for (const { isReady, reason } of Tools.row()) assert.equal(reason === null, isReady);
-  assert.match(Tools.row()[1].reason, /^Compress is not available yet/);
+test('the row has the tools in the order of their scripts', () => {
+  const { Tools } = loadScripts(['SvgFile', 'Formats', 'Labels', 'Names', 'Metadata', 'Tools', 'ToolParts', 'OwnChoices', 'Steps', 'Crop', 'ResizeChoices', 'ConvertTool', 'CompressTool', 'ResizeTool', 'InspectTool']);
+  assert.deepEqual(Tools.row().map(({ name }) => name), ['Convert', 'Compress', 'Resize & Crop', 'Inspect']);
 });
 
 test('refuses tools that lack a part or take the id of another', () => {
@@ -54,8 +49,8 @@ test('a new tool works with the shared parts as they are', async () => {
   Tools.onRegister(() => told++);
   Tools.register(dummy());
   assert.equal(told, 1);
-  assert.deepEqual(Tools.row().at(-1), { id: 'echo', name: 'Echo', isReady: true, reason: null });
-  const tool = Tools.get(Tools.resolve('#echo').id);
+  assert.deepEqual(Tools.row().at(-1), { id: 'echo', name: 'Echo' });
+  const tool = Tools.get(Tools.resolve('#echo'));
 
   const images = Images.create();
   images.add([{ file: new File(['ab'], 'a.txt'), folder: 'notes' }, { file: new File(['abc'], 'b.txt') }]);

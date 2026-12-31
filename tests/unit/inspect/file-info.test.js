@@ -12,10 +12,6 @@ const analyze = (u8) => MD.analyze(buf(I.bytes(u8)));
 const enc = (r) => Object.fromEntries(r.encoding);
 
 describe('analyze: public API', () => {
-  it('lists the supported formats', () => {
-    assert.deepEqual(MD.SUPPORTED_FORMATS, ['JPEG', 'PNG', 'GIF', 'WebP', 'TIFF', 'HEIC', 'AVIF']);
-  });
-
   it('names unsupported formats it recognizes', async () => {
     const cases = [
       [I.concat([0, 0, 0, 24], 'ftypisom', [0, 0, 0, 0]), 'Video and other MP4-type'],

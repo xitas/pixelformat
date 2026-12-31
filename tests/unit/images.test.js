@@ -28,6 +28,13 @@ test('chooses the first image, and the next one in the place of a removed one', 
   assert.deepEqual([images.chosen(), names(images)], [null, []]);
 });
 
+test('shows no name backwards or on two lines', () => {
+  const images = Images.create();
+  images.add([{ file: new File(['x'], 'photo\u202egnp.exe\n.png'), folder: 'a\u2066b' }, item('ملف.png'), item('')]);
+  assert.deepEqual(names(images), ['photo_gnp.exe_.png', 'ملف.png', 'image']);
+  assert.equal(images.all()[0].folder, 'a_b');
+});
+
 test('brings removed images back, in order and with the choice', () => {
   const images = Images.create();
   images.add(['a', 'b', 'c'].map(item));

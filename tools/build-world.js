@@ -112,4 +112,4 @@ if (require.main === module) {
   console.log(`${out}: ${fs.statSync(out).size} bytes`);
 }
 
-module.exports = { build, ringData, countriesOf, missingCodes, SCALE, DETAILED_SCALE, TINY_SCALE, TINY };
+module.exports = { build, ringData, countriesOf, DETAILED_SCALE, TINY_SCALE };

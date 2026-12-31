@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test, expect } = require('@playwright/test');
-const { asPublicSite, checkSizes, fixture, parts, watch } = require('./parts.js');
+const { checkSizes, fixture, parts, watch } = require('./parts.js');
 const { drawn, exif, heic, lake, plain } = require('./inspect-files.js');
 const I = require('../unit/inspect/images.js');
 const rich = require('../unit/inspect/rich.js');
@@ -52,7 +52,7 @@ test('shows all that a photo reveals: picture, map, findings and details', async
     await expect(page.getByRole('heading', { name: 'What this photo reveals' })).toBeVisible();
     await expect(counts).toHaveText('3 High, 2 Medium');
     await expect(findings.locator('strong')).toHaveText([/^Location$/, 'Names and serial numbers', 'An older version of the picture', 'Date and time', 'Camera and software', ...(browserName === 'chromium' ? ['Color profile'] : [])]);
-    await expect(findings.first()).toHaveText('HighLocationIn Switzerland. Anyone with the file can find the exact spot.');
+    await expect(findings.first()).toHaveText('HighLocationIn Switzerland. Anyone with the file can look up the exact spot.');
     await expect(findings.nth(1)).toContainText('Owner “Sam Sample”, camera LX-000000');
     await expect(findings.nth(4)).toContainText('Lumen X100, saved with Example Editor 1.0');
     await expect(totals).toHaveText('2 images · 1 with a location');
@@ -61,7 +61,7 @@ test('shows all that a photo reveals: picture, map, findings and details', async
     await expect(tiles.nth(1).locator('.thumb-badge svg')).toHaveCount(0);
     // What no image has is still in the panel, but quiet.
     const none = page.getByRole('checkbox', { name: 'Data after the end' });
-    await expect(none).toHaveAccessibleDescription('Medium In none of the images');
+    await expect(none).toHaveAccessibleDescription('Medium Found in none of the images');
     await expect(page.locator('.remove-row.is-quiet').filter({ has: none })).toHaveCount(1);
     // Once, and only of the chosen image.
     expect(await page.evaluate(() => said)).toEqual(['2 images added.', '3 high, 2 medium findings']);
@@ -167,7 +167,7 @@ test('reports on files that the browser can’t show, and on damaged ones', asyn
   const photo = await lake(page);
   await add(heic(), { ...photo, name: 'cut.jpg', buffer: photo.buffer.subarray(0, 6000) }, { name: 'notes.txt', mimeType: '', buffer: Buffer.from('Not an image') }, { name: 'old.bmp', mimeType: '', buffer: Buffer.concat([Buffer.from('BM'), Buffer.alloc(60)]) });
   await expect(counts).toHaveText(/^2 High/);
-  await expect(picture).toHaveText('This browser can’t show HEIC pictures. The report is complete without it.');
+  await expect(picture).toHaveText('This browser can’t show HEIC pictures. The report doesn’t need it.');
   await expect(findings.first()).toContainText('In Switzerland.');
   await expect(map).toBeVisible();
   await page.locator('summary', { hasText: 'Why' }).click();
@@ -248,7 +248,22 @@ test('says what could not be loaded, and tries again', async ({ page }) => {
   await expect(map.locator('.map-place')).toHaveText(/^Switzerland/);
 });
 
-test('works opened from a file on disk, and is still to come at any other address', async ({ page, baseURL }) => {
+test('says so when loading its code takes a while', async ({ page }) => {
+  await page.goto('');
+  await expect(page.locator('#can-open')).toContainText('PNG');
+  let answer;
+  const isAnswered = new Promise((resolve) => (answer = resolve));
+  await page.route(/iptc\.js/, async (route) => { await isAnswered; await route.continue(); });
+  await own(page).tool('Inspect').click();
+  await expect(page.locator('#load-text')).toHaveText('Loading Inspect…');
+  await expect(page.locator('#announce')).toHaveText('Loading Inspect…');
+  await expect(page.locator('#load-again')).toBeHidden();
+  answer();
+  await expect(page.locator('#can-open')).toContainText('HEIC');
+  await expect(page.locator('#load')).toBeHidden();
+});
+
+test('works opened from a file on disk', async ({ page }) => {
   const problems = watch(page);
   await page.goto(`${FILE_URL}#inspect`);
   const { add, counts, map, findings } = own(page);
@@ -257,16 +272,6 @@ test('works opened from a file on disk, and is still to come at any other addres
   await expect(findings.first()).toContainText('In Switzerland.');
   await expect(map).toBeVisible();
   expect(problems).toEqual([]);
-
-  await page.goto(`${await asPublicSite(page, baseURL)}#inspect`);
-  const soon = page.getByRole('button', { name: /^Inspect soon\. Inspect is not available yet/ });
-  await expect(soon).toBeVisible();
-  await expect(page.locator('#toast')).toHaveText('Inspect is not available yet. It comes in a later version.');
-  await expect(page).toHaveURL(/#convert$/);
-  await page.locator('#tools a').last().focus();
-  await page.keyboard.press('Tab');
-  await expect(soon).toBeFocused();
-  await expect(page.locator('#tip')).toHaveText(/^Inspect is not available yet/);
 });
 
 test('removes details from one image and from many of several formats', async ({ page }) => {
@@ -329,7 +334,7 @@ test('removes details from one image and from many of several formats', async ({
     await own(page).tool('Inspect').click();
     await tiles.nth(6).click();
     await expect(page.locator('.nothing')).toBeVisible();
-    await expect(box('Names and serial numbers')).toHaveAccessibleDescription('High Not in this image');
+    await expect(box('Names and serial numbers')).toHaveAccessibleDescription('High Not found in this image');
   });
 
   await test.step('all in a ZIP file, with their names, and without the others', async () => {

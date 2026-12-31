@@ -11,6 +11,7 @@ const { corpus } = require('../unit/inspect/corpus.js');
 const { limitedWorker } = require('./limited-worker.js');
 const HF = require('../unit/inspect/heif.js');
 const R = require('../unit/inspect/real.js');
+const X = require('../unit/inspect/rich.js');
 
 const { T, J, P, W } = I;
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
@@ -98,6 +99,45 @@ describe('crafted files', () => {
       t.diagnostic(`${Math.round(result.ms)} ms, ${result.gainedMb} MB`);
       assert.ok(result.ok, result.error);
       assert.ok(result.gainedMb < limitMb, `gained ${result.gainedMb} MB`);
+    });
+  }
+});
+
+// What takes more than reading: every entry is listed, and removed in three ways, with
+// all checks of the new file.
+const xmp = (inside) => P.itxt('XML:com.adobe.xmp', `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/">${inside}</rdf:Description></rdf:RDF></x:xmpmeta>`);
+const intoPng = (...chunks) => {
+  const png = X.plain.png();
+  return I.concat(png.subarray(0, 33), ...chunks, png.subarray(33));
+};
+const intoJpeg = (...segments) => I.injectJpeg(X.plain.jpeg(), segments);
+const nested = (depth) => {
+  let photo = X.smallJpeg(['names']);
+  for (let i = 0; i < depth; i++) photo = intoJpeg(J.exif(I.tiff({ ifd0: [{ tag: 0x013b, type: T.ASCII, value: 'Q' }], thumbnail: photo })));
+  return photo;
+};
+const LISTED = [
+  ['20,000 names and 3,000 long texts', () => intoPng(xmp(`<dc:creator><rdf:Bag>${Array.from({ length: 20000 }, (_, i) => `<rdf:li>Name number ${i} is quite long</rdf:li>`).join('')}</rdf:Bag></dc:creator>`), ...Array.from({ length: 3000 }, (_, i) => P.text(`Software${i}`, 'b'.repeat(1000))))],
+  ['100,000 tiny texts', () => intoPng(repeat(P.text('Software', 'v'), 100000))],
+  ['XMP nested a million times', () => intoPng(P.itxt('XML:com.adobe.xmp', '<a>'.repeat(1000000)))],
+  ['XMP with 90,000 titles', () => intoPng(xmp('<dc:title>a</dc:title>'.repeat(90000)))],
+  ['XMP of names in names in names', () => intoPng(xmp(`${'<dc:a xmlns:q="u">'.repeat(50)}${'<z:b/>'.repeat(3000)}${'</dc:a>'.repeat(50)}`.repeat(50)))],
+  ['EXIF that refers to itself', () => intoJpeg(J.exif(Uint8Array.from([0x49, 0x49, 42, 0, 8, 0, 0, 0, 2, 0, 0x69, 0x87, 4, 0, 1, 0, 0, 0, 8, 0, 0, 0, 0x25, 0x88, 4, 0, 1, 0, 0, 0, 8, 0, 0, 0, 8, 0, 0, 0])))],
+  ['a preview in a preview, nine deep', () => nested(9)],
+  ['a list of 1,000 pictures', () => intoJpeg(J.mpfIndex(Array.from({ length: 1000 }, () => [0, 100, 8])))],
+  ['a million comments', () => intoJpeg(repeat(J.com('x'), 1000000))],
+  ['8,000 pictures after the end', () => I.concat(X.plain.jpeg(), repeat(X.smallJpeg(['names', 'location']), 8000))],
+  ['300 zip bombs', () => intoPng(repeat(P.ztxt('k', 'a'.repeat(8 * MB)), 300))],
+];
+
+describe('crafted files, listed and cleaned', { concurrency: 3 }, () => {
+  for (const [name, make] of LISTED) {
+    it(`${name}: finishes within 20 s`, { timeout: 60000 }, async (t) => {
+      const worker = limitedWorker({ timeoutMs: 20000, heapMb: 1024 });
+      const result = await worker.run(make(), 'remove');
+      await worker.stop();
+      t.diagnostic(`${Math.round(result.ms)} ms`);
+      assert.ok(result.ok, result.error);
     });
   }
 });

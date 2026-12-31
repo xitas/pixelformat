@@ -58,8 +58,8 @@ const CompareView = (() => {
         if (part !== last) lines.push(make('tr', { role: 'row', class: 'comparison-part' }, make('th', { colspan: 3, scope: 'colgroup', role: 'columnheader' }, part)));
         last = part;
         // On phones, where the head can't be seen, each value has the name of its file.
-        lines.push(make('tr', { role: 'row', class: differs && all.checked ? 'is-different' : null }, make('th', { scope: 'row', role: 'rowheader' }, name, ...(differs && all.checked ? [make('span', { class: 'note' }, ' differs')] : [])),
-          ...values.map((value, i) => make('td', { role: 'cell' }, make('span', { class: 'phone-only note small', 'aria-hidden': 'true' }, names[i]), make('span', { class: value === null ? 'note' : null }, value ?? 'not there')))));
+        lines.push(make('tr', { role: 'row', class: differs && all.checked ? 'is-different' : null }, make('th', { scope: 'row', role: 'rowheader' }, Labels.visible(name), ...(differs && all.checked ? [make('span', { class: 'note' }, ' differs')] : [])),
+          ...values.map((value, i) => make('td', { role: 'cell' }, make('span', { class: 'phone-only note small', 'aria-hidden': 'true' }, names[i]), make('span', { class: value === null ? 'note' : null }, value === null ? 'not there' : Labels.visible(value))))));
       }
       body.replaceChildren(...lines);
       further.hidden = wanted.length <= count;

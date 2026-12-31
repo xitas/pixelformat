@@ -19,6 +19,8 @@ const HiddenData = (function build() {
   const MAX_UNKNOWN_KINDS = 50;
   const MAX_STEPS = 10000000; // segments, chunks or blocks: far more than any real file
   const SNIFF_BYTES = 512;
+  const ZEROS = 'zero bytes (padding)';
+  const CHUNK = 4 * 1024 * 1024; // Read at a time, to see whether there are only zeros.
 
   // Everything the PNG, WebP and GIF formats define, read or not.
   const PNG_KNOWN = new Set([
@@ -43,7 +45,7 @@ const HiddenData = (function build() {
     if (text.startsWith('7z\xbc\xaf')) return '7-Zip archive';
     if (text.startsWith('Rar!')) return 'RAR archive';
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) return 'gzip data';
-    if (bytes.every((b) => b === 0)) return 'zero bytes (padding)';
+    if (bytes.every((b) => b === 0)) return ZEROS;
     let printable = 0;
     for (const b of bytes) if (b === 9 || b === 10 || b === 13 || (b >= 0x20 && b !== 0x7f)) printable++;
     return printable >= bytes.length * 0.95 ? 'text' : 'unknown data';
@@ -256,6 +258,17 @@ const HiddenData = (function build() {
     return { end: null };
   }
 
+  // Zeros at the start say nothing of what comes after them.
+  async function typeOf(src, blob, from) {
+    const type = sniff(await bytesAt(src, from, Math.min(SNIFF_BYTES, src.size - from)));
+    if (type !== ZEROS) return type;
+    for (let at = from + SNIFF_BYTES; at < src.size; at += CHUNK) {
+      const bytes = new Uint8Array(await blob.slice(at, at + CHUNK).arrayBuffer());
+      if (bytes.some((byte) => byte !== 0)) return 'zero bytes, and other data after them';
+    }
+    return type;
+  }
+
   const SCANNERS = { jpeg: scanJpeg, png: scanPng, webp: scanWebp, gif: scanGif, heic: scanHeif, avif: scanHeif };
 
   // Look through a whole Blob or File.
@@ -270,13 +283,13 @@ const HiddenData = (function build() {
     const { end } = scan ? await scan(src, unknown) : { end: null };
     let trailing = null;
     if (end !== null && end < src.size) {
-      trailing = { offset: end, size: src.size - end, type: sniff(await bytesAt(src, end, Math.min(SNIFF_BYTES, src.size - end))) };
+      trailing = { offset: end, size: src.size - end, type: await typeOf(src, blob, end) };
     }
     return { end, trailing, unknown: unknown.list() };
   }
 
   return {
-    PNG_KNOWN, WEBP_KNOWN, GIF_APPS, HEIF_KNOWN, sniff, appSegment, scanHidden,
+    PNG_KNOWN, WEBP_KNOWN, GIF_APPS, sniff, appSegment, scanHidden,
     source: `const HiddenData = (${build})();`,
   };
 })();

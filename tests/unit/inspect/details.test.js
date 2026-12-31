@@ -51,6 +51,15 @@ describe('exporting', () => {
     assert.deepEqual([null, undefined, -33.5, 0].map(PhotoExport.cell), ['', '', '-33.5', '0'], 'numbers are none');
   });
 
+  it('shows letters that can’t be seen by their numbers, in both kinds of files', async () => {
+    assert.equal(PhotoExport.cell('a\u202eb'), 'a[U+202E]b');
+    assert.equal(PhotoExport.cell('\u200b=1+1'), '[U+200B]=1+1');
+    const { image, result } = await photo();
+    const text = PhotoExport.json({ ...image, name: 'a\u202eb\u{e0041}.jpg' }, result, {});
+    assert.ok(text.includes('a\\u202eb\\udb40\\udc41.jpg'));
+    assert.ok(JSON.stringify(JSON.parse(text)).includes('a\u202eb\u{e0041}.jpg'), 'it means the same');
+  });
+
   it('writes one row for each image, also for one that can’t be read', async () => {
     const one = await photo('=cmd|x.jpg');
     const csv = PhotoExport.csv([one, { image: { name: 'notes.txt', folder: 'old', size: 5 }, result: null, error: { message: 'No image, sorry.' } }]);
@@ -90,7 +99,7 @@ describe('the choice of what goes', () => {
     assert.equal(RemovePanel.stays(['location', 'names', 'camera'], personal), 'After this: camera and software stay.');
     assert.equal(RemovePanel.stays(Groups.KEYS, personal), 'After this: camera and software, and color profile stay.');
     assert.equal(RemovePanel.stays(Groups.KEYS, all), 'After this: color profile stays.');
-    assert.equal(RemovePanel.stays(['location'], all), 'After this: nothing of these kinds stays.');
+    assert.equal(RemovePanel.stays(['location'], all), 'After this: nothing that was found of these kinds stays.');
     assert.equal(RemovePanel.stays([], []), 'None of these kinds was found in this image.');
   });
 

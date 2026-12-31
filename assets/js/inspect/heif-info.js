@@ -313,7 +313,7 @@ const HeifInfo = (function build() {
   }
 
   return {
-    HEIC_BRANDS, AVIF_BRANDS, CODECS, DERIVED, ROTATIONS, MIRRORS, brandsOf, heifKind, readProperties, auxKind, standaloneFile,
+    heifKind, readProperties, auxKind,
     parse: parseHeif,
     source: `const HeifInfo = (${build})();`,
   };

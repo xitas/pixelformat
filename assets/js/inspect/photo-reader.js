@@ -40,7 +40,7 @@ const PhotoReader = (function build() {
   }
 
   function lookAtPicture(scope, file, report, side) {
-    if (!Previews.canSampleBlob(scope) || !(side || report.thumbnails.length)) return { compared: [], copy: null };
+    if (!Previews.canLook(scope) || !(side || report.thumbnails.length)) return { compared: [], copy: null };
     const orientation = TURNED.includes(report.kind) ? report.exif?.orientation ?? 1 : 1;
     return Previews.lookAt(scope, file, report.thumbnails, { side, orientation });
   }
@@ -63,7 +63,7 @@ const PhotoReader = (function build() {
     if (pause) await pause();
     const { compared, copy } = await lookAtPicture(scope, file, report, side);
     const previews = report.thumbnails.map(({ source, bytes, mime }, i) => ({ source, same: compared[i]?.same ?? null, blob: new Blob([bytes], { type: mime ?? 'image/jpeg' }) }));
-    return { report: { ...report, thumbnails: previews.map(({ source }) => ({ source })) }, hidden, parts, previews, thumbnail: copy, isLookedAt: Previews.canSampleBlob(scope), groups, bytesRead };
+    return { report: { ...report, thumbnails: previews.map(({ source }) => ({ source })) }, hidden, parts, previews, thumbnail: copy, isLookedAt: Previews.canLook(scope), groups, bytesRead };
   }
 
   // By both readers.

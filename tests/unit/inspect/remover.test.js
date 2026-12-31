@@ -290,3 +290,13 @@ it('names what goes along although it was not chosen', async () => {
   assert.deepEqual((await Remover.remove(X.make('png', { places: ['text'], groups: ['names'] }), ['names'])).also, []);
   assert.ok(P);
 });
+
+it('offers no file when there are more names than can be looked for', async () => {
+  const names = Array.from({ length: 20000 }, (_, i) => `<rdf:li>Name number ${i} is quite long</rdf:li>`).join('');
+  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator><rdf:Bag>${names}</rdf:Bag></dc:creator></rdf:Description></rdf:RDF></x:xmpmeta>`;
+  const plain = X.plain.png();
+  const texts = Array.from({ length: 1000 }, (_, i) => P.text(`Software${i}`, 'b'.repeat(1000)));
+  const photo = I.concat(plain.subarray(0, 33), P.itxt('XML:com.adobe.xmp', xmp), ...texts, plain.subarray(33));
+  await fails(Remover.remove(photo, ['names']), 'still-there', /more names and texts than can be checked/);
+  assert.deepEqual((await Remover.remove(photo, Groups.PRESETS.all)).bytes, plain);
+});
