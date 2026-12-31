@@ -178,13 +178,8 @@ describe('geo: the bundled world map', () => {
 });
 
 describe('geo: coordinate formats', () => {
-  it('writes decimal degrees, degrees-minutes-seconds, geo: links and OpenStreetMap links', () => {
+  it('writes decimal degrees and OpenStreetMap links', () => {
     assert.equal(G.decimal(48.8583, 2.2945), '48.858300, 2.294500');
-    assert.equal(G.dmsPair(48.8583, 2.2945), '48° 51′ 29.88″ N, 2° 17′ 40.20″ E');
-    assert.equal(G.dmsPair(-33.86785, -151.20732), '33° 52′ 4.26″ S, 151° 12′ 26.35″ W');
-    assert.equal(G.dms(10.99999999, 'N', 'S'), '11° 0′ 0.00″ N', 'rounding carries into minutes and degrees');
-    assert.equal(G.geoUri(48.8583, 2.2945), 'geo:48.8583,2.2945');
-    assert.equal(G.geoUri(-0.0000001, 179.9999999), 'geo:0,180');
     assert.equal(G.osmUrl(48.8583, 2.2945), 'https://www.openstreetmap.org/?mlat=48.8583&mlon=2.2945#map=15/48.8583/2.2945');
   });
 

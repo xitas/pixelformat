@@ -160,7 +160,7 @@ const Iptc = (function build() {
   }
 
   return {
-    MAX_RESOURCES, MAX_DATASETS, PHOTOSHOP_IPTC, PHOTOSHOP_DIGEST, FIELDS, NAMES, idOf, readResources, readDatasets, isUtf8,
+    MAX_RESOURCES, MAX_DATASETS, PHOTOSHOP_IPTC, NAMES, idOf, readResources, readDatasets, isUtf8,
     formatDate, parseIptc, iptcInResources,
     source: `const Iptc = (${build})();`,
   };

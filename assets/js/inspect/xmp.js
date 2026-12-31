@@ -184,7 +184,7 @@ const Xmp = (function build() {
   }
 
   return {
-    XMP_PROPS, DOCUMENT_IDS, MAX_THUMBNAIL_BYTES, decodeEntities, findAttribute, findElement, listItems, xmpThumbnail, xmpHistory, xmpPosition, parseXmp,
+    XMP_PROPS, DOCUMENT_IDS, MAX_THUMBNAIL_BYTES, decodeEntities, xmpThumbnail, xmpPosition, parseXmp,
     source: `const Xmp = (${build})();`,
   };
 })();

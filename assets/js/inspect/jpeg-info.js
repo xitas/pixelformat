@@ -266,7 +266,7 @@ const JpegInfo = (function build() {
   }
 
   return {
-    parse: parseJpeg, JPEG_SOF, MPF_TYPES, readMpf, photoshopThumbnail, chromaSubsampling, estimateQuality,
+    parse: parseJpeg, JPEG_SOF, readMpf, chromaSubsampling,
     source: `const JpegInfo = (${build})();`,
   };
 })();

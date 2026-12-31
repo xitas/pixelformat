@@ -6,7 +6,6 @@ const assert = require('node:assert/strict');
 const I = require('./images.js');
 const R = require('./real.js');
 const MD = require('./reading.js').FileInfo;
-const Jpeg = require('./reading.js').JpegInfo;
 const X = require('./reading.js').Xmp;
 const H = require('./reading.js').HiddenData;
 

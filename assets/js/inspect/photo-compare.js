@@ -43,5 +43,5 @@ const PhotoCompare = (() => {
     return [...parts.values()].flatMap((own) => [...own.values()]);
   }
 
-  return { PARTS, detailsOf, rows };
+  return { detailsOf, rows };
 })();

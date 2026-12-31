@@ -20,7 +20,6 @@ const TOWN = 'Vorrinhaven';
 const NOTE = 'a quiet evening by the pier';
 const CAMERA = 'Lumen X100';
 const PROGRAM = 'Retoucher 9';
-const PLACE = { latitude: 46.6032, longitude: 7.9087 };
 const LATITUDE = [[46, 1], [36, 1], [1152, 100]];
 const LONGITUDE = [[7, 1], [54, 1], [3132, 100]];
 const GROUPS = ['location', 'names', 'previews', 'dates', 'camera', 'text', 'trailing', 'profile'];
@@ -227,4 +226,4 @@ function makeGif({ groups, places }) {
 const MAKE = { jpeg: makeJpeg, png: makePng, webp: makeWebp, gif: makeGif };
 const make = (kind, { groups = GROUPS, places = PLACES[kind], le = true } = {}) => MAKE[kind]({ groups, places, le });
 
-module.exports = { NAME, SERIAL, IDS, TOWN, NOTE, CAMERA, PROGRAM, PLACE, LATITUDE, LONGITUDE, GROUPS, KINDS, PLACES, TRAILING, plain, make, exif, xmp, iptc, photoshop, smallJpeg };
+module.exports = { NAME, SERIAL, IDS, TOWN, NOTE, CAMERA, PROGRAM, LATITUDE, LONGITUDE, GROUPS, KINDS, PLACES, plain, make, exif, xmp, iptc, photoshop, smallJpeg };

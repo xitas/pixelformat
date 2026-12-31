@@ -235,7 +235,7 @@ const PngInfo = (function build() {
   }
 
   return {
-    parse: parsePng, READ_CHUNKS, PNG_COLOR_TYPES, decodeRawProfile,
+    parse: parsePng, READ_CHUNKS, decodeRawProfile,
     source: `const PngInfo = (${build})();`,
   };
 })();

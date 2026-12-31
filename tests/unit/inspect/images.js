@@ -55,7 +55,6 @@ const deflate = (data) => Uint8Array.from(zlib.deflateSync(Buffer.from(bytes(dat
 
 // ===== TIFF / EXIF =====
 const T = { BYTE: 1, ASCII: 2, SHORT: 3, LONG: 4, RATIONAL: 5, SBYTE: 6, UNDEFINED: 7, SSHORT: 8, SLONG: 9, SRATIONAL: 10, FLOAT: 11, DOUBLE: 12, IFD: 13 };
-const TYPE_SIZES = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
 
 function encodeValues(type, value, le) {
   const w16 = le ? le16 : be16;
@@ -647,8 +646,8 @@ function mutate(data, seed) {
 }
 
 module.exports = {
-  bytes, concat, utf8, be16, be32, le16, le24, le32, crc32, deflate,
-  T, TYPE_SIZES, tiff, cameraExif, icc, xmp, xmpThumbnail, XMP_HISTORY,
+  bytes, concat, utf8, be16, be32, le16, le32, crc32, deflate,
+  T, tiff, cameraExif, icc, xmp, xmpThumbnail, XMP_HISTORY,
   J, jpeg, jpegSeg, injectJpeg,
   iim, psResource, IPTC_FIELDS,
   P, png, pngChunk,

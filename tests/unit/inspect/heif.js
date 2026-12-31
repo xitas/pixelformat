@@ -149,4 +149,4 @@ function cameraHeic({ exif = I.cameraExif(), xmp = I.xmp(), rotation = 0, mirror
   });
 }
 
-module.exports = { box, full, cstr, prop, heif, exifItem, placeholder, cameraHeic, ALPHA, DEPTH, GAIN_MAP };
+module.exports = { box, full, prop, heif, exifItem, placeholder, cameraHeic, ALPHA, DEPTH, GAIN_MAP };

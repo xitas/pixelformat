@@ -607,7 +607,6 @@ const Exif = (function build() {
   return {
     IFD0_TAGS, EXIF_TAGS, GPS_TAGS, SKIP_TAGS, TIFF_COMPRESSION, ENUMS, formatExposureTime, formatAperture, formatEv,
     formatFlash, formatExifDate, formatLensSpec, formatVersion, formatResolution, decodeXp, decodeUserComment,
-    formatCopyright,
     toDecimalDegrees, formatDms, formatDmsArray, formatGpsTime, genericValue, enumText, formatTagValue,
     listTags, interpretExif, interpretGps,
     source: `const Exif = (${build})();`,

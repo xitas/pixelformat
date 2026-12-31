@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScripts, readFixture } = require('./helpers.js');
-const { chunk, jpeg, picture, png, riff, riffChunk, tiffFile, tiffOf, webpWithExif, PHOTO, ASCII, SHORT, RATIONAL } = require('../../tools/make-fixtures.js');
+const { chunk, jpeg, picture, png, riff, riffChunk, tiffFile, webpWithExif, PHOTO, ASCII, SHORT, RATIONAL } = require('../../tools/make-fixtures.js');
 
 const { Cleaner, Formats, Metadata, Resolution, Writers } = loadScripts(['SvgFile', 'Formats', 'Metadata', 'Resolution', 'Zip', 'Cleaner', 'Writers']);
 const entries = (x, y, unit) => [[0x11a, RATIONAL, [x]], [0x11b, RATIONAL, [y]], ...(unit ? [[0x128, SHORT, [unit]]] : [])];

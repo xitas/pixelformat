@@ -1,57 +1,11 @@
 'use strict';
 
-// The pixel checks: whether any pixel is see-through, whether the image is
-// gray, and its average color. They run on a copy scaled down to at most
-// 256 pixels a side, so they say when only such a sample was checked.
+// The small previews inside of files: whether they show the same as the picture.
 //
-// Then the small previews inside of files: whether they show the same as the picture.
-//
-// summarize(), signature() and compareSignatures() are pure. sampleBlob() and lookAt()
-// decode an image with createImageBitmap and an OffscreenCanvas, which works in a
-// worker, off the page's thread.
+// signature() and compareSignatures() are pure. lookAt() decodes images with
+// createImageBitmap and an OffscreenCanvas, which works in a worker, off the page's
+// thread.
 const Previews = (function build() {
-  const MAX_SIDE = 256;
-  // Channels further apart than this make a pixel colored, not gray.
-  const GRAY_TOLERANCE = 3;
-
-  function toHex(r, g, b) {
-    return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-  }
-
-  // The size of the sample for an image of width × height.
-  function sampleSize(width, height) {
-    const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
-    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), wholeImage: scale === 1 };
-  }
-
-  // Checks on RGBA pixel data of a sample (see sampleSize).
-  function summarize(data, width, height, wholeImage) {
-    let r = 0, g = 0, b = 0, a = 0;
-    let transparent = false;
-    let grayscale = true;
-    for (let i = 0; i < data.length; i += 4) {
-      const alpha = data[i + 3];
-      if (alpha < 255) transparent = true;
-      if (alpha > 0) {
-        const wgt = alpha / 255;
-        r += data[i] * wgt;
-        g += data[i + 1] * wgt;
-        b += data[i + 2] * wgt;
-        a += wgt;
-        if (grayscale && (Math.abs(data[i] - data[i + 1]) > GRAY_TOLERANCE || Math.abs(data[i + 1] - data[i + 2]) > GRAY_TOLERANCE)) grayscale = false;
-      }
-    }
-    return {
-      sampleSize: `${width} × ${height} px`,
-      wholeImage,
-      transparent,
-      grayscale,
-      average: a > 0 ? toHex(r / a, g / a, b / a) : null,
-    };
-  }
-
-  // ===== Comparing an embedded thumbnail with the image =====
-
   const SIGNATURE_SIZE = 16;
   // Correlation of the two signatures below which they show different pictures.
   const SAME_PICTURE = 0.75;
@@ -193,33 +147,11 @@ const Previews = (function build() {
     return { compared, copy: main?.copy ?? null };
   }
 
-  // Can this scope (a worker or the page) decode and sample an image by itself?
-  const canSampleBlob = (scope) => typeof scope.createImageBitmap === 'function' && typeof scope.OffscreenCanvas === 'function';
-
-  // Decode `blob` and check its pixels, turned the way the image says (EXIF
-  // orientation). Null if it can't be decoded.
-  async function sampleBlob(scope, blob) {
-    let bitmap;
-    try {
-      bitmap = await scope.createImageBitmap(blob, { imageOrientation: 'from-image' });
-    } catch {
-      return null;
-    }
-    try {
-      const size = sampleSize(bitmap.width, bitmap.height);
-      const canvas = new scope.OffscreenCanvas(size.width, size.height);
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return null;
-      ctx.drawImage(bitmap, 0, 0, size.width, size.height);
-      return summarize(ctx.getImageData(0, 0, size.width, size.height).data, size.width, size.height, size.wholeImage);
-    } finally {
-      bitmap.close();
-    }
-  }
+  // Can this scope (a worker or the page) decode and draw an image by itself?
+  const canLook = (scope) => typeof scope.createImageBitmap === 'function' && typeof scope.OffscreenCanvas === 'function';
 
   return {
-    MAX_SIDE, GRAY_TOLERANCE, SIGNATURE_SIZE, SAME_PICTURE, SAME_SHAPE, toHex, sampleSize, summarize, canSampleBlob, sampleBlob,
-    pictureArea, signature, compareSignatures, lookAt,
+    canLook, pictureArea, signature, compareSignatures, lookAt,
     source: `const Previews = (${build})();`,
   };
 })();

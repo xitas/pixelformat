@@ -289,7 +289,7 @@ const HiddenData = (function build() {
   }
 
   return {
-    PNG_KNOWN, WEBP_KNOWN, GIF_APPS, HEIF_KNOWN, sniff, appSegment, scanHidden,
+    PNG_KNOWN, WEBP_KNOWN, GIF_APPS, sniff, appSegment, scanHidden,
     source: `const HiddenData = (${build})();`,
   };
 })();
