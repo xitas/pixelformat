@@ -1,8 +1,8 @@
 'use strict';
 
-// Compares with ExifTool, another reader of hidden information, where it is installed:
-// what it finds after a group was removed. Without it, this is skipped and says so. Set
-// EXIFTOOL to the script, which runs with perl, if it is not a command.
+// Compares with ExifTool, another reader of hidden information: what it finds after a
+// group was removed. Without it, this is skipped and says so. Set EXIFTOOL to the script,
+// which runs with perl, if it is not a command.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,38 +12,66 @@ const { spawnSync } = require('node:child_process');
 const X = require('../unit/inspect/rich.js');
 const { Groups, Remover } = require('../unit/inspect/reading.js');
 
-const [command, before] = process.env.EXIFTOOL ? ['perl', [process.env.EXIFTOOL]] : ['exiftool', []];
-const isThere = spawnSync(command, [...before, '-ver'], { encoding: 'utf8' }).status === 0;
 const EXTENSION = { jpeg: 'jpg', png: 'png', webp: 'webp', gif: 'gif' };
 // Names of tags that tell something of each group.
 const TAGS = {
   location: /^(?!GPSVersionID).*(?:GPS|City|Country|Sub-?location|Province)/i,
-  names: /Serial|Owner|Artist|Copyright|Creator$|By-line|Credit|Photographer|PersonInImage|RegionName|XPAuthor/i,
+  names: /Serial|Owner|Artist|Copyright|Creator$|By-line|Credit|Photographer|PersonInImage|RegionName|XPAuthor|(?:Document|Instance|Unique)ID$|^DerivedFrom|^History/i,
   dates: /DateTimeOriginal|CreateDate|ModifyDate|DateCreated|TimeCreated|SubSecTime|OffsetTime/i,
-  camera: /^(?:Make|(?:Camera)?Model(?:Name)?|Software|HostComputer|LensModel|CreatorTool|OriginatingProgram)$/i,
+  camera: /^(?:Make|(?:Camera)?Model(?:Name)?|Software|HostComputer|LensModel|CreatorTool|OriginatingProgram|HistorySoftwareAgent)$/i,
   text: /UserComment|ImageDescription|^Title$|Headline|Subject|Keywords|Caption|XPComment|^Comment$/i,
   previews: /ThumbnailImage|PreviewImage|MPImage|ThumbnailLength/i,
+  profile: /^Profile(?:Description|Copyright|CMMType)$/,
 };
+const ID_TAGS = ['DocumentID', 'InstanceID', 'OriginalDocumentID', 'DerivedFromInstanceID', 'DerivedFromDocumentID', 'HistoryAction', 'HistoryInstanceID', 'ImageUniqueID'];
+
+const [command, before] = process.env.EXIFTOOL ? ['perl', [process.env.EXIFTOOL]] : ['exiftool', []];
+const start = (...options) => spawnSync(command, [...before, ...options], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const isThere = start('-ver').status === 0;
+
+function run(...options) {
+  const result = start(...options);
+  assert.equal(result.status, 0, `ExifTool doesn’t run: ${result.error?.message ?? result.stderr}`);
+  return result.stdout;
+}
+
+async function without(bytes, keys, name) {
+  let made;
+  try {
+    made = await Remover.remove(bytes, keys);
+  } catch (error) {
+    assert.fail(`${name}, without ${keys}: no file was made. ${error.message}`);
+  }
+  assert.ok(made.bytes, `${name}, without ${keys}: nothing was removed`);
+  return made.bytes;
+}
 
 describe('ExifTool', { skip: isThere ? false : 'ExifTool is not installed, so nothing is compared with it (install it, or set EXIFTOOL)' }, () => {
-  it('finds nothing of a group that was removed', async () => {
+  it('finds nothing of a group that was removed', async (t) => {
+    t.diagnostic(`ExifTool ${run('-ver').trim()}`);
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'removed-'));
     try {
-      const chosen = [[], ...Object.keys(TAGS).map((key) => [key]), ...Object.values(Groups.PRESETS)];
+      const chosen = [[], ...Object.keys(TAGS).map((key) => [key]), ...Object.values(Groups.PRESETS), Groups.KEYS];
       for (const kind of X.KINDS) for (const [i, keys] of chosen.entries()) {
+        const name = `${kind}-${i}.${EXTENSION[kind]}`;
         const bytes = X.make(kind, { groups: X.GROUPS.filter((group) => group !== 'trailing') });
-        fs.writeFileSync(path.join(folder, `${kind}-${i}.${EXTENSION[kind]}`), keys.length ? (await Remover.remove(bytes, keys)).bytes ?? bytes : bytes);
+        fs.writeFileSync(path.join(folder, name), keys.length ? await without(bytes, keys, name) : bytes);
       }
-      const { stdout } = spawnSync(command, [...before, '-j', '-a', '-u', '-G4', '-ee', folder], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-      const all = JSON.parse(stdout);
+      const all = JSON.parse(run('-j', '-a', '-u', '-G0:4', '-ee', folder));
       assert.equal(all.length, X.KINDS.length * chosen.length);
       for (const each of all) {
         const name = path.basename(each.SourceFile);
         const keys = chosen[Number(name.match(/-(\d+)\./)[1])];
-        const tags = Object.keys(each).filter((tag) => !/File(?:Modify|Access|Create|Inode)/.test(tag)).map((tag) => tag.replace(/^.*:/, ''));
-        const found = Object.keys(TAGS).filter((key) => tags.some((tag) => TAGS[key].test(tag)));
-        if (!keys.length) assert.ok(found.length >= 4, `${name}: ${found}`);
-        assert.deepEqual(found.filter((key) => keys.includes(key)), [], name);
+        // A color profile has a copyright and a maker of its own, which stay with it.
+        const isOfProfile = (tag) => tag.startsWith('ICC_Profile:');
+        const tags = Object.keys(each).filter((tag) => !/^(?:File|ExifTool|SourceFile)\b/.test(tag) || /Comment$/.test(tag)).map((tag) => [tag.replace(/^.*:/, ''), isOfProfile(tag)]);
+        const found = Object.keys(TAGS).filter((key) => tags.some(([tag, isProfile]) => (key === 'profile' || !isProfile || keys.includes('profile')) && TAGS[key].test(tag)));
+        if (!keys.length) {
+          assert.deepEqual(found, Object.keys(TAGS), `${name}: all groups are there at first`);
+          assert.deepEqual(ID_TAGS.filter((id) => !tags.some(([tag]) => tag === id)), [], `${name}: IDs at first`);
+        }
+        const left = found.filter((key) => keys.includes(key)).map((key) => `${key}: ${Object.keys(each).filter((tag) => TAGS[key].test(tag.replace(/^.*:/, '')))}`);
+        assert.deepEqual(left, [], `${name}, without ${keys}`);
       }
     } finally {
       fs.rmSync(folder, { recursive: true, force: true });
