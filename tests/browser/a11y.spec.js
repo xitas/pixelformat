@@ -44,6 +44,17 @@ async function openShortcuts(page) {
   await expect(dialog(page)).toBeVisible();
 }
 
+// What is chosen and looks the same as something that is not.
+const lookAlike = (page) => page.evaluate(() => [['.tool', '[aria-current]'], ['.tab', '[aria-selected="true"]'], ['.segmented input', ':checked'], ['.crop-word', '[aria-pressed="true"]']].flatMap(([all, chosen]) => {
+  const look = (node) => {
+    const { backgroundColor, borderBottomColor, outlineColor } = getComputedStyle(node.matches('input') ? node.nextElementSibling : node);
+    return [backgroundColor, borderBottomColor, outlineColor].join();
+  };
+  const seen = [...document.querySelectorAll(all)].filter((node) => (node.matches('input') ? node.parentElement : node).checkVisibility() && !node.disabled);
+  const others = new Set(seen.filter((node) => !node.matches(chosen)).map(look));
+  return seen.filter((node) => node.matches(chosen) && others.has(look(node))).map((node) => node.textContent || node.value);
+}));
+
 // Every screen, each as `check` should see it. Starts on the empty page.
 async function eachScreen(page, check, { isPhone }) {
   const { add, button, choose, inState, tiles, format, hold, progress } = parts(page);
@@ -226,9 +237,22 @@ async function inspectScreens(page, check, { isPhone = false } = {}) {
   const tab = (name) => isPhone && page.getByRole('tab', { name }).click();
   if (isPhone) await button('More about the place').click();
   await tab('Details');
-  for (const summary of await page.locator('summary').all()) await summary.click();
-  await expect(page.locator('.entries .values').first()).toBeVisible();
-  if (isPhone) await check('the details');
+  for (const part of ['camera', 'size', 'everything']) {
+    const summary = page.locator(`details[data-part="${part}"] summary`);
+    await summary.click();
+    await expect(page.locator(`details[data-part="${part}"]`)).toHaveAttribute('open');
+    if (part === 'everything') await expect(page.locator('.entries .values').first()).toBeVisible();
+    await check(`only ${part}`);
+    if (part !== 'everything') await summary.click();
+  }
+  await page.getByRole('searchbox').fill('sample');
+  await expect(page.locator('.entries .values > div')).toHaveCount(1);
+  await check('a search');
+  await page.getByRole('searchbox').fill('nothing like that');
+  await expect(page.locator('.entries .values > div')).toHaveCount(0);
+  await check('a search that finds nothing');
+  await page.getByRole('searchbox').fill('');
+  for (const part of ['camera', 'size']) await page.locator(`details[data-part="${part}"] summary`).click();
   await button('Export').click();
   await check('saving the details');
   await page.keyboard.press('Escape');
@@ -241,7 +265,7 @@ async function inspectScreens(page, check, { isPhone = false } = {}) {
   await button('Back to the report').click();
   await tab('Remove');
   await page.locator('label', { has: page.getByRole('radio', { name: 'All', exact: true }) }).click();
-  if (isPhone) await check('what is removed');
+  await check('what is removed');
   await tab('Report');
   await button('Show the older version beside the picture').click();
   await expect(page.locator('.report .pair img')).toHaveCount(2);
@@ -332,31 +356,28 @@ for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) 
     // The colors are those of the system, and axe looks at the ones they replace.
     await audit(page, where, problems, { 'color-contrast': { enabled: false } });
     expect(await page.evaluate(() => document.getAnimations().length), where).toBe(0);
-    // What is chosen has to look different from what is not.
-    const looks = await page.evaluate(() => [['.tool', '[aria-current]'], ['.tab', '[aria-selected="true"]'], ['.segmented input', ':checked'], ['.crop-word', '[aria-pressed="true"]']].map(([all, chosen]) => {
-      const look = (node) => {
-        const { backgroundColor, borderBottomColor, outlineColor } = getComputedStyle(node.matches('input') ? node.nextElementSibling : node);
-        return [backgroundColor, borderBottomColor, outlineColor].join();
-      };
-      const seen = [...document.querySelectorAll(all)].filter((node) => (node.matches('input') ? node.parentElement : node).checkVisibility() && !node.disabled);
-      const others = new Set(seen.filter((node) => !node.matches(chosen)).map(look));
-      return seen.filter((node) => node.matches(chosen) && others.has(look(node))).map((node) => node.textContent || node.value);
-    }));
-    expect(looks.flat(), where).toEqual([]);
+    expect(await lookAlike(page), where).toEqual([]);
   }, { isPhone: size === PHONE });
   expect(problems).toEqual([]);
 });
 
-test('Inspect in high contrast, and with only the keyboard', async ({ page }) => {
+for (const [name, size] of [['on a computer', DESKTOP], ['on a phone', PHONE]]) test(`axe: Inspect in high contrast, and with less motion, ${name}`, async ({ page }) => {
   const problems = [];
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.setViewportSize(size);
+  await page.goto('#inspect');
+  await inspectScreens(page, async (where) => {
+    await audit(page, where, problems, { 'color-contrast': { enabled: false } });
+    expect(await page.evaluate(() => document.getAnimations().length), where).toBe(0);
+    expect(await lookAlike(page), where).toEqual([]);
+  }, { isPhone: size === PHONE });
+  expect(problems).toEqual([]);
+});
+
+test('Inspect has headings, lists and names for all that it shows, in the order of the keys', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pixelstudio.inspect.open', '["camera","size"]'));
   await page.setViewportSize(DESKTOP);
   await page.goto('#inspect');
-  // The colors are those of the system, and axe looks at the ones they replace.
-  await inspectScreens(page, (where) => audit(page, where, problems, { 'color-contrast': { enabled: false } }));
-  expect(problems).toEqual([]);
-
-  await page.reload();
   const { add, button } = parts(page);
   await add(await lake(page));
   await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
@@ -372,7 +393,7 @@ test('Inspect in high contrast, and with only the keyboard', async ({ page }) =>
   await expect(page.locator('.report .pair')).toBeVisible();
   await tabTo(page.locator('summary').first());
   await page.keyboard.press('Enter');
-  await expect(page.locator('details').first()).not.toHaveAttribute('open'); // It was open from before.
+  await expect(page.locator('details').first()).not.toHaveAttribute('open');
   await tabTo(page.getByRole('checkbox', { name: 'Camera and software' }));
   await page.keyboard.press('Space');
   await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked();
@@ -547,6 +568,50 @@ test('works with only the keyboard: crop, turn, straighten, resize and download'
   expect(file.suggestedFilename()).toBe('grainy-200x150.png');
 });
 
+test('works with only the keyboard and a screen reader: from adding a photo to the cleaned file', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  page.on('filechooser', () => {});
+  await page.goto('');
+  const { button } = parts(page);
+  await expect(page.locator('#can-save')).toContainText('PNG');
+  const tabTo = tabber(page);
+  // All that is read out without asking, in order.
+  await page.evaluate(() => {
+    window.said = [];
+    for (const region of document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')) {
+      new MutationObserver(() => region.checkVisibility() && region.textContent.trim() && said.push(region.textContent.trim())).observe(region, { childList: true, characterData: true, subtree: true });
+    }
+  });
+  const said = () => page.evaluate(() => said.splice(0));
+  await tabTo(page.getByRole('link', { name: 'Inspect' }));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#can-open')).toContainText('HEIC');
+  await tabTo(button('choose files'));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')]);
+  await chooser.setFiles([await lake(page)]);
+  await expect(page.locator('.report-counts')).toHaveText('3 High, 2 Medium');
+  await expect(page.locator('.map-place')).toHaveText(/^Switzerland/);
+  expect((await said()).join(' ')).toMatch(/1 image added\..*3 high, 2 medium findings/);
+  // A finding is read as one line, with how much it reveals first.
+  await expect(page.locator('[data-finding="location"]')).toHaveText(/^High\s*Location/);
+  await expect(page.getByRole('img', { name: /^Map of where/ })).toBeVisible();
+
+  const presets = page.getByRole('radio', { name: 'Personal', exact: true });
+  await tabTo(presets);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'All', exact: true })).toBeChecked();
+  await tabTo(page.getByRole('checkbox', { name: 'Color profile' }));
+  await expect(page.getByRole('checkbox', { name: 'Color profile' })).toHaveAccessibleDescription(/keeps colors right/);
+  await tabTo(button('Download this image'));
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+  expect(file.suggestedFilename()).toBe('mountain-lake-clean.jpg');
+  const bytes = fs.readFileSync(await file.path());
+  for (const trace of ['Sam Sample', 'Lumen', 'LX-000000', '2026:06:21']) expect(bytes.includes(trace), trace).toBe(false);
+  await expect(button('Download this image')).toBeFocused();
+  await expect.poll(async () => (await page.evaluate(() => said)).join(' ')).toContain('mountain-lake-clean.jpg saved.');
+  await expect(page.locator('#download-status')).toHaveText('mountain-lake-clean.jpg saved.');
+});
+
 test('gives the focus back after every dialog, menu and message', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto('');
@@ -584,7 +649,7 @@ test('gives the focus back after every dialog, menu and message', async ({ page 
   await expect(button('choose files')).toBeFocused();
 });
 
-for (const [tool, screens] of [['convert', eachScreen], ['compress', compressScreens], ['resize', resizeScreens]]) test(`at 200% zoom nothing is cut off, ${tool}`, async ({ page }) => {
+for (const [tool, screens] of [['convert', eachScreen], ['compress', compressScreens], ['resize', resizeScreens], ['inspect', inspectScreens]]) test(`at 200% zoom nothing is cut off, ${tool}`, async ({ page }) => {
   // What a window of 1280 by 800 has left at that zoom.
   await page.setViewportSize({ width: 640, height: 400 });
   await page.goto(`#${tool}`);

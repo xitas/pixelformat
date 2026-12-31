@@ -255,6 +255,8 @@ test('shows what a photo reveals', async ({ page }) => {
   await button('Show the older version beside the picture').click();
   await expect(page.locator('.pair img')).toHaveCount(2);
   await expect(parts(page).inState('read')).toHaveCount(2);
+  const one = await parts(page).download('Download this image');
+  expect([one.name, one.bytes.includes('Sam Sample')]).toEqual(['mountain-lake-clean.jpg', false]);
   const zip = await parts(page).download('Download all (.zip)');
   const [clean, ...others] = readZip(zip.bytes);
   expect([clean.name, others.length, Buffer.from(clean.bytes).includes('Sam Sample'), Buffer.from(clean.bytes).includes('Lumen')]).toEqual(['mountain-lake.jpg', 0, false, true]);
