@@ -105,6 +105,14 @@ describe('data after the end of the image', () => {
     'unknown data': Uint8Array.from({ length: 64 }, (_, i) => (i * 37 + 129) & 255),
   };
 
+  it('calls the end zeros only when all of it is zeros', async () => {
+    const photo = I.jpeg([]);
+    const typeOf = async (...end) => (await scan(I.concat(photo, ...end))).trailing.type;
+    assert.equal(await typeOf(new Uint8Array(5000)), 'zero bytes (padding)');
+    assert.equal(await typeOf(new Uint8Array(5000), 'a secret'), 'zero bytes, and other data after them');
+    assert.equal(await typeOf(new Uint8Array(512), 'x'), 'zero bytes, and other data after them');
+  });
+
   it('names every kind of data by its first bytes', () => {
     for (const [type, data] of Object.entries(tails)) assert.equal(H.sniff(I.bytes(data).subarray(0, 512)), type);
   });

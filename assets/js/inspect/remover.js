@@ -237,6 +237,8 @@ const Remover = (function build() {
   const COMMON = /^(?:true|false|none|unknown|unspecified|not defined|yes|no|[\d\s.:/-]{1,5})$/i;
   // Brands are in the names of cameras and programs, and at times also given as an author.
   const BRANDS = /(?:Make|Model|Software|CreatorTool|softwareAgent|HostComputer|LensMake|Lens)$/;
+  const MOST_COMPARED = 1e10; // Letters that all names together are looked for in.
+  const EACH_TEXT = 50; // What one more text costs, in letters.
   const isLetter = (letter) => letter !== undefined && /[\p{L}\p{N}]/u.test(letter);
 
   // Of the history of a file only the IDs are looked for, as its other words, such as
@@ -251,8 +253,8 @@ const Remover = (function build() {
     return [...new Set(values)].filter((value) => value.length >= 4 && value.length <= 200 && !COMMON.test(value) && !/^[\d,.]+ (?:bytes|values)/.test(value));
   }
 
-  function holds(text, value) {
-    const [where, what] = [text.toLowerCase(), value.toLowerCase()];
+  // Both in small letters.
+  function holds(where, what) {
     for (let at = where.indexOf(what); at >= 0; at = where.indexOf(what, at + 1)) if (!isLetter(where[at - 1]) && !isLetter(where[at + what.length])) return true;
     return false;
   }
@@ -269,11 +271,21 @@ const Remover = (function build() {
 
   // What is in more than one kind of place, as people write it there.
   function checkValues(before, after, chosen) {
-    for (const value of valuesOf(before.entries, chosen)) {
-      const entry = after.entries.find((each) => !BRANDS.test(each.name) && holds(each.value, value));
-      if (entry) still(`${quote(value)} is also in “${entry.name}”. Tick “${boxOf(entry.groups)}” too.`);
-      if (after.report.icc?.description && holds(after.report.icc.description, value)) still(`${quote(value)} is also in the color profile. Tick “${LABELS.profile}” too.`);
-      if (after.rest.some((text) => holds(text, value))) still(`${quote(value)} is also in the data after the end. Tick “${LABELS.trailing}” too.`);
+    const values = valuesOf(before.entries, chosen);
+    if (values.length) {
+      const small = (text) => (text ?? '').toLowerCase();
+      const texts = after.entries.filter(({ name }) => !BRANDS.test(name)).map((entry) => ({ entry, text: small(entry.value) }));
+      const profile = small(after.report.icc?.description);
+      const rest = after.rest.map(small);
+      const letters = [...texts.map(({ text }) => text), profile, ...rest].reduce((sum, { length }) => sum + length + EACH_TEXT, 0);
+      if (letters * values.length > MOST_COMPARED) fail('still-there', 'This file has more names and texts than can be checked, so no new file is offered. “All” removes all of them.');
+      for (const value of values) {
+        const what = small(value);
+        const found = texts.find(({ text }) => holds(text, what));
+        if (found) still(`${quote(value)} is also in “${found.entry.name}”. Tick “${boxOf(found.entry.groups)}” too.`);
+        if (holds(profile, what)) still(`${quote(value)} is also in the color profile. Tick “${LABELS.profile}” too.`);
+        if (rest.some((text) => holds(text, what))) still(`${quote(value)} is also in the data after the end. Tick “${LABELS.trailing}” too.`);
+      }
     }
     if (!chosen.includes('location') || !Number.isFinite(before.report.gps?.latitude) || !Number.isFinite(before.report.gps?.longitude)) return;
     const entry = after.entries.find(({ value }) => holdsPosition(value, before.report.gps));
